@@ -6,6 +6,7 @@ import {
   Modal,
   PermissionsAndroid,
   Platform,
+  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
@@ -14,9 +15,8 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { vehicleApi } from '../api/vehicleApi';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
-
-const ORANGE = '#F63B05';
 
 const NearbyShopsModal = ({
   visible,
@@ -26,14 +26,16 @@ const NearbyShopsModal = ({
   onReferralSuccess,
 }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const [loading, setLoading] = useState(false);
   const [shops, setShops] = useState([]);
   const [selectedShopId, setSelectedShopId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const vehicleType = typeof vehicleTypeInput === 'object' && vehicleTypeInput !== null
-    ? (vehicleTypeInput.name || vehicleTypeInput.type || 'car')
-    : String(vehicleTypeInput || 'car');
+  const vehicleType =
+    typeof vehicleTypeInput === 'object' && vehicleTypeInput !== null
+      ? vehicleTypeInput.name || vehicleTypeInput.type || 'car'
+      : String(vehicleTypeInput || 'car');
 
   useEffect(() => {
     if (visible) {
@@ -43,13 +45,13 @@ const NearbyShopsModal = ({
 
   const requestLocationPermission = async () => {
     if (Platform.OS !== 'android') return true;
-
     try {
       const granted = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
         {
           title: 'Location Permission',
-          message: 'VehiCare needs access to your location to find nearby repair shops.',
+          message:
+            'VehiCare needs access to your location to find nearby repair shops.',
           buttonPositive: 'Allow',
           buttonNegative: 'Deny',
         },
@@ -71,11 +73,13 @@ const NearbyShopsModal = ({
         latitude: 14.6507,
         longitude: 121.0315,
       });
-
       setShops(Array.isArray(results) ? results : []);
     } catch (error) {
       console.warn('Failed to fetch nearby shops:', error?.message);
-      Alert.alert('Error', 'Unable to fetch nearby repair shops. Please try again.');
+      Alert.alert(
+        'Error',
+        'Unable to fetch nearby repair shops. Please try again.',
+      );
     } finally {
       setLoading(false);
     }
@@ -93,12 +97,12 @@ const NearbyShopsModal = ({
         shop_address: shop.address,
         shop_phone: shop.phone_number,
         is_custom_shop: false,
-        notes: `Selected from AI Diagnostic recommendation for ${vehicleType}`,
+        notes: `Selected from Revy diagnostic recommendation for ${vehicleType}`,
       });
 
       Alert.alert(
-        'Referral Confirmed!',
-        `Your repair request has been referred to ${shop.name}. They will be notified of your diagnosis.`,
+        'Referral Sent',
+        `Your repair request has been shared with ${shop.name}.`,
         [
           {
             text: 'OK',
@@ -111,7 +115,10 @@ const NearbyShopsModal = ({
       );
     } catch (error) {
       console.error('Service referral creation error:', error);
-      Alert.alert('Error', error?.response?.data?.message || 'Failed to create service referral.');
+      Alert.alert(
+        'Error',
+        error?.response?.data?.message || 'Failed to create service referral.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -120,70 +127,61 @@ const NearbyShopsModal = ({
   const renderShopItem = ({ item }) => {
     const isSelected = selectedShopId === item.id;
     const rawCategory = item.vehicle_category;
-    const categoryString = typeof rawCategory === 'object' && rawCategory !== null
-      ? (rawCategory.name || rawCategory.type || 'VEHICLE')
-      : (rawCategory ? String(rawCategory) : 'VEHICLE');
+    const categoryString =
+      typeof rawCategory === 'object' && rawCategory !== null
+        ? rawCategory.name || rawCategory.type || 'Vehicle'
+        : rawCategory
+        ? String(rawCategory)
+        : 'Vehicle';
 
     return (
-      <View style={[styles.shopCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <View style={styles.shopCardHeader}>
+      <View style={[styles.shopRow, { borderBottomColor: theme.border }]}>
+        <View style={styles.shopTop}>
           <View style={styles.titleWrap}>
             <View style={styles.nameRow}>
-              <Text style={[styles.shopName, { color: theme.text }]} numberOfLines={1}>
+              <Text
+                style={[styles.shopName, { color: theme.text }]}
+                numberOfLines={1}
+              >
                 {item.name}
               </Text>
               {item.is_certified && (
-                <View style={styles.certifiedBadge}>
-                  <Icon name="verified" size={13} color={ORANGE} />
-                  <Text style={styles.certifiedText}>CERTIFIED</Text>
-                </View>
+                <Icon
+                  name="verified"
+                  size={15}
+                  color={isDark ? STUDIO_LIME : '#16A34A'}
+                />
               )}
             </View>
-
-            <Text style={[styles.categoryTag, { color: theme.textSecondary }]}>
-              {categoryString.toUpperCase()} REPAIR CENTER
+            <Text
+              style={[styles.metaLine, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              {categoryString} · {item.distance_km || '1.2'} km · ★{' '}
+              {item.rating?.toFixed(1) || '4.8'}
             </Text>
-          </View>
-
-          <View style={styles.ratingBadge}>
-            <Icon name="star" size={14} color="#F59E0B" />
-            <Text style={styles.ratingText}>{item.rating?.toFixed(1) || '4.8'}</Text>
           </View>
         </View>
 
-        <View style={styles.infoRow}>
-          <Icon name="place" size={15} color={ORANGE} />
-          <Text style={[styles.infoText, { color: theme.textSecondary }]} numberOfLines={1}>
+        {item.address ? (
+          <Text
+            style={[styles.addressText, { color: theme.muted }]}
+            numberOfLines={1}
+          >
             {item.address}
           </Text>
-        </View>
-
-        <View style={styles.metaRow}>
-          <View style={styles.distanceBadge}>
-            <Icon name="near-me" size={13} color={ORANGE} />
-            <Text style={styles.distanceText}>{item.distance_km || '1.2'} km away</Text>
-          </View>
-
-          {item.phone_number ? (
-            <Text style={[styles.phoneText, { color: theme.textSecondary }]}>
-              {item.phone_number}
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
 
         <TouchableOpacity
-          style={[styles.selectBtn, { backgroundColor: ORANGE }]}
+          style={[styles.selectBtn, { backgroundColor: BRAND }]}
           onPress={() => handleSelectShop(item)}
           disabled={submitting}
-          activeOpacity={0.85}
+          activeOpacity={0.86}
         >
           {submitting && isSelected ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <ActivityIndicator size="small" color={STUDIO_INK_DARK} />
           ) : (
-            <>
-              <Icon name="handshake" size={18} color="#FFFFFF" />
-              <Text style={styles.selectBtnText}>Select & Send Referral</Text>
-            </>
+            <Text style={styles.selectBtnText}>Send referral</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -199,29 +197,52 @@ const NearbyShopsModal = ({
       transparent
       onRequestClose={onClose}
     >
-      <View style={[styles.overlay, { backgroundColor: theme.modalOverlay }]}>
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+      <View style={styles.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-        <SafeAreaView style={[styles.modalCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
-          {/* Header */}
+        <SafeAreaView
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: isDark ? '#141419' : '#FFFFFF',
+              borderTopColor: theme.border,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.dragHandle,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(255,255,255,0.16)'
+                  : 'rgba(16,16,20,0.14)',
+              },
+            ]}
+          />
+
           <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
             <View>
-              <Text style={[styles.headerTitle, { color: theme.text }]}>Nearby Repair Shops</Text>
-              <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
-                Based on your current location & vehicle type
+              <Text style={[styles.eyebrow, { color: theme.muted }]}>
+                SERVICE REFERRAL
+              </Text>
+              <Text style={[styles.headerTitle, { color: theme.text }]}>
+                Nearby shops
               </Text>
             </View>
 
-            <TouchableOpacity style={[styles.closeBtn, { backgroundColor: theme.surface }]} onPress={onClose}>
-              <Icon name="close" size={20} color={theme.textSecondary} />
+            <TouchableOpacity
+              style={[styles.closeBtn, { backgroundColor: theme.subtleFill }]}
+              onPress={onClose}
+            >
+              <Icon name="close" size={18} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
 
           {loading ? (
             <View style={styles.loadingWrap}>
-              <ActivityIndicator size="large" color={ORANGE} />
+              <ActivityIndicator size="large" color={BRAND} />
               <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-                Locating nearby certified repair centers...
+                Finding nearby repair shops...
               </Text>
             </View>
           ) : (
@@ -233,10 +254,12 @@ const NearbyShopsModal = ({
               showsVerticalScrollIndicator={false}
               ListEmptyComponent={
                 <View style={styles.emptyWrap}>
-                  <Icon name="storefront" size={40} color={ORANGE} />
-                  <Text style={[styles.emptyTitle, { color: theme.text }]}>No Repair Shops Found</Text>
+                  <Icon name="storefront" size={34} color={theme.muted} />
+                  <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                    No repair shops found
+                  </Text>
                   <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                    No registered repair shops match your exact search criteria right now.
+                    No directory shops match your current criteria right now.
                   </Text>
                 </View>
               }
@@ -252,38 +275,45 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
   },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  modalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     maxHeight: '85%',
-    borderWidth: 1,
-    borderBottomWidth: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 2,
   },
   headerTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-  },
-  headerSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 2,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    letterSpacing: -0.4,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -292,132 +322,69 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
     marginTop: 12,
   },
   listContent: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingBottom: 28,
   },
-  shopCard: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 14,
+  shopRow: {
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  shopCardHeader: {
+  shopTop: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
   },
   titleWrap: {
     flex: 1,
-    marginRight: 10,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
+    gap: 6,
   },
   shopName: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15.5,
   },
-  certifiedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(246, 59, 5, 0.12)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 99,
-  },
-  certifiedText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 8,
-    color: ORANGE,
-  },
-  categoryTag: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 10,
+  metaLine: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
     marginTop: 3,
   },
-  ratingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(245, 158, 15, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  ratingText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 11,
-    color: '#F59E0B',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  addressText: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
     marginTop: 4,
   },
-  infoText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    flex: 1,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  distanceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  distanceText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-    color: ORANGE,
-  },
-  phoneText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-  },
   selectBtn: {
-    flexDirection: 'row',
+    height: 42,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
-    marginTop: 14,
-    gap: 8,
+    marginTop: 12,
   },
   selectBtnText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13.5,
+    color: STUDIO_INK_DARK,
   },
   emptyWrap: {
-    padding: 30,
+    paddingVertical: 36,
     alignItems: 'center',
   },
   emptyTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 16,
     marginTop: 12,
   },
   emptyText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
     textAlign: 'center',
     marginTop: 6,
   },

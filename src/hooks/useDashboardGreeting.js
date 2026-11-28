@@ -11,26 +11,18 @@ const GREETING_PERIODS = {
 const GREETINGS = {
   [GREETING_PERIODS.MORNING]: [
     'Good morning',
-    'Morning',
-    'Good morning',
   ],
 
   [GREETING_PERIODS.AFTERNOON]: [
-    'Good afternoon',
-    'Hey',
     'Good afternoon',
   ],
 
   [GREETING_PERIODS.EVENING]: [
     'Good evening',
-    'Evening',
-    'Good evening',
   ],
 
   [GREETING_PERIODS.LATE_NIGHT]: [
-    'Still up?',
     'Good evening',
-    'Late-night check-in',
   ],
 };
 

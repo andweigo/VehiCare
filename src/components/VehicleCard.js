@@ -13,7 +13,7 @@ import {
 } from 'react-native-gesture-handler';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
-const ORANGE = '#F63B05';
+const ORANGE = '#FF5D2E';
 const GREEN = '#32D583';
 const MUTED = '#858585';
 
@@ -567,7 +567,7 @@ const VehicleCard = ({
               {
                 backgroundColor:
                   theme?.surface ??
-                  '#151515',
+                  '#16161B',
 
                 borderColor:
                   theme?.border ??
@@ -754,7 +754,7 @@ const VehicleCard = ({
               {
                 backgroundColor:
                   theme?.surface ??
-                  '#151515',
+                  '#16161B',
 
                 borderColor:
                   theme?.border ??
@@ -959,7 +959,7 @@ const VehicleCard = ({
                   {
                     backgroundColor:
                       theme?.surfaceAlt ??
-                      '#1C1C1C',
+                      '#1E1E25',
                   },
                 ]}
               >
@@ -1135,7 +1135,7 @@ const VehicleCard = ({
                   {
                     backgroundColor:
                       theme?.background ??
-                      '#0A0A0A',
+                      '#0D0D10',
                   },
                 ]}
               >
@@ -1230,8 +1230,6 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 14,
 
-    borderWidth: 1,
-
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1272,7 +1270,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
 
-    borderWidth: 1,
     borderRadius: 20,
 
     paddingHorizontal: 15,
@@ -1336,7 +1333,7 @@ const styles = StyleSheet.create({
   },
 
   vehicleName: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 17,
     lineHeight: 21,
 

@@ -10,16 +10,17 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
+import {
+  BRAND,
+  STUDIO_CYAN,
+  STUDIO_INK_DARK,
+  STUDIO_LIME,
+  STUDIO_PAPER,
+} from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import ConfidenceCard from './ConfidenceCard';
 import PossibleCauseCard from './PossibleCauseCard';
-
-const ORANGE = '#F63B05';
-const GOLD = '#F59E0B';
-const BLUE = '#3B82F6';
-const RED = '#EF4444';
-const GREEN = '#10B981';
-const TEXT_MUTED = '#A1A1AA';
+import RevMascot from './RevMascot';
 
 const parseStep = (step, idx) => {
   if (!step) return { num: idx + 1, title: '', desc: '', caution: null };
@@ -28,7 +29,10 @@ const parseStep = (step, idx) => {
     const trimmed = step.trim();
     const colonIdx = trimmed.indexOf(':');
     if (colonIdx > 0 && colonIdx < 50) {
-      const possibleTitle = trimmed.substring(0, colonIdx).replace(/^Step\s*\d+\s*[-:]?\s*/i, '').trim();
+      const possibleTitle = trimmed
+        .substring(0, colonIdx)
+        .replace(/^Step\s*\d+\s*[-:]?\s*/i, '')
+        .trim();
       const possibleDesc = trimmed.substring(colonIdx + 1).trim();
       if (possibleDesc) {
         return {
@@ -39,17 +43,19 @@ const parseStep = (step, idx) => {
         };
       }
     }
-    return {
-      num: idx + 1,
-      title: '',
-      desc: trimmed,
-      caution: null,
-    };
+    return { num: idx + 1, title: '', desc: trimmed, caution: null };
   }
 
   if (typeof step === 'object') {
     const title = step.title || step.name || '';
-    const desc = step.description || step.desc || step.instruction || step.step || step.text || step.action || '';
+    const desc =
+      step.description ||
+      step.desc ||
+      step.instruction ||
+      step.step ||
+      step.text ||
+      step.action ||
+      '';
     const num = step.step_number || step.number || idx + 1;
     const caution = step.caution || step.warning || null;
     return { num, title, desc, caution };
@@ -59,7 +65,6 @@ const parseStep = (step, idx) => {
 };
 
 const DiagnosticResultModal = ({
-
   visible,
   onClose,
   diagnosis,
@@ -69,51 +74,43 @@ const DiagnosticResultModal = ({
   onUpgrade,
 }) => {
   const { theme } = useTheme();
-
+  const isDark = theme?.name === 'dark';
   const navigation = useNavigation();
-
 
   if (!diagnosis) return null;
 
-  const severity = diagnosis.severity || 'LOW';
+  const severity = String(diagnosis.severity || 'LOW').toUpperCase();
   const isHighOrCritical = severity === 'HIGH' || severity === 'CRITICAL';
-  const showRepairShops = isHighOrCritical || diagnosis.professional_help?.recommended === true;
+  const showRepairShops =
+    isHighOrCritical || diagnosis.professional_help?.recommended === true;
 
   const planTier = diagnosis.plan_tier || diagnosis.diagnosis?.plan_tier || 'free';
-  const isPremiumReport = planTier === 'premium' || Boolean(diagnosis.repair_guidance || diagnosis.cost_breakdown);
-  const historyInsights = diagnosis.history_insights || diagnosis.diagnosis?.history_insights;
-  const repairGuidance = diagnosis.repair_guidance || diagnosis.diagnosis?.repair_guidance;
-  const costBreakdown = diagnosis.cost_breakdown || diagnosis.diagnosis?.cost_breakdown;
+  const isPremiumReport =
+    planTier === 'premium' ||
+    Boolean(diagnosis.repair_guidance || diagnosis.cost_breakdown);
+  const historyInsights =
+    diagnosis.history_insights || diagnosis.diagnosis?.history_insights;
+  const repairGuidance =
+    diagnosis.repair_guidance || diagnosis.diagnosis?.repair_guidance;
+  const costBreakdown =
+    diagnosis.cost_breakdown || diagnosis.diagnosis?.cost_breakdown;
 
-  const getSeverityBadgeColor = () => {
-    switch (severity) {
-      case 'CRITICAL':
-        return '#DC2626';
-      case 'HIGH':
-        return ORANGE;
-      case 'MODERATE':
-        return GOLD;
-      default:
-        return GREEN;
-    }
-  };
-
-  const getSeverityBgColor = () => {
-    switch (severity) {
-      case 'CRITICAL':
-        return 'rgba(220, 38, 38, 0.15)';
-      case 'HIGH':
-        return 'rgba(246, 59, 5, 0.15)';
-      case 'MODERATE':
-        return 'rgba(245, 158, 11, 0.15)';
-      default:
-        return 'rgba(16, 185, 129, 0.15)';
-    }
-  };
+  const severityColor =
+    severity === 'CRITICAL'
+      ? '#EF4444'
+      : severity === 'HIGH'
+      ? BRAND
+      : severity === 'MODERATE'
+      ? '#F5B942'
+      : isDark
+      ? STUDIO_LIME
+      : '#16A34A';
 
   const possibleCauses = Array.isArray(diagnosis.possible_causes)
     ? diagnosis.possible_causes
-    : (Array.isArray(diagnosis.possibleCauses) ? diagnosis.possibleCauses : []);
+    : Array.isArray(diagnosis.possibleCauses)
+    ? diagnosis.possibleCauses
+    : [];
 
   const handleUpgrade = () => {
     onClose();
@@ -133,126 +130,188 @@ const DiagnosticResultModal = ({
       transparent
       onRequestClose={onClose}
     >
-      <View style={[styles.overlay, { backgroundColor: theme.modalOverlay }]}>
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+      <View style={styles.overlay}>
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={onClose}
+        />
 
-        <SafeAreaView style={[styles.modalCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
-          <View style={styles.dragHandleContainer}>
-            <View style={[styles.dragHandle, { backgroundColor: theme.border }]} />
+        <SafeAreaView
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.background,
+              borderTopColor: theme.border,
+            },
+          ]}
+        >
+          <View style={styles.dragHandleWrap}>
+            <View
+              style={[
+                styles.dragHandle,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.16)'
+                    : 'rgba(16,16,20,0.14)',
+                },
+              ]}
+            />
           </View>
-          {/* Header */}
-          <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
 
-            <View style={styles.headerTitleContainer}>
-              {isPremiumReport ? (
-                <View style={[styles.aiTag, styles.premiumAiTag]}>
-                  <Icon name="workspace-premium" size={13} color={GOLD} />
-                  <Text style={[styles.aiTagText, { color: GOLD }]}>PREMIUM VEHICLE CARE ANALYSIS</Text>
-                </View>
-              ) : (
-                <View style={styles.aiTag}>
-                  <Icon name="auto-awesome" size={13} color={ORANGE} />
-                  <Text style={styles.aiTagText}>ESSENTIAL VEHICLE CARE REPORT</Text>
-                </View>
-              )}
-              <Text style={[styles.vehicleTitle, { color: theme.text }]} numberOfLines={1}>
-                {vehicleName}
-              </Text>
+          {/* Clean single-row header — no stacked badge clutter */}
+          <View
+            style={[styles.header, { borderBottomColor: theme.border }]}
+          >
+            <View style={styles.headerLeft}>
+              <RevMascot
+                pose={isHighOrCritical ? 'alert' : 'scan'}
+                size={38}
+                animated={false}
+              />
+              <View style={styles.headerTextCol}>
+                <Text style={[styles.eyebrow, { color: severityColor }]}>
+                  {isPremiumReport
+                    ? 'PREMIUM VEHICLE CARE ANALYSIS'
+                    : 'ESSENTIAL VEHICLE CARE REPORT'}
+                </Text>
+                <Text
+                  style={[styles.vehicleTitle, { color: theme.text }]}
+                  numberOfLines={1}
+                >
+                  {vehicleName}
+                </Text>
+              </View>
             </View>
 
-            <TouchableOpacity style={[styles.closeBtn, { backgroundColor: theme.surface }]} onPress={onClose}>
-              <Icon name="close" size={20} color={theme.textSecondary} />
+            <TouchableOpacity
+              style={[styles.closeBtn, { backgroundColor: theme.subtleFill }]}
+              onPress={onClose}
+              activeOpacity={0.78}
+            >
+              <Icon name="close" size={18} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-            {/* Safety Warning Banner for Critical/High */}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+          >
+            {/* High / Critical Safety Notice — sleek left accent stripe, no heavy box */}
             {isHighOrCritical && (
-              <View style={[styles.warningBanner, { backgroundColor: getSeverityBgColor(), borderColor: getSeverityBadgeColor() }]}>
-                <Icon name="warning" size={22} color={getSeverityBadgeColor()} />
-                <View style={styles.warningContent}>
-                  <Text style={[styles.warningTitle, { color: getSeverityBadgeColor() }]}>
-                    {severity === 'CRITICAL' ? 'CRITICAL SAFETY ALERT' : 'HIGH SEVERITY ASSESSMENT'}
-                  </Text>
-                  <Text style={styles.warningText}>
-                    {severity === 'CRITICAL'
-                      ? 'Continued operation may be unsafe. Please stop operating the vehicle when safe to do so and seek immediate assistance.'
-                      : 'Symptoms indicate potential major component wear or safety concern. Professional inspection is strongly recommended.'}
-                  </Text>
-                </View>
+              <View
+                style={[
+                  styles.safetyStrip,
+                  {
+                    backgroundColor:
+                      severity === 'CRITICAL'
+                        ? 'rgba(239, 68, 68, 0.12)'
+                        : 'rgba(255, 93, 46, 0.12)',
+                    borderLeftColor: severityColor,
+                  },
+                ]}
+              >
+                <Text style={[styles.safetyTitle, { color: severityColor }]}>
+                  {severity === 'CRITICAL'
+                    ? 'Safety alert — stop when safe'
+                    : 'High priority inspection advised'}
+                </Text>
+                <Text style={[styles.safetyBody, { color: theme.text }]}>
+                  {severity === 'CRITICAL'
+                    ? 'Continued driving may be unsafe. Pull over safely and arrange qualified inspection.'
+                    : 'Symptoms point to major component wear or safety risk. Have a mechanic verify soon.'}
+                </Text>
               </View>
             )}
 
-            {/* Severity & Summary Card */}
-            <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={styles.severityRow}>
-                <View style={[styles.severityBadge, { backgroundColor: getSeverityBgColor(), borderColor: getSeverityBadgeColor() }]}>
-                  <View style={[styles.badgeDot, { backgroundColor: getSeverityBadgeColor() }]} />
-                  <Text style={[styles.severityText, { color: getSeverityBadgeColor() }]}>
-                    {severity} SEVERITY
-                  </Text>
-                </View>
-                {isPremiumReport && (
-                  <View style={styles.premiumPill}>
-                    <Icon name="stars" size={12} color={GOLD} />
-                    <Text style={styles.premiumPillText}>DEEP REASONING</Text>
-                  </View>
-                )}
-              </View>
-
+            {/* Open Summary */}
+            <View style={styles.summaryBlock}>
               <Text style={[styles.summaryText, { color: theme.text }]}>
                 {diagnosis.summary}
               </Text>
-
               {diagnosis.urgency ? (
                 <View style={styles.urgencyRow}>
-                  <Icon name="schedule" size={15} color={ORANGE} />
-                  <Text style={styles.urgencyText}>{diagnosis.urgency}</Text>
+                  <Icon name="schedule" size={14} color={BRAND} />
+                  <Text style={[styles.urgencyText, { color: theme.textSecondary }]}>
+                    {diagnosis.urgency}
+                  </Text>
                 </View>
               ) : null}
             </View>
 
-            {/* Vehicle History Insights (Premium Longitudinal Context) */}
+            {/* Longitudinal History Insights */}
             {historyInsights ? (
-              <View style={[styles.historyCard, { backgroundColor: 'rgba(59, 130, 246, 0.08)', borderColor: 'rgba(59, 130, 246, 0.3)' }]}>
-                <View style={styles.historyHeader}>
-                  <Icon name="history" size={18} color={BLUE} />
-                  <Text style={styles.historyTitle}>VEHICLE HISTORY INSIGHTS</Text>
-                  <View style={styles.historyTag}>
-                    <Text style={styles.historyTagText}>PREMIUM SYNTHESIS</Text>
-                  </View>
-                </View>
-                <Text style={[styles.historyText, { color: theme.text }]}>
+              <View
+                style={[
+                  styles.tonalBlock,
+                  { backgroundColor: theme.surface },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.blockEyebrow,
+                    { color: isDark ? STUDIO_CYAN : '#0284C7' },
+                  ]}
+                >
+                  VEHICLE HISTORY INSIGHTS
+                </Text>
+                <Text style={[styles.bodyText, { color: theme.text }]}>
                   {historyInsights}
                 </Text>
               </View>
             ) : null}
 
-            {/* Assessment Confidence Card */}
+            {/* Revy Confidence */}
             <ConfidenceCard confidence={diagnosis.confidence} />
 
-            {/* Reported & Observed Evidence Section */}
-            {((diagnosis.reported && diagnosis.reported.length > 0) || (diagnosis.observed && diagnosis.observed.length > 0)) && (
+            {/* Reported & Observed Evidence */}
+            {((diagnosis.reported && diagnosis.reported.length > 0) ||
+              (diagnosis.observed && diagnosis.observed.length > 0)) && (
               <View style={styles.section}>
                 {diagnosis.reported && diagnosis.reported.length > 0 && (
-                  <View style={{ marginBottom: 12 }}>
-                    <Text style={styles.sectionTitle}>REPORTED SYMPTOMS</Text>
+                  <View style={styles.evidenceGroup}>
+                    <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+                      REPORTED SYMPTOMS
+                    </Text>
                     {diagnosis.reported.map((rep, idx) => (
-                      <View key={`rep-${idx}`} style={[styles.listItem, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                        <Icon name="record-voice-over" size={16} color={ORANGE} />
-                        <Text style={[styles.listText, { color: theme.text }]}>{rep}</Text>
+                      <View
+                        key={`rep-${idx}`}
+                        style={[
+                          styles.hairlineItem,
+                          { borderBottomColor: theme.border },
+                        ]}
+                      >
+                        <View style={[styles.dot, { backgroundColor: BRAND }]} />
+                        <Text style={[styles.itemText, { color: theme.text }]}>
+                          {rep}
+                        </Text>
                       </View>
                     ))}
                   </View>
                 )}
 
                 {diagnosis.observed && diagnosis.observed.length > 0 && (
-                  <View style={{ marginBottom: 4 }}>
-                    <Text style={styles.sectionTitle}>OBSERVED MEDIA EVIDENCE</Text>
+                  <View style={styles.evidenceGroup}>
+                    <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+                      OBSERVED IN MEDIA
+                    </Text>
                     {diagnosis.observed.map((obs, idx) => (
-                      <View key={`obs-${idx}`} style={[styles.listItem, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                        <Icon name="visibility" size={16} color={GREEN} />
-                        <Text style={[styles.listText, { color: theme.text }]}>{obs}</Text>
+                      <View
+                        key={`obs-${idx}`}
+                        style={[
+                          styles.hairlineItem,
+                          { borderBottomColor: theme.border },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.dot,
+                            { backgroundColor: isDark ? STUDIO_LIME : '#16A34A' },
+                          ]}
+                        />
+                        <Text style={[styles.itemText, { color: theme.text }]}>
+                          {obs}
+                        </Text>
                       </View>
                     ))}
                   </View>
@@ -260,26 +319,16 @@ const DiagnosticResultModal = ({
               </View>
             )}
 
-            {/* Ranked Possible Cause Cards */}
+            {/* Possible Causes */}
             {possibleCauses.length > 0 && (
-              <View style={styles.causesSection}>
+              <View style={styles.section}>
                 <View style={styles.sectionHeaderRow}>
-                  <View>
-                    <Text style={[styles.detailSectionTitle, { color: isPremiumReport ? GOLD : ORANGE }]}>
-                      POSSIBLE CAUSES
-                    </Text>
-                    <Text style={[styles.sectionSubtext, { color: theme.textSecondary }]}>
-                      {isPremiumReport
-                        ? 'Ranked with supporting evidence and plausible component wear'
-                        : 'Ranked based on the symptoms provided'}
-                    </Text>
-                  </View>
-
-                  <View style={[styles.causeCount, { backgroundColor: theme.surfaceAlt }]}>
-                    <Text style={[styles.causeCountText, { color: theme.textSecondary }]}>
-                      {possibleCauses.length}
-                    </Text>
-                  </View>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                    Likely causes
+                  </Text>
+                  <Text style={[styles.sectionCount, { color: theme.muted }]}>
+                    {possibleCauses.length} ranked
+                  </Text>
                 </View>
 
                 {possibleCauses.map((causeItem, index) => (
@@ -293,347 +342,381 @@ const DiagnosticResultModal = ({
             )}
 
             {/* Recommended Actions */}
-            {diagnosis.recommended_actions && diagnosis.recommended_actions.length > 0 && (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>RECOMMENDED ACTIONS</Text>
-                {diagnosis.recommended_actions.map((action, index) => (
-                  <View key={index} style={[styles.actionItem, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                    <Icon name="check-circle-outline" size={18} color={ORANGE} />
-                    <Text style={[styles.actionText, { color: theme.text }]}>{action}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
+            {diagnosis.recommended_actions &&
+              diagnosis.recommended_actions.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                    Next steps
+                  </Text>
+                  {diagnosis.recommended_actions.map((action, index) => (
+                    <View
+                      key={index}
+                      style={[
+                        styles.hairlineItem,
+                        { borderBottomColor: theme.border },
+                      ]}
+                    >
+                      <Icon
+                        name="check-circle-outline"
+                        size={17}
+                        color={BRAND}
+                        style={{ marginTop: 2 }}
+                      />
+                      <Text style={[styles.itemText, { color: theme.text }]}>
+                        {action}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
 
             {/* Step-by-Step Repair Guidance (Premium) */}
             {repairGuidance && (
-              <View style={[styles.repairCard, { backgroundColor: theme.surface, borderColor: 'rgba(245, 158, 11, 0.35)' }]}>
-                <View style={styles.repairHeaderRow}>
-                  <View style={styles.repairTitleGroup}>
-                    <Icon name="build-circle" size={20} color={GOLD} />
-                    <Text style={styles.repairTitle}>STEP-BY-STEP REPAIR GUIDANCE</Text>
-                  </View>
-                  <View
+              <View style={styles.section}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={[styles.sectionEyebrow, { color: BRAND, marginBottom: 0 }]}>
+                    STEP-BY-STEP REPAIR GUIDANCE
+                  </Text>
+                  <Text
                     style={[
-                      styles.diyPill,
+                      styles.metaInline,
                       {
-                        backgroundColor: repairGuidance.diy_friendly
-                          ? 'rgba(16, 185, 129, 0.15)'
-                          : 'rgba(239, 68, 68, 0.15)',
-                        borderColor: repairGuidance.diy_friendly
-                          ? 'rgba(16, 185, 129, 0.35)'
-                          : 'rgba(239, 68, 68, 0.35)',
+                        color: repairGuidance.diy_friendly
+                          ? isDark
+                            ? STUDIO_LIME
+                            : '#16A34A'
+                          : BRAND,
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.diyPillText,
-                        { color: repairGuidance.diy_friendly ? GREEN : RED },
-                      ]}
-                    >
-                      {repairGuidance.diy_friendly ? 'DIY FRIENDLY' : 'PRO RECOMMENDED'}
-                    </Text>
-                  </View>
+                    {repairGuidance.diy_friendly
+                      ? 'DIY FRIENDLY'
+                      : 'PRO RECOMMENDED'}
+                  </Text>
                 </View>
 
                 {repairGuidance.summary ? (
-                  <Text style={[styles.repairSummary, { color: theme.textSecondary }]}>
+                  <Text
+                    style={[
+                      styles.bodyText,
+                      { color: theme.textSecondary, marginTop: 8, marginBottom: 12 },
+                    ]}
+                  >
                     {repairGuidance.summary}
                   </Text>
                 ) : null}
 
-                {/* Metadata Chips: Difficulty & Estimated Time */}
-                <View style={styles.metaRow}>
-                  {repairGuidance.difficulty && (
-                    <View style={[styles.metaChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-                      <Icon name="tune" size={15} color={GOLD} />
-                      <Text style={[styles.metaChipText, { color: theme.text }]}>
+                {(repairGuidance.difficulty ||
+                  repairGuidance.estimated_diy_time ||
+                  repairGuidance.estimated_time) && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+                    {repairGuidance.difficulty ? (
+                      <Text style={[styles.metaCaption, { color: theme.text }]}>
                         {String(repairGuidance.difficulty).replace('_', ' ').toUpperCase()}
                       </Text>
-                    </View>
-                  )}
-                  {(repairGuidance.estimated_diy_time || repairGuidance.estimated_time) && (
-                    <View style={[styles.metaChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-                      <Icon name="schedule" size={15} color={GOLD} />
-                      <Text style={[styles.metaChipText, { color: theme.text }]}>
+                    ) : null}
+                    {(repairGuidance.estimated_diy_time || repairGuidance.estimated_time) ? (
+                      <Text style={[styles.metaCaption, { color: theme.muted }]}>
                         {repairGuidance.estimated_diy_time || repairGuidance.estimated_time}
                       </Text>
+                    ) : null}
+                  </View>
+                )}
+
+                {Array.isArray(repairGuidance.tools_needed) &&
+                  repairGuidance.tools_needed.length > 0 && (
+                    <View style={styles.subBlock}>
+                      <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+                        TOOLS NEEDED
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                        {repairGuidance.tools_needed.map((tool, idx) => (
+                          <Text key={`tool-${idx}`} style={[styles.bodyText, { color: theme.text }]}>
+                            {tool}
+                          </Text>
+                        ))}
+                      </View>
                     </View>
                   )}
-                </View>
 
-                {/* Tools Needed */}
-                {Array.isArray(repairGuidance.tools_needed) && repairGuidance.tools_needed.length > 0 && (
-                  <View style={styles.subBlock}>
-                    <Text style={styles.subBlockTitle}>TOOLS & EQUIPMENT NEEDED</Text>
-                    <View style={styles.toolsWrap}>
-                      {repairGuidance.tools_needed.map((tool, idx) => (
-                        <View key={`tool-${idx}`} style={[styles.toolChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-                          <Icon name="handyman" size={13} color={ORANGE} />
-                          <Text style={[styles.toolChipText, { color: theme.text }]}>{tool}</Text>
+                {Array.isArray(repairGuidance.prerequisites) &&
+                  repairGuidance.prerequisites.length > 0 && (
+                    <View style={styles.subBlock}>
+                      <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+                        PREPARATION
+                      </Text>
+                      {repairGuidance.prerequisites.map((prereq, idx) => (
+                        <View
+                          key={`prereq-${idx}`}
+                          style={[
+                            styles.hairlineItem,
+                            { borderBottomColor: theme.border },
+                          ]}
+                        >
+                          <View
+                            style={[styles.dot, { backgroundColor: theme.muted }]}
+                          />
+                          <Text style={[styles.itemText, { color: theme.text }]}>
+                            {prereq}
+                          </Text>
                         </View>
                       ))}
                     </View>
-                  </View>
-                )}
+                  )}
 
-                {/* Prerequisites */}
-                {Array.isArray(repairGuidance.prerequisites) && repairGuidance.prerequisites.length > 0 && (
-                  <View style={styles.subBlock}>
-                    <Text style={styles.subBlockTitle}>PREREQUISITES & PREPARATION</Text>
-                    {repairGuidance.prerequisites.map((prereq, idx) => (
-                      <View key={`prereq-${idx}`} style={styles.bulletItem}>
-                        <Icon name="arrow-right" size={16} color={GOLD} style={{ marginTop: 2 }} />
-                        <Text style={[styles.bulletText, { color: theme.text }]}>{prereq}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-
-                {/* Numbered Procedure Steps */}
-                {Array.isArray(repairGuidance.steps) && repairGuidance.steps.length > 0 && (
-                  <View style={styles.subBlock}>
-                    <Text style={styles.subBlockTitle}>INSPECTION & REPAIR PROCEDURE</Text>
-                    {repairGuidance.steps.map((rawStep, idx) => {
-                      const { num, title, desc, caution } = parseStep(rawStep, idx);
-                      return (
-                        <View
-                          key={`step-${idx}`}
-                          style={[
-                            styles.stepItem,
-                            {
-                              backgroundColor: theme.surfaceAlt || theme.surface,
-                              borderColor: theme.border,
-                            },
-                          ]}
-                        >
-                          <View style={styles.stepNumBadge}>
-                            <Text style={styles.stepNumText}>{num}</Text>
-                          </View>
-                          <View style={styles.stepContent}>
-                            {Boolean(title) && (
-                              <Text style={[styles.stepTitle, { color: theme.text }]}>
-                                {title}
-                              </Text>
-                            )}
-                            {Boolean(desc) && (
-                              <Text
-                                style={[
-                                  styles.stepDesc,
-                                  {
-                                    color: title ? theme.textSecondary : theme.text,
-                                    fontSize: title ? 13 : 13.5,
-                                    lineHeight: 20,
-                                  },
-                                ]}
-                              >
-                                {desc}
-                              </Text>
-                            )}
-                            {Boolean(caution) && (
-                              <View style={styles.stepCaution}>
-                                <Icon name="report-problem" size={13} color={GOLD} />
-                                <Text style={styles.stepCautionText}>{caution}</Text>
-                              </View>
-                            )}
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
-
-                {/* Safety Stopping Conditions */}
-                {Array.isArray(repairGuidance.safety_stopping_conditions) && repairGuidance.safety_stopping_conditions.length > 0 && (
-                  <View style={[styles.safetyStopBox, { backgroundColor: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.3)' }]}>
-                    <View style={styles.safetyStopHeader}>
-                      <Icon name="pan-tool" size={16} color={RED} />
-                      <Text style={styles.safetyStopTitle}>WHEN TO STOP & CALL A MECHANIC</Text>
-                    </View>
-                    {repairGuidance.safety_stopping_conditions.map((cond, idx) => (
-                      <View key={`stop-${idx}`} style={styles.stopConditionItem}>
-                        <Icon name="close" size={14} color={RED} />
-                        <Text style={styles.stopConditionText}>{cond}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-            )}
-
-
-            {/* Cost Section: Itemized (Premium) or Standard Estimate (Free) */}
-            {costBreakdown ? (
-              <View style={[styles.costCard, { backgroundColor: theme.surface, borderColor: 'rgba(245, 158, 11, 0.35)' }]}>
-                <View style={styles.costHeader}>
-                  <Icon name="receipt-long" size={20} color={GOLD} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.costTitle, { color: GOLD }]}>ITEMIZED REPAIR & PARTS BREAKDOWN</Text>
-                    <Text style={[styles.costSub, { color: theme.textSecondary }]}>Premium cost intelligence</Text>
-                  </View>
-                </View>
-
-                {diagnosis.estimated_cost && (
-                  <View style={styles.costTotalRow}>
-                    <Text style={[styles.costTotalLabel, { color: theme.textSecondary }]}>Total Estimated Range:</Text>
-                    <Text style={styles.costAmount}>
-                      ₱{diagnosis.estimated_cost.min?.toLocaleString()} – ₱{diagnosis.estimated_cost.max?.toLocaleString()} {diagnosis.estimated_cost.currency || 'PHP'}
-                    </Text>
-                  </View>
-                )}
-
-                <View style={styles.costColumns}>
-                  {costBreakdown.parts && (
-                    <View style={[styles.costColBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                      <View style={styles.colBoxHeader}>
-                        <Icon name="shopping-bag" size={15} color={ORANGE} />
-                        <Text style={[styles.colBoxTitle, { color: theme.text }]}>Parts & Materials</Text>
-                      </View>
-                      <Text style={styles.colBoxAmount}>
-                        ₱{costBreakdown.parts.min?.toLocaleString()} – ₱{costBreakdown.parts.max?.toLocaleString()}
+                {Array.isArray(repairGuidance.steps) &&
+                  repairGuidance.steps.length > 0 && (
+                    <View style={styles.subBlock}>
+                      <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+                        PROCEDURE
                       </Text>
-                      {Array.isArray(costBreakdown.parts.items) && costBreakdown.parts.items.length > 0 && (
-                        <View style={styles.partsItemList}>
-                          {costBreakdown.parts.items.map((item, idx) => (
-                            <View key={`part-${idx}`} style={styles.partItemRow}>
-                              <Text style={[styles.partItemName, { color: theme.textSecondary }]} numberOfLines={1}>
-                                • {typeof item === 'string' ? item : item.name}
-                              </Text>
-                              {typeof item === 'object' && item.cost_range ? (
-                                <Text style={[styles.partItemPrice, { color: theme.text }]}>{item.cost_range}</Text>
-                              ) : null}
+                      {repairGuidance.steps.map((rawStep, idx) => {
+                        const { num, title, desc, caution } = parseStep(
+                          rawStep,
+                          idx,
+                        );
+                        return (
+                          <View
+                            key={`step-${idx}`}
+                            style={[
+                              styles.stepRow,
+                              { borderBottomColor: theme.border },
+                            ]}
+                          >
+                            <Text style={[styles.stepNum, { color: BRAND }]}>
+                              {String(num).padStart(2, '0')}
+                            </Text>
+                            <View style={styles.stepBody}>
+                              {Boolean(title) && (
+                                <Text
+                                  style={[styles.stepTitle, { color: theme.text }]}
+                                >
+                                  {title}
+                                </Text>
+                              )}
+                              {Boolean(desc) && (
+                                <Text
+                                  style={[
+                                    styles.stepDesc,
+                                    {
+                                      color: title
+                                        ? theme.textSecondary
+                                        : theme.text,
+                                    },
+                                  ]}
+                                >
+                                  {desc}
+                                </Text>
+                              )}
+                              {Boolean(caution) && (
+                                <Text style={styles.stepCaution}>
+                                  {caution}
+                                </Text>
+                              )}
                             </View>
-                          ))}
-                        </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+
+                {Array.isArray(repairGuidance.safety_stopping_conditions) &&
+                  repairGuidance.safety_stopping_conditions.length > 0 && (
+                    <View
+                      style={[
+                        styles.safetyStrip,
+                        {
+                          backgroundColor: 'rgba(239, 68, 68, 0.10)',
+                          borderLeftColor: '#EF4444',
+                          marginTop: 12,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.safetyTitle, { color: '#EF4444' }]}>
+                        WHEN TO STOP & CALL A MECHANIC
+                      </Text>
+                      {repairGuidance.safety_stopping_conditions.map(
+                        (cond, idx) => (
+                          <Text
+                            key={`stop-${idx}`}
+                            style={[styles.safetyBody, { color: theme.text }]}
+                          >
+                            • {cond}
+                          </Text>
+                        ),
                       )}
                     </View>
                   )}
+              </View>
+            )}
 
-                  {costBreakdown.labor && (
-                    <View style={[styles.costColBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                      <View style={styles.colBoxHeader}>
-                        <Icon name="engineering" size={15} color={BLUE} />
-                        <Text style={[styles.colBoxTitle, { color: theme.text }]}>Labor Estimate</Text>
-                      </View>
-                      <Text style={styles.colBoxAmount}>
-                        ₱{costBreakdown.labor.min?.toLocaleString()} – ₱{costBreakdown.labor.max?.toLocaleString()}
+            {/* Cost Estimate */}
+            {costBreakdown ? (
+              <View
+                style={[styles.tonalBlock, { backgroundColor: theme.surface }]}
+              >
+                <Text style={[styles.blockEyebrow, { color: theme.muted }]}>
+                  ITEMIZED REPAIR & PARTS BREAKDOWN
+                </Text>
+                {diagnosis.estimated_cost && (
+                  <Text style={[styles.costHero, { color: theme.text }]}>
+                    ₱{diagnosis.estimated_cost.min?.toLocaleString()} – ₱
+                    {diagnosis.estimated_cost.max?.toLocaleString()}{' '}
+                    {diagnosis.estimated_cost.currency || 'PHP'}
+                  </Text>
+                )}
+
+                {costBreakdown.parts && (
+                  <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingTop: 10 }}>
+                    <View style={styles.costLine}>
+                      <Text style={[styles.costLineLabel, { color: theme.textSecondary }]}>
+                        Parts & Materials
+                      </Text>
+                      <Text style={[styles.costLineVal, { color: theme.text }]}>
+                        ₱{costBreakdown.parts.min?.toLocaleString()} – ₱
+                        {costBreakdown.parts.max?.toLocaleString()}
+                      </Text>
+                    </View>
+                    {Array.isArray(costBreakdown.parts.items) &&
+                      costBreakdown.parts.items.map((part, pIdx) => (
+                        <View key={`part-${pIdx}`} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                          <Text style={[styles.costNote, { color: theme.textSecondary, marginTop: 0 }]}>
+                            {part.name}
+                          </Text>
+                          <Text style={[styles.costNote, { color: theme.text, marginTop: 0 }]}>
+                            {part.cost_range}
+                          </Text>
+                        </View>
+                      ))}
+                  </View>
+                )}
+
+                {costBreakdown.labor && (
+                  <View
+                    style={[
+                      styles.costLine,
+                      { borderTopColor: theme.border },
+                    ]}
+                  >
+                    <View>
+                      <Text style={[styles.costLineLabel, { color: theme.textSecondary }]}>
+                        Labor Estimate
                       </Text>
                       {costBreakdown.labor.estimated_hours ? (
-                        <Text style={[styles.laborHours, { color: theme.textSecondary }]}>
-                          ~{costBreakdown.labor.estimated_hours} hr{costBreakdown.labor.estimated_hours > 1 ? 's' : ''} standard labor
+                        <Text style={[styles.costNote, { color: theme.muted, marginTop: 2 }]}>
+                          ~{costBreakdown.labor.estimated_hours} hrs standard labor
                         </Text>
                       ) : null}
                     </View>
-                  )}
-                </View>
-
-                {costBreakdown.assumptions ? (
-                  <Text style={[styles.costDisclaimer, { color: theme.textSecondary }]}>
-                    Basis: {costBreakdown.assumptions}
-                  </Text>
-                ) : null}
-                {(costBreakdown.price_uncertainty_note || costBreakdown.uncertainty_note) ? (
-                  <Text style={[styles.costDisclaimer, { color: theme.textSecondary }]}>
-                    Note: {costBreakdown.price_uncertainty_note || costBreakdown.uncertainty_note}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              diagnosis.estimated_cost && (diagnosis.estimated_cost.min > 0 || diagnosis.estimated_cost.max > 0) ? (
-                <View style={[styles.costCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                  <View style={styles.costHeader}>
-                    <Icon name="payments" size={20} color={ORANGE} />
-                    <Text style={styles.costTitle}>ESTIMATED REPAIR COST</Text>
-                  </View>
-
-                  <Text style={styles.costAmount}>
-                    ₱{diagnosis.estimated_cost.min.toLocaleString()} – ₱{diagnosis.estimated_cost.max.toLocaleString()} {diagnosis.estimated_cost.currency || 'PHP'}
-                  </Text>
-                  <Text style={[styles.costDisclaimer, { color: theme.textSecondary }]}>
-                    This estimate is approximate; actual parts and labor charges may vary.
-                  </Text>
-                </View>
-              ) : (
-                <View style={[styles.costCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                  <View style={styles.costHeader}>
-                    <Icon name="info-outline" size={20} color={theme.textSecondary} />
-                    <Text style={styles.costTitle}>NO RELIABLE COST ESTIMATE</Text>
-                  </View>
-                  <Text style={[styles.costDisclaimer, { color: theme.textSecondary }]}>
-                    There is not enough supported pricing information to provide a reliable range. Please request a quote from a repair shop.
-                  </Text>
-                </View>
-              )
-            )}
-
-            {/* Subtle Non-Intrusive Upgrade Banner for Free Users */}
-            {!isPremiumReport && (
-              <View style={[styles.upgradeBanner, { backgroundColor: 'rgba(245, 158, 11, 0.08)', borderColor: 'rgba(245, 158, 11, 0.25)' }]}>
-                <View style={styles.upgradeHeader}>
-                  <Icon name="workspace-premium" size={22} color={GOLD} />
-                  <View style={styles.upgradeHeaderText}>
-                    <Text style={[styles.upgradeTitle, { color: theme.text }]}>
-                      Need Deeper Repair Insights?
-                    </Text>
-                    <Text style={[styles.upgradeSubtitle, { color: theme.textSecondary }]}>
-                      VehiCare Premium unlocks step-by-step repair guides, itemized parts vs. labor costs, and longitudinal vehicle history analysis.
+                    <Text style={[styles.costLineVal, { color: theme.text }]}>
+                      ₱{costBreakdown.labor.min?.toLocaleString()} – ₱
+                      {costBreakdown.labor.max?.toLocaleString()}
                     </Text>
                   </View>
-                </View>
-                <TouchableOpacity
-                  style={styles.upgradeBtn}
-                  onPress={handleUpgrade}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.upgradeBtnText}>Explore Premium</Text>
-                  <Icon name="arrow-forward" size={16} color="#000000" />
-                </TouchableOpacity>
+                )}
+
+                {(costBreakdown.assumptions ||
+                  costBreakdown.price_uncertainty_note ||
+                  costBreakdown.uncertainty_note) && (
+                  <Text style={[styles.costNote, { color: theme.muted }]}>
+                    {costBreakdown.assumptions ||
+                      costBreakdown.price_uncertainty_note ||
+                      costBreakdown.uncertainty_note}
+                  </Text>
+                )}
               </View>
-            )}
-
-            {/* Professional Help Recommendation */}
-            {showRepairShops && (
-              <View style={[styles.proHelpSection, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <View style={styles.proHelpHeader}>
-                  <Icon name="build" size={20} color={ORANGE} />
-                  <Text style={styles.proHelpTitle}>PROFESSIONAL ASSISTANCE</Text>
-                </View>
-
-                <Text style={[styles.proHelpReason, { color: theme.text }]}>
-                  {diagnosis.professional_help?.reason ||
-                    (isHighOrCritical
-                      ? 'Qualified mechanic inspection is strongly advised for safety and component protection.'
-                      : 'Inspection recommended at your convenience.')}
+            ) : diagnosis.estimated_cost &&
+              (diagnosis.estimated_cost.min > 0 ||
+                diagnosis.estimated_cost.max > 0) ? (
+              <View
+                style={[styles.tonalBlock, { backgroundColor: theme.surface }]}
+              >
+                <Text style={[styles.blockEyebrow, { color: theme.muted }]}>
+                  ESTIMATED REPAIR COST
                 </Text>
+                <Text style={[styles.costHero, { color: theme.text }]}>
+                  ₱{diagnosis.estimated_cost.min.toLocaleString()} – ₱
+                  {diagnosis.estimated_cost.max.toLocaleString()}{' '}
+                  {diagnosis.estimated_cost.currency || 'PHP'}
+                </Text>
+                <Text style={[styles.costNote, { color: theme.textSecondary }]}>
+                  Approximate range; parts and shop labor rates vary.
+                </Text>
+              </View>
+            ) : null}
 
-                <Text style={styles.proHelpQuestion}>How would you like to proceed?</Text>
-
-                <View style={styles.proHelpButtons}>
-                  <TouchableOpacity
-                    style={[styles.btnPrimary, { backgroundColor: ORANGE }]}
-                    onPress={() => {
-                      onClose();
-                      if (onFindNearbyShops) onFindNearbyShops();
-                    }}
-                    activeOpacity={0.85}
+            {/* Subtle Premium Upgrade Strip */}
+            {!isPremiumReport && (
+              <TouchableOpacity
+                style={[
+                  styles.upgradeRow,
+                  { backgroundColor: isDark ? STUDIO_PAPER : '#101014' },
+                ]}
+                onPress={handleUpgrade}
+                activeOpacity={0.85}
+              >
+                <View style={styles.upgradeTextCol}>
+                  <Text
+                    style={[
+                      styles.upgradeTitle,
+                      { color: isDark ? STUDIO_INK_DARK : '#FFFFFF' },
+                    ]}
                   >
-                    <Icon name="near-me" size={18} color="#FFFFFF" />
-                    <Text style={styles.btnPrimaryText}>Find Nearby Repair Shops</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.btnSecondary, { backgroundColor: theme.background, borderColor: theme.border }]}
-                    onPress={() => {
-                      onClose();
-                      if (onOwnShopSelected) onOwnShopSelected();
-                    }}
-                    activeOpacity={0.8}
+                    Need Deeper Repair Insights?
+                  </Text>
+                  <Text
+                    style={[
+                      styles.upgradeSub,
+                      {
+                        color: isDark
+                          ? 'rgba(16,16,20,0.65)'
+                          : 'rgba(255,255,255,0.68)',
+                      },
+                    ]}
                   >
-                    <Icon name="storefront" size={18} color={theme.text} />
-                    <Text style={[styles.btnSecondaryText, { color: theme.text }]}>I Know a Repair Shop</Text>
-                  </TouchableOpacity>
+                    Explore Premium
+                  </Text>
                 </View>
+                <Icon
+                  name="arrow-forward"
+                  size={18}
+                  color={isDark ? STUDIO_INK_DARK : '#FFFFFF'}
+                />
+              </TouchableOpacity>
+            )}
+
+            {/* Professional Help Actions */}
+            {showRepairShops && (
+              <View style={styles.proActions}>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { backgroundColor: BRAND }]}
+                  onPress={() => {
+                    onClose();
+                    if (onFindNearbyShops) onFindNearbyShops();
+                  }}
+                  activeOpacity={0.86}
+                >
+                  <Icon name="near-me" size={17} color={STUDIO_INK_DARK} />
+                  <Text style={styles.primaryBtnText}>
+                    Find nearby repair shops
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.secondaryBtn,
+                    { backgroundColor: theme.subtleFill },
+                  ]}
+                  onPress={() => {
+                    onClose();
+                    if (onOwnShopSelected) onOwnShopSelected();
+                  }}
+                  activeOpacity={0.82}
+                >
+                  <Text style={[styles.secondaryBtnText, { color: theme.text }]}>
+                    I know a repair shop
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
           </ScrollView>
@@ -646,638 +729,287 @@ const DiagnosticResultModal = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     justifyContent: 'flex-end',
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
   },
-  modalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '90%',
-    borderWidth: 1,
-    borderBottomWidth: 0,
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    maxHeight: '92%',
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  dragHandleContainer: {
+  dragHandleWrap: {
     alignItems: 'center',
     paddingTop: 10,
     paddingBottom: 4,
   },
   dragHandle: {
     width: 38,
-    height: 4.5,
-    borderRadius: 3,
+    height: 4,
+    borderRadius: 2,
   },
-  modalHeader: {
-
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitleContainer: {
-    flex: 1,
-  },
-  aiTag: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginBottom: 4,
+    gap: 11,
+    flex: 1,
+    minWidth: 0,
   },
-  premiumAiTag: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  headerTextCol: {
+    flex: 1,
+    minWidth: 0,
   },
-  aiTagText: {
-    fontFamily: 'Inter-Bold',
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 10,
-    color: ORANGE,
-    letterSpacing: 0.8,
+    letterSpacing: 1.1,
+    marginBottom: 2,
   },
   vehicleTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 19,
+    letterSpacing: -0.4,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 10,
   },
   scrollContent: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 36,
   },
-  warningBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 16,
-    gap: 12,
-  },
-  warningContent: {
-    flex: 1,
-  },
-  warningTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  warningText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: '#FFFFFF',
-    lineHeight: 16,
-  },
-  summaryCard: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
+  safetyStrip: {
+    borderLeftWidth: 3,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     marginBottom: 18,
   },
-  severityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+  safetyTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
+    marginBottom: 4,
   },
-  severityBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 99,
-    borderWidth: 1,
-    gap: 6,
+  safetyBody: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    lineHeight: 18,
   },
-  badgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  severityText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 10,
-    letterSpacing: 0.6,
-  },
-  premiumPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 99,
-  },
-  premiumPillText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-    color: GOLD,
-    letterSpacing: 0.5,
+  summaryBlock: {
+    marginBottom: 20,
   },
   summaryText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
-    lineHeight: 21,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 15,
+    lineHeight: 22,
   },
   urgencyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    marginTop: 10,
   },
   urgencyText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-    color: ORANGE,
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12.5,
   },
-  historyCard: {
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 18,
+  tonalBlock: {
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 20,
   },
-  historyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  blockEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
     marginBottom: 8,
   },
-  historyTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11,
-    color: BLUE,
-    letterSpacing: 0.8,
-    flex: 1,
-  },
-  historyTag: {
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  historyTagText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-    color: BLUE,
-  },
-  historyText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 18,
+  bodyText: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
   },
   section: {
-    marginBottom: 18,
-  },
-  sectionTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11,
-    color: TEXT_MUTED,
-    letterSpacing: 0.8,
-    marginBottom: 10,
-  },
-  causesSection: {
-    marginBottom: 20,
+    marginBottom: 24,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  detailSectionTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11,
-    letterSpacing: 0.8,
-  },
-  sectionSubtext: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 9,
-    marginTop: 3,
-  },
-  causeCount: {
-    minWidth: 30,
-    height: 30,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  causeCountText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 10,
-  },
-  listItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
     marginBottom: 8,
-    gap: 12,
   },
-  listText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    flex: 1,
+  sectionTitle: {
+    fontFamily: 'Inter_24pt-SemiBold',
+    fontSize: 18,
+    letterSpacing: -0.35,
   },
-  actionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 8,
-    gap: 12,
+  sectionCount: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
   },
-  actionText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    flex: 1,
-  },
-  repairCard: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 18,
-  },
-  repairHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  repairTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
-  },
-  repairTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13,
-    color: GOLD,
-    letterSpacing: 0.6,
-  },
-  diyPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4.5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  diyPillText: {
-    fontFamily: 'Inter-Bold',
+  sectionEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 10,
-    letterSpacing: 0.5,
+    letterSpacing: 1.1,
+    marginBottom: 8,
   },
-  repairSummary: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 19,
-    marginBottom: 12,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+  evidenceGroup: {
     marginBottom: 14,
   },
-  metaChip: {
+  hairlineItem: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  metaChipText: {
-    fontFamily: 'Inter-SemiBold',
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginTop: 7,
+  },
+  itemText: {
+    flex: 1,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  metaInline: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
+  },
+  metaCaption: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+    textTransform: 'capitalize',
   },
   subBlock: {
     marginTop: 14,
   },
-  subBlockTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11,
-    color: TEXT_MUTED,
-    letterSpacing: 0.8,
-    marginBottom: 10,
-  },
-  toolsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  toolChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  toolChipText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
-  },
-  bulletItem: {
+  stepRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
-    marginBottom: 8,
-  },
-  bulletText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 19,
-    flex: 1,
-  },
-  stepItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 10,
     gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  stepNumBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: GOLD,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
+  stepNum: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 12,
+    marginTop: 2,
+    width: 22,
   },
-  stepNumText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13,
-    color: '#000000',
-  },
-  stepContent: {
+  stepBody: {
     flex: 1,
   },
   stepTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
-    marginBottom: 4,
-    lineHeight: 20,
+    marginBottom: 3,
   },
   stepDesc: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 19,
   },
   stepCaution: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-  },
-  stepCautionText: {
-    fontFamily: 'Inter-Medium',
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 12,
-    color: GOLD,
-    flex: 1,
+    color: '#F5B942',
+    marginTop: 6,
   },
-
-  safetyStopBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  safetyStopHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  safetyStopTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11,
-    color: RED,
-    letterSpacing: 0.6,
-  },
-  stopConditionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  stopConditionText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: RED,
-    flex: 1,
-  },
-  costCard: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 18,
-  },
-  costHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 10,
-  },
-  costTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11,
-    color: TEXT_MUTED,
-    letterSpacing: 0.8,
-  },
-  costSub: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-    marginTop: 2,
-  },
-  costTotalRow: {
-    marginBottom: 12,
-  },
-  costTotalLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    marginBottom: 2,
-  },
-  costAmount: {
-    fontFamily: 'Outfit-ExtraBold',
+  costHero: {
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 22,
-    color: '#FFFFFF',
-    marginVertical: 2,
-  },
-  costColumns: {
-    gap: 10,
+    letterSpacing: -0.5,
     marginBottom: 10,
   },
-  costColBox: {
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  colBoxHeader: {
+  costLine: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  colBoxTitle: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
+  costLineLabel: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
   },
-  colBoxAmount: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
-    color: '#FFFFFF',
-    marginBottom: 6,
+  costLineVal: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
-  partsItemList: {
-    marginTop: 4,
-    gap: 4,
+  costNote: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 8,
   },
-  partItemRow: {
+  upgradeRow: {
+    borderRadius: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-  },
-  partItemName: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    flex: 1,
-  },
-  partItemPrice: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-  },
-  laborHours: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  costDisclaimer: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-    marginTop: 4,
-    lineHeight: 14,
-  },
-  upgradeBanner: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 18,
-  },
-  upgradeHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     gap: 12,
-    marginBottom: 12,
+    marginBottom: 16,
   },
-  upgradeHeaderText: {
+  upgradeTextCol: {
     flex: 1,
   },
   upgradeTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    marginBottom: 4,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+    marginBottom: 2,
   },
-  upgradeSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  upgradeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: GOLD,
-    paddingVertical: 10,
-    borderRadius: 10,
-    gap: 6,
-  },
-  upgradeBtnText: {
-    fontFamily: 'Outfit-Bold',
+  upgradeSub: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
-    color: '#000000',
   },
-  proHelpSection: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 10,
-  },
-  proHelpHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 10,
-  },
-  proHelpTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-    color: ORANGE,
-    letterSpacing: 0.8,
-  },
-  proHelpReason: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 19,
-    marginBottom: 14,
-  },
-  proHelpQuestion: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 12,
-    color: TEXT_MUTED,
-    marginBottom: 12,
-  },
-  proHelpButtons: {
+  proActions: {
     gap: 10,
+    marginTop: 4,
   },
-  btnPrimary: {
+  primaryBtn: {
+    height: 52,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 14,
     gap: 8,
   },
-  btnPrimaryText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    color: '#FFFFFF',
+  primaryBtnText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
+    color: STUDIO_INK_DARK,
   },
-  btnSecondary: {
-    flexDirection: 'row',
+  secondaryBtn: {
+    height: 48,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
   },
-  btnSecondaryText: {
-    fontFamily: 'Outfit-Bold',
+  secondaryBtnText: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
   },
 });

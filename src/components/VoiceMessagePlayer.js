@@ -8,17 +8,19 @@ import {
   View,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const WAVE_BAR_HEIGHTS = [10, 16, 24, 14, 26, 20, 28, 18, 24, 12, 22, 26, 16, 22, 14, 10];
 
-const VoiceMessagePlayer = ({
+const VoiceMessagePlayer = React.memo(({
   audioUri,
   isPlaying,
   onTogglePlay,
   isUser = true,
 }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
 
   const animValues = useRef(
     WAVE_BAR_HEIGHTS.map(() => new Animated.Value(0.4))
@@ -63,43 +65,55 @@ const VoiceMessagePlayer = ({
     };
   }, [isPlaying, animValues]);
 
-  const playBtnBg = isUser ? 'rgba(255, 255, 255, 0.25)' : theme.accent + '1E';
-  const playBtnIconColor = isUser ? '#FFFFFF' : theme.accent;
-  const playBtnBorderColor = isUser ? 'rgba(255, 255, 255, 0.5)' : theme.accent + '44';
-  const barActiveColor = isUser ? '#FFFFFF' : theme.accent;
-  const barInactiveColor = isUser ? 'rgba(255, 255, 255, 0.45)' : theme.border;
-  const labelColor = isUser ? 'rgba(255, 255, 255, 0.9)' : theme.textSecondary;
+  // User bubble is Paper (#F4F4F0) in dark mode (dark ink) and #101014 in light mode (white ink)
+  const userOnLightSurface = isUser && isDark;
+  const playBtnBg = isUser
+    ? userOnLightSurface
+      ? 'rgba(16, 16, 20, 0.10)'
+      : 'rgba(255, 255, 255, 0.16)'
+    : theme.accent + '1E';
+  const playBtnIconColor = isUser
+    ? userOnLightSurface
+      ? STUDIO_INK_DARK
+      : '#FFFFFF'
+    : theme.accent;
+  const barActiveColor = isUser
+    ? userOnLightSurface
+      ? STUDIO_INK_DARK
+      : '#FFFFFF'
+    : theme.accent;
+  const barInactiveColor = isUser
+    ? userOnLightSurface
+      ? 'rgba(16, 16, 20, 0.28)'
+      : 'rgba(255, 255, 255, 0.36)'
+    : theme.subtleFillStrong || theme.border;
+  const labelColor = isUser
+    ? userOnLightSurface
+      ? 'rgba(16, 16, 20, 0.65)'
+      : 'rgba(255, 255, 255, 0.78)'
+    : theme.textSecondary;
 
   return (
     <View style={styles.container}>
-      {/* Play/Pause Button */}
       <TouchableOpacity
-        style={[
-          styles.playButton,
-          {
-            backgroundColor: playBtnBg,
-            borderColor: playBtnBorderColor,
-          },
-        ]}
+        style={[styles.playButton, { backgroundColor: playBtnBg }]}
         onPress={onTogglePlay}
         activeOpacity={0.85}
       >
         <Ionicons
           name={isPlaying ? 'pause-sharp' : 'play-sharp'}
-          size={16}
+          size={15}
           color={playBtnIconColor}
           style={{ marginLeft: isPlaying ? 0 : 2 }}
         />
       </TouchableOpacity>
 
-      {/* Waveform & Info */}
       <View style={styles.rightSection}>
-        {/* Animated Waveform */}
         <View style={styles.waveformContainer}>
           {animValues.map((anim, i) => {
             const defaultHeight = WAVE_BAR_HEIGHTS[i % WAVE_BAR_HEIGHTS.length];
             return (
-              <View key={i} style={[styles.barTrack, { height: 28 }]}>
+              <View key={i} style={[styles.barTrack, { height: 26 }]}>
                 <Animated.View
                   style={[
                     styles.waveBar,
@@ -115,39 +129,37 @@ const VoiceMessagePlayer = ({
           })}
         </View>
 
-        {/* Status Footer */}
         <View style={styles.footerRow}>
           <Ionicons
-            name="mic"
+            name="mic-outline"
             size={11}
             color={labelColor}
             style={{ marginRight: 4 }}
           />
           <Text style={[styles.statusText, { color: labelColor }]}>
-            {isPlaying ? 'Playing sound note...' : 'Voice Note • Tap to play'}
+            {isPlaying ? 'Playing sound clip...' : 'Vehicle sound clip'}
           </Text>
         </View>
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    minWidth: 215,
-    maxWidth: 260,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+    minWidth: 210,
+    maxWidth: 256,
   },
   playButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
     marginRight: 10,
   },
   rightSection: {
@@ -158,16 +170,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 28,
+    height: 26,
     marginBottom: 4,
   },
   barTrack: {
-    width: 3.5,
+    width: 3,
     justifyContent: 'center',
     alignItems: 'center',
   },
   waveBar: {
-    width: 3.5,
+    width: 3,
     borderRadius: 2,
   },
   footerRow: {
@@ -175,9 +187,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statusText: {
-    fontFamily: 'Inter-Medium',
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 11,
-    letterSpacing: 0.2,
   },
 });
 

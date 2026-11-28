@@ -8,9 +8,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Feather from 'react-native-vector-icons/Feather';
 import { useLanguage } from '../context/LanguageContext';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import RevMascot from './RevMascot';
 
 const WINDOW_HEIGHT = 700;
 
@@ -23,6 +24,7 @@ const AILimitModal = ({
   onUpgrade,
 }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { t } = useLanguage();
   const slideY = useRef(new Animated.Value(WINDOW_HEIGHT)).current;
 
@@ -30,13 +32,13 @@ const AILimitModal = ({
     if (visible) {
       Animated.timing(slideY, {
         toValue: 0,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }).start();
     }
   }, [visible, slideY]);
 
-  const hide = callback => {
+  const hide = (callback) => {
     Animated.timing(slideY, {
       toValue: WINDOW_HEIGHT,
       duration: 180,
@@ -48,7 +50,7 @@ const AILimitModal = ({
 
   const isGuest = plan === 'guest';
   const isFree = plan === 'free';
-  const isPremium = plan === 'premium';
+  const accent = theme.accent || BRAND;
 
   return (
     <Modal
@@ -69,49 +71,47 @@ const AILimitModal = ({
           style={[
             styles.sheet,
             {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
+              backgroundColor: isDark ? '#141419' : '#FFFFFF',
+              borderTopColor: theme.border,
               transform: [{ translateY: slideY }],
             },
           ]}
         >
           <SafeAreaView style={styles.content}>
-            <View style={[styles.topMarker, { backgroundColor: theme.border }]} />
-
             <View
               style={[
-                styles.iconWrapper,
-                { backgroundColor: theme.accent + '18' },
+                styles.topMarker,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(16,16,20,0.14)' },
               ]}
-            >
-              <Feather
-                name={isGuest ? 'lock' : isFree ? 'zap-off' : 'alert-circle'}
-                size={28}
-                color={theme.accent}
-              />
-            </View>
+            />
+
+            <RevMascot pose="alert" size={76} style={styles.mascot} />
+
+            <Text style={[styles.eyebrow, { color: theme.muted }]}>
+              REVY ALLOWANCE
+            </Text>
 
             <Text style={[styles.title, { color: theme.text }]}>
               {isGuest
-                ? "You've used all 5 guest AI consultations"
+                ? 'Guest consultations used'
                 : isFree
-                ? "You've reached your Free AI consultation limit"
-                : "You've reached your Premium AI consultation limit"}
+                ? 'Monthly quota reached'
+                : 'Premium quota reached'}
             </Text>
 
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               {isGuest
-                ? 'Create a VehiCare account to continue using Ask VehiCare and keep your vehicle diagnostic history.'
+                ? 'Create a free account to unlock 20 monthly Revy consultations and save your diagnostic history.'
                 : isFree
-                ? 'Upgrade to Premium for higher monthly AI usage limits and extended video analysis.'
-                : 'You have exhausted your Premium AI consultation allowance for this period. Please try again next billing cycle.'}
+                ? 'Upgrade to Premium for 100 monthly Revy consultations, deep repair guides, and extended video analysis.'
+                : 'Your 100 Premium consultations for this cycle have been used. Your allowance resets next billing cycle.'}
             </Text>
 
             {isGuest && (
               <>
                 <TouchableOpacity
-                  style={[styles.primaryButton, { backgroundColor: theme.accent }]}
-                  activeOpacity={0.85}
+                  style={[styles.primaryButton, { backgroundColor: accent }]}
+                  activeOpacity={0.86}
                   onPress={() => hide(onCreateAccount)}
                 >
                   <Text style={styles.primaryButtonText}>
@@ -120,14 +120,11 @@ const AILimitModal = ({
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[
-                    styles.secondaryButton,
-                    { borderColor: theme.accent },
-                  ]}
-                  activeOpacity={0.85}
+                  style={[styles.secondaryButton, { backgroundColor: theme.subtleFill }]}
+                  activeOpacity={0.82}
                   onPress={() => hide(onSignIn)}
                 >
-                  <Text style={[styles.secondaryButtonText, { color: theme.accent }]}>
+                  <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
                     {t('signIn', 'Sign In')}
                   </Text>
                 </TouchableOpacity>
@@ -136,8 +133,8 @@ const AILimitModal = ({
 
             {isFree && (
               <TouchableOpacity
-                style={[styles.primaryButton, { backgroundColor: theme.accent }]}
-                activeOpacity={0.85}
+                style={[styles.primaryButton, { backgroundColor: accent }]}
+                activeOpacity={0.86}
                 onPress={() => hide(onUpgrade)}
               >
                 <Text style={styles.primaryButtonText}>
@@ -148,11 +145,11 @@ const AILimitModal = ({
 
             <TouchableOpacity
               style={styles.maybeLaterButton}
-              activeOpacity={0.85}
+              activeOpacity={0.78}
               onPress={() => hide(onClose)}
             >
               <Text style={[styles.maybeLaterText, { color: theme.textSecondary }]}>
-                {t('close', 'Close')}
+                {t('close', 'Not now')}
               </Text>
             </TouchableOpacity>
           </SafeAreaView>
@@ -165,7 +162,7 @@ const AILimitModal = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     justifyContent: 'flex-end',
   },
   backdropTouchable: {
@@ -175,73 +172,76 @@ const styles = StyleSheet.create({
     width: '100%',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    borderWidth: 1,
-    paddingBottom: 22,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 24,
     overflow: 'hidden',
   },
   content: {
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingTop: 18,
+    paddingTop: 12,
   },
   topMarker: {
-    width: 48,
+    width: 38,
     height: 4,
     borderRadius: 2,
     marginBottom: 18,
   },
-  iconWrapper: {
-    width: 58,
-    height: 58,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
+  mascot: {
+    marginBottom: 10,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+    marginBottom: 6,
   },
   title: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 20,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 22,
+    letterSpacing: -0.5,
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   subtitle: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13.5,
-    lineHeight: 21,
+    lineHeight: 20,
     textAlign: 'center',
     marginBottom: 24,
+    paddingHorizontal: 6,
   },
   primaryButton: {
     width: '100%',
-    borderRadius: 16,
-    paddingVertical: 15,
+    height: 52,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   primaryButtonText: {
-    fontFamily: 'Outfit-SemiBold',
-    color: '#FFFFFF',
-    fontSize: 15,
+    fontFamily: 'Inter_18pt-Bold',
+    color: STUDIO_INK_DARK,
+    fontSize: 14.5,
+    letterSpacing: -0.2,
   },
   secondaryButton: {
     width: '100%',
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingVertical: 15,
+    height: 48,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   secondaryButtonText: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 15,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
   maybeLaterButton: {
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
   maybeLaterText: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 13.5,
   },
 });

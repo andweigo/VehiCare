@@ -9,17 +9,29 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-import { getPaymentHistory, getSubscriptionStatus, subscribePlan } from '../api/subscriptionApi';
+import {
+  getPaymentHistory,
+  getSubscriptionStatus,
+  subscribePlan,
+} from '../api/subscriptionApi';
 import vehicleApi from '../api/vehicleApi';
-import PaymentModal from '../components/PaymentModal';
 import CustomModal from '../components/CustomModal';
+import PaymentModal from '../components/PaymentModal';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
-import useCustomModal from '../hooks/useCustomModal';
+import SplitScreenHeader from '../components/SplitScreenHeader';
+import SubscriptionReceiptModal from '../components/SubscriptionReceiptModal';
 import { useAuth } from '../context/AuthContext';
+import useCustomModal from '../hooks/useCustomModal';
 import useRealtimeUpdates from '../hooks/useRealtimeUpdates';
+import {
+  BRAND,
+  STUDIO_INK_DARK,
+  STUDIO_LIME,
+  STUDIO_PAPER,
+} from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const formatDate = (dateStr) => {
+const formatDate = dateStr => {
   if (!dateStr) return null;
   try {
     const d = new Date(dateStr);
@@ -31,15 +43,20 @@ const formatDate = (dateStr) => {
       hour: '2-digit',
       minute: '2-digit',
     });
-  } catch (e) {
+  } catch {
     return dateStr;
   }
 };
 
 const ManagePlanScreen = ({ navigation }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { user, refreshUser } = useAuth();
   const { modalState, showModal } = useCustomModal();
+
+  const surfaceBg = isDark ? '#16161B' : '#FFFFFF';
+  const paperBg = isDark ? STUDIO_PAPER : '#101014';
+  const paperText = isDark ? STUDIO_INK_DARK : '#FFFFFF';
 
   const plan = user?.subscription_plan || 'free';
   const isGuest = !user;
@@ -54,11 +71,11 @@ const ManagePlanScreen = ({ navigation }) => {
   const [selectedCycle, setSelectedCycle] = useState('monthly');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [activeReceipt, setActiveReceipt] = useState(null);
 
   const [registeredVehicles, setRegisteredVehicles] = useState([]);
   const [vehicleLoading, setVehicleLoading] = useState(true);
 
-  // Workflow State & History
   const [restrictionState, setRestrictionState] = useState('none');
   const [canSubmitPayment, setCanSubmitPayment] = useState(true);
   const [activePayment, setActivePayment] = useState(null);
@@ -68,8 +85,14 @@ const ManagePlanScreen = ({ navigation }) => {
   const isCurrentMonthly = isPremium && subscriptionCycle === 'monthly';
   const isCurrentYearly = isPremium && subscriptionCycle === 'yearly';
 
-  const isMonthlyDisabled = isCurrentMonthly || restrictionState === 'pending_verification' || restrictionState === 'refund_processing';
-  const isYearlyDisabled = isCurrentYearly || restrictionState === 'pending_verification' || restrictionState === 'refund_processing';
+  const isMonthlyDisabled =
+    isCurrentMonthly ||
+    restrictionState === 'pending_verification' ||
+    restrictionState === 'refund_processing';
+  const isYearlyDisabled =
+    isCurrentYearly ||
+    restrictionState === 'pending_verification' ||
+    restrictionState === 'refund_processing';
 
   const currentVehicleLimit = vehicleLimit;
   const registeredVehicleCount = registeredVehicles.length;
@@ -82,37 +105,41 @@ const ManagePlanScreen = ({ navigation }) => {
       : 0,
   );
 
-  const planLabel = isPremium ? 'Premium Plan' : isFree && !isGuest ? 'Free Plan' : 'Guest';
+  const planLabel = isPremium
+    ? 'Premium Plan'
+    : isFree && !isGuest
+    ? 'Free Plan'
+    : 'Guest';
   const planDescription = isPremium
-    ? 'The full VehiCare experience. Diagnose, repair and care for every ride.'
-    : 'Essential vehicle care: beginner-friendly diagnosis, plausible causes, and safe checks.';
+    ? 'Full VehiCare access — diagnose, repair, and track every ride in your garage.'
+    : 'Essential vehicle care with beginner-friendly Revy diagnosis and routine checks.';
 
   const features = useMemo(() => {
     if (isPremium) {
       return [
         {
           title: 'Up to 5 vehicle profiles',
-          desc: 'Keep all your rides in one place.',
+          desc: 'Keep all your rides organized in one place.',
         },
         {
-          title: '100 AI consultations / month',
-          desc: 'Vehicle-specific help when you need it.',
+          title: '100 Revy consultations / month',
+          desc: 'Vehicle-specific guidance whenever you need it.',
         },
         {
           title: 'Deep diagnostic reasoning',
-          desc: 'Understand findings with supporting evidence.',
+          desc: 'Understand probable causes with clear evidence.',
         },
         {
           title: 'Step-by-step repair guides',
-          desc: 'DIY instructions & professional repair guidance.',
+          desc: 'DIY instructions & professional repair notes.',
         },
         {
-          title: 'Itemized repair costs',
-          desc: 'See parts and labor separately.',
+          title: 'Itemized repair estimates',
+          desc: 'See parts and labor expectations separately.',
         },
         {
           title: 'Vehicle history analysis',
-          desc: 'Insights across repairs & maintenance.',
+          desc: 'Insights across repairs and completed maintenance.',
         },
       ];
     }
@@ -122,8 +149,8 @@ const ManagePlanScreen = ({ navigation }) => {
         desc: 'Save and track your primary vehicle.',
       },
       {
-        title: '20 AI consultations / month',
-        desc: 'Essential vehicle-specific AI help.',
+        title: '20 Revy consultations / month',
+        desc: 'Essential vehicle-specific diagnostic help.',
       },
       {
         title: 'Plausible causes & DIY checks',
@@ -131,7 +158,7 @@ const ManagePlanScreen = ({ navigation }) => {
       },
       {
         title: 'Estimated repair cost ranges',
-        desc: 'See general cost expectations before visiting shops.',
+        desc: 'General cost expectations before visiting shops.',
       },
     ];
   }, [isPremium]);
@@ -146,40 +173,43 @@ const ManagePlanScreen = ({ navigation }) => {
     refreshUserRef.current = refreshUser;
   }, [refreshUser]);
 
-  const loadSubscriptionData = useCallback(async (options = {}) => {
-    if (isGuest) {
-      setStatusLoading(false);
-      return;
-    }
+  const loadSubscriptionData = useCallback(
+    async (options = {}) => {
+      if (isGuest) {
+        setStatusLoading(false);
+        return;
+      }
 
-    try {
-      const statusRes = await getSubscriptionStatus();
-      if (statusRes?.status === 'success') {
-        const nextRestriction = statusRes.restriction_state || 'none';
-        const prevRestriction = restrictionStateRef.current;
-        restrictionStateRef.current = nextRestriction;
-        setRestrictionState(nextRestriction);
-        setCanSubmitPayment(statusRes.can_submit_payment ?? true);
-        setActivePayment(statusRes.active_payment || null);
+      try {
+        const statusRes = await getSubscriptionStatus();
+        if (statusRes?.status === 'success') {
+          const nextRestriction = statusRes.restriction_state || 'none';
+          const prevRestriction = restrictionStateRef.current;
+          restrictionStateRef.current = nextRestriction;
+          setRestrictionState(nextRestriction);
+          setCanSubmitPayment(statusRes.can_submit_payment ?? true);
+          setActivePayment(statusRes.active_payment || null);
 
-        if (
-          (options.refreshAuth || prevRestriction !== nextRestriction) &&
-          typeof refreshUserRef.current === 'function'
-        ) {
-          await refreshUserRef.current();
+          if (
+            (options.refreshAuth || prevRestriction !== nextRestriction) &&
+            typeof refreshUserRef.current === 'function'
+          ) {
+            await refreshUserRef.current();
+          }
         }
-      }
 
-      const historyRes = await getPaymentHistory();
-      if (historyRes?.status === 'success' && Array.isArray(historyRes.payments)) {
-        setPaymentHistory(historyRes.payments);
+        const historyRes = await getPaymentHistory();
+        if (historyRes?.status === 'success' && Array.isArray(historyRes.payments)) {
+          setPaymentHistory(historyRes.payments);
+        }
+      } catch (e) {
+        console.warn('Error loading subscription payment info:', e?.message || e);
+      } finally {
+        setStatusLoading(false);
       }
-    } catch (e) {
-      console.warn('Error loading subscription payment info:', e?.message || e);
-    } finally {
-      setStatusLoading(false);
-    }
-  }, [isGuest]);
+    },
+    [isGuest],
+  );
 
   useEffect(() => {
     const loadVehicles = async () => {
@@ -205,7 +235,6 @@ const ManagePlanScreen = ({ navigation }) => {
     }
   }, [isGuest, loadSubscriptionData]);
 
-  // Automatic status polling while a transaction is processing or pending verification
   useEffect(() => {
     if (
       isGuest ||
@@ -223,13 +252,12 @@ const ManagePlanScreen = ({ navigation }) => {
     return () => clearInterval(intervalId);
   }, [isGuest, restrictionState, loadSubscriptionData]);
 
-  // Refresh subscription status when the app returns to foreground
   useEffect(() => {
     if (isGuest || !AppState?.addEventListener) {
       return undefined;
     }
 
-    const subscription = AppState.addEventListener('change', (nextState) => {
+    const subscription = AppState.addEventListener('change', nextState => {
       if (nextState === 'active') {
         loadSubscriptionData({ refreshAuth: true });
       }
@@ -241,7 +269,7 @@ const ManagePlanScreen = ({ navigation }) => {
   }, [isGuest, loadSubscriptionData]);
 
   const handleRealtimePaymentUpdate = useCallback(
-    async (eventData) => {
+    async eventData => {
       if (typeof refreshUser === 'function') {
         await refreshUser();
       }
@@ -262,11 +290,12 @@ const ManagePlanScreen = ({ navigation }) => {
     'payment.updated': handleRealtimePaymentUpdate,
   });
 
-  const handleSelectPlan = (cycle) => {
+  const handleSelectPlan = cycle => {
     if (restrictionState === 'pending_verification') {
       showModal({
         title: 'Payment Pending Verification',
-        message: 'Your previous payment is currently awaiting review by VehiCare admin. Please wait for verification.',
+        message:
+          'Your previous payment is currently awaiting review by VehiCare admin. Please wait for verification.',
         type: 'warning',
         primaryLabel: 'Got it',
       });
@@ -276,17 +305,23 @@ const ManagePlanScreen = ({ navigation }) => {
     if (restrictionState === 'refund_processing') {
       showModal({
         title: 'Refund in Progress',
-        message: 'Your previous payment is currently being refunded. Please wait until your refund is completed before submitting another payment.',
+        message:
+          'Your previous payment is currently being refunded. Please wait until your refund is completed before submitting another payment.',
         type: 'warning',
         primaryLabel: 'Got it',
       });
       return;
     }
 
-    if ((cycle === 'monthly' && isCurrentMonthly) || (cycle === 'yearly' && isCurrentYearly)) {
+    if (
+      (cycle === 'monthly' && isCurrentMonthly) ||
+      (cycle === 'yearly' && isCurrentYearly)
+    ) {
       showModal({
         title: 'Active Plan',
-        message: `You are already subscribed to the Premium ${cycle === 'yearly' ? 'Yearly' : 'Monthly'} plan.`,
+        message: `You are already subscribed to the Premium ${
+          cycle === 'yearly' ? 'Yearly' : 'Monthly'
+        } plan.`,
         type: 'info',
         primaryLabel: 'OK',
       });
@@ -301,7 +336,8 @@ const ManagePlanScreen = ({ navigation }) => {
     if (restrictionState === 'pending_verification') {
       showModal({
         title: 'Payment Pending Verification',
-        message: 'Your previous payment is currently awaiting review by VehiCare admin. Please wait for verification.',
+        message:
+          'Your previous payment is currently awaiting review by VehiCare admin. Please wait for verification.',
         type: 'warning',
         primaryLabel: 'Got it',
       });
@@ -311,7 +347,8 @@ const ManagePlanScreen = ({ navigation }) => {
     if (restrictionState === 'refund_processing') {
       showModal({
         title: 'Refund in Progress',
-        message: 'Your previous payment is currently being refunded. Please wait until your refund is completed before submitting another payment.',
+        message:
+          'Your previous payment is currently being refunded. Please wait until your refund is completed before submitting another payment.',
         type: 'warning',
         primaryLabel: 'Got it',
       });
@@ -323,8 +360,13 @@ const ManagePlanScreen = ({ navigation }) => {
     setShowConfirmModal(true);
   };
 
-  const handleConfirmPayment = async (paymentData) => {
-    if (isSubmitting || !canSubmitPayment || restrictionState === 'pending_verification' || restrictionState === 'refund_processing') {
+  const handleConfirmPayment = async paymentData => {
+    if (
+      isSubmitting ||
+      !canSubmitPayment ||
+      restrictionState === 'pending_verification' ||
+      restrictionState === 'refund_processing'
+    ) {
       return;
     }
     setIsSubmitting(true);
@@ -350,11 +392,24 @@ const ManagePlanScreen = ({ navigation }) => {
       await loadSubscriptionData();
 
       const priceText = selectedCycle === 'yearly' ? '₱1,490.00' : '₱149.00';
+      const printedReceipt = {
+        reference_number: res?.payment?.reference_number || `VC-${Date.now().toString().slice(-6)}`,
+        billing_cycle: selectedCycle,
+        amount: selectedCycle === 'yearly' ? 1490 : 149,
+        payment_method: paymentData?.paymentMethod || 'card',
+        status: 'pending',
+        submitted_at: new Date().toISOString(),
+        customerName: user?.name || 'VehiCare Member',
+        customerEmail: user?.email || '',
+      };
+
       showModal({
         title: 'Payment Submitted — Pending Verification',
-        message: `Your ${priceText} Premium payment request has been received (Reference: ${res?.payment?.reference_number || 'VC-Payment'}). Premium entitlements will activate automatically once verified by VehiCare.`,
+        message: `Your ${priceText} Premium payment request has been received (Ref: ${printedReceipt.reference_number}). Premium access will activate once verified.`,
         type: 'info',
-        primaryLabel: 'OK',
+        primaryLabel: 'Print Receipt',
+        secondaryLabel: 'Done',
+        onConfirm: () => setActiveReceipt(printedReceipt),
       });
     } catch (error) {
       console.error('Subscription error:', error);
@@ -380,10 +435,6 @@ const ManagePlanScreen = ({ navigation }) => {
     }
   };
 
-  const handleContactSupport = () => {
-    navigation.navigate('HelpSupport');
-  };
-
   const showSkeleton = useScreenSkeleton(statusLoading || vehicleLoading, 'ManagePlan');
 
   if (showSkeleton) {
@@ -397,6 +448,13 @@ const ManagePlanScreen = ({ navigation }) => {
     );
   }
 
+  const cycleActionLabel = cycle => {
+    if (isSubmitting && selectedCycle === cycle) return 'Processing…';
+    if (restrictionState === 'pending_verification') return 'Pending';
+    if (restrictionState === 'refund_processing') return 'Refunding';
+    return 'Select';
+  };
+
   return (
     <SafeAreaView
       edges={['top']}
@@ -406,366 +464,283 @@ const ManagePlanScreen = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Top Header */}
-        <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={() => navigation.goBack()}
-              style={[
-                styles.iconBtn,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <Icon name="arrow-back" size={20} color={theme.text} />
-            </TouchableOpacity>
+        <SplitScreenHeader
+          onBack={() => navigation.goBack()}
+          onMenu={() =>
+            navigation.openDrawer?.() || navigation.getParent()?.openDrawer?.()
+          }
+          topLabel="Manage"
+          bottomLabel="plan"
+        />
 
-            <View>
-              <Text style={[styles.eyebrow, { color: theme.textSecondary }]}>
-                SUBSCRIPTION
-              </Text>
-              <Text style={[styles.screenTitle, { color: theme.text }]}>
-                Manage Plan
-              </Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={() => navigation.openDrawer?.() || navigation.getParent()?.openDrawer?.()}
+        {/* WORKFLOW RESTRICTION STRIPS */}
+        {restrictionState === 'pending_verification' && activePayment ? (
+          <View
             style={[
-              styles.iconBtn,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
+              styles.noticeStrip,
+              { backgroundColor: surfaceBg, borderLeftColor: '#F59E0B' },
             ]}
           >
-            <Icon name="menu" size={20} color={theme.text} />
-          </TouchableOpacity>
-        </View>
-
-        {/* WORKFLOW RESTRICTION BANNERS */}
-        {restrictionState === 'pending_verification' && activePayment && (
-          <View style={[styles.bannerCard, styles.pendingBannerCard]}>
-            <View style={styles.bannerHeaderRow}>
-              <View style={[styles.bannerIconBox, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
-                <Icon name="hourglass-empty" size={22} color="#F59E0B" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.bannerTitle, { color: '#F59E0B' }]}>
-                  Payment Verification in Progress
-                </Text>
-                <Text style={[styles.bannerSubTitle, { color: theme.textSecondary }]}>
-                  Your payment is currently being reviewed by VehiCare admin.
-                </Text>
-              </View>
-            </View>
-
-            <View style={[styles.bannerDetailsBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={styles.bannerDetailRow}>
-                <Text style={[styles.bannerLabel, { color: theme.textSecondary }]}>Reference Number</Text>
-                <Text style={[styles.bannerValueMono, { color: theme.text }]}>{activePayment.reference_number}</Text>
-              </View>
-              <View style={styles.bannerDetailRow}>
-                <Text style={[styles.bannerLabel, { color: theme.textSecondary }]}>Selected Plan</Text>
-                <Text style={[styles.bannerValue, { color: theme.text }]}>
-                  Premium ({activePayment.billing_cycle === 'yearly' ? 'Yearly' : 'Monthly'})
-                </Text>
-              </View>
-              <View style={styles.bannerDetailRow}>
-                <Text style={[styles.bannerLabel, { color: theme.textSecondary }]}>Amount</Text>
-                <Text style={[styles.bannerValue, { color: theme.accent, fontFamily: 'Outfit-Bold' }]}>
-                  ₱{Number(activePayment.amount).toFixed(2)}
-                </Text>
-              </View>
-              <View style={styles.bannerDetailRow}>
-                <Text style={[styles.bannerLabel, { color: theme.textSecondary }]}>Status</Text>
-                <Text style={[styles.bannerValue, { color: '#F59E0B', fontFamily: 'Outfit-Bold' }]}>
-                  Verification Pending
-                </Text>
-              </View>
-            </View>
+            <Text style={[styles.noticeEyebrow, { color: '#F59E0B' }]}>
+              VERIFICATION PENDING
+            </Text>
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>
+              Payment under review
+            </Text>
+            <Text style={[styles.noticeBody, { color: theme.textSecondary }]}>
+              Ref {activePayment.reference_number} · ₱
+              {Number(activePayment.amount).toFixed(2)} (
+              {activePayment.billing_cycle === 'yearly' ? 'Yearly' : 'Monthly'})
+            </Text>
           </View>
-        )}
+        ) : null}
 
-        {restrictionState === 'refund_processing' && activePayment && (
-          <View style={[styles.bannerCard, styles.refundProcessingBannerCard]}>
-            <View style={styles.bannerHeaderRow}>
-              <View style={[styles.bannerIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
-                <Icon name="error-outline" size={22} color="#EF4444" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.bannerTitle, { color: '#EF4444' }]}>
-                  Refund in Progress
-                </Text>
-                <Text style={[styles.bannerSubTitle, { color: theme.textSecondary }]}>
-                  Your previous payment was rejected. Please wait until your refund is completed before submitting another payment.
-                </Text>
-              </View>
-            </View>
-
-            <View style={[styles.bannerDetailsBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={styles.bannerDetailRow}>
-                <Text style={[styles.bannerLabel, { color: theme.textSecondary }]}>Reference Number</Text>
-                <Text style={[styles.bannerValueMono, { color: theme.text }]}>{activePayment.reference_number}</Text>
-              </View>
-              <View style={styles.bannerDetailRow}>
-                <Text style={[styles.bannerLabel, { color: theme.textSecondary }]}>Amount</Text>
-                <Text style={[styles.bannerValue, { color: '#EF4444', fontFamily: 'Outfit-Bold' }]}>
-                  ₱{Number(activePayment.amount).toFixed(2)}
-                </Text>
-              </View>
-              <View style={styles.bannerDetailRow}>
-                <Text style={[styles.bannerLabel, { color: theme.textSecondary }]}>Refund Status</Text>
-                <Text style={[styles.bannerValue, { color: '#EF4444', fontFamily: 'Outfit-Bold' }]}>
-                  Processing (1–3 business days)
-                </Text>
-              </View>
-            </View>
+        {restrictionState === 'refund_processing' && activePayment ? (
+          <View
+            style={[
+              styles.noticeStrip,
+              { backgroundColor: surfaceBg, borderLeftColor: '#EF4444' },
+            ]}
+          >
+            <Text style={[styles.noticeEyebrow, { color: '#EF4444' }]}>
+              REFUND IN PROGRESS
+            </Text>
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>
+              Previous payment rejected
+            </Text>
+            <Text style={[styles.noticeBody, { color: theme.textSecondary }]}>
+              Ref {activePayment.reference_number} · ₱
+              {Number(activePayment.amount).toFixed(2)} · Processing (1–3 business days)
+            </Text>
           </View>
-        )}
+        ) : null}
 
-        {restrictionState === 'refund_completed' && activePayment && (
-          <View style={[styles.bannerCard, styles.refundCompletedBannerCard]}>
-            <View style={styles.bannerHeaderRow}>
-              <View style={[styles.bannerIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
-                <Icon name="check-circle-outline" size={22} color="#3B82F6" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.bannerTitle, { color: '#3B82F6' }]}>
-                  Refund Completed
-                </Text>
-                <Text style={[styles.bannerSubTitle, { color: theme.textSecondary }]}>
-                  Your previous payment has been refunded. You may now submit a new payment.
-                </Text>
-              </View>
-            </View>
+        {restrictionState === 'refund_completed' && activePayment ? (
+          <View
+            style={[
+              styles.noticeStrip,
+              { backgroundColor: surfaceBg, borderLeftColor: '#3B82F6' },
+            ]}
+          >
+            <Text style={[styles.noticeEyebrow, { color: '#3B82F6' }]}>
+              REFUND COMPLETED
+            </Text>
+            <Text style={[styles.noticeBody, { color: theme.textSecondary }]}>
+              Your previous payment has been refunded. You may submit a new payment now.
+            </Text>
           </View>
-        )}
+        ) : null}
 
-        {/* Hero Current Plan Card matching reference design */}
-        <View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: '#16161A',
-              borderColor: '#232328',
-            },
-          ]}
-        >
-          {/* Header Row */}
+        {/* CURRENT PLAN OVERVIEW — open tonal surface */}
+        <View style={[styles.heroBlock, { backgroundColor: surfaceBg }]}>
           <View style={styles.heroTopRow}>
-            <View style={styles.heroIconBox}>
-              <Icon name="verified" size={22} color="#F5501C" />
+            <View>
+              <View style={styles.statusInlineRow}>
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: isPremium ? STUDIO_LIME : BRAND },
+                  ]}
+                />
+                <Text style={[styles.heroEyebrow, { color: theme.textSecondary }]}>
+                  CURRENT PLAN ·{' '}
+                  {subscriptionStatus === 'active'
+                    ? 'ACTIVE'
+                    : subscriptionStatus.toUpperCase()}
+                </Text>
+              </View>
+              <Text style={[styles.heroTitle, { color: theme.text }]}>{planLabel}</Text>
             </View>
 
-            <View style={styles.heroTitleWrap}>
-              <Text style={styles.heroEyebrow}>CURRENT PLAN</Text>
-              <Text style={styles.heroTitleText}>{planLabel}</Text>
-            </View>
-
-            <View style={styles.heroBadge}>
-              <Text style={styles.heroBadgeText}>
-                {subscriptionStatus === 'active' ? 'Active' : subscriptionStatus.toUpperCase()}
-              </Text>
-            </View>
+            <Icon name="verified" size={24} color={BRAND} />
           </View>
 
-          {/* Description */}
-          <Text style={styles.heroDescText}>{planDescription}</Text>
+          <Text style={[styles.heroDesc, { color: theme.textSecondary }]}>
+            {planDescription}
+          </Text>
 
-          {/* Vehicle Profiles Stats & Progress */}
-          {!isGuest && (
-            <View style={styles.heroUsageSection}>
+          {!isGuest ? (
+            <View style={[styles.usageBlock, { borderTopColor: theme.border }]}>
               <View style={styles.usageHeaderRow}>
-                <Text style={styles.usageLabel}>Vehicle profiles</Text>
-                <Text style={styles.usageValue}>
+                <Text style={[styles.usageLabel, { color: theme.textSecondary }]}>
+                  Vehicle profiles
+                </Text>
+                <Text style={[styles.usageValue, { color: theme.text }]}>
                   {registeredVehicleCount} / {currentVehicleLimit}
                 </Text>
               </View>
 
-              <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressTrack,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(255,255,255,0.08)'
+                      : 'rgba(16,16,20,0.08)',
+                  },
+                ]}
+              >
                 <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${vehicleUsagePercent}%` },
-                  ]}
+                  style={[styles.progressFill, { width: `${vehicleUsagePercent}%` }]}
                 />
               </View>
 
-              <Text style={styles.usageCaption}>
+              <Text style={[styles.usageCaption, { color: theme.textSecondary }]}>
                 {vehicleLoading
                   ? 'Loading vehicles…'
-                  : `${availableSpaces} vehicle ${availableSpaces === 1 ? 'space' : 'spaces'} available`}
+                  : `${availableSpaces} vehicle ${
+                      availableSpaces === 1 ? 'slot' : 'slots'
+                    } available`}
               </Text>
             </View>
-          )}
+          ) : null}
         </View>
 
-        {/* What's Included Section matching reference design */}
-        <View
-          style={[
-            styles.featuresCard,
-            {
-              backgroundColor: '#16161A',
-              borderColor: '#232328',
-            },
-          ]}
-        >
-          <View style={styles.featuresHeader}>
-            <Text style={styles.featuresTitle}>What's included</Text>
-            <View style={styles.featuresCountBadge}>
-              <Text style={styles.featuresCountText}>{features.length} features</Text>
-            </View>
-          </View>
+        {/* INCLUDED FEATURES — open hairline list */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionEyebrow, { color: BRAND }]}>INCLUDED</Text>
+          <Text style={[styles.sectionHeading, { color: theme.text }]}>
+            What comes with {planLabel}
+          </Text>
 
-          <View style={styles.featuresList}>
+          <View style={[styles.hairlineList, { borderTopColor: theme.border }]}>
             {features.map((item, idx) => (
               <View
                 key={idx}
-                style={[
-                  styles.featureRow,
-                  idx !== features.length - 1 && styles.featureRowDivider,
-                ]}
+                style={[styles.featureRow, { borderBottomColor: theme.border }]}
               >
-                <View style={styles.checkIconBox}>
-                  <Icon name="check" size={15} color="#F5501C" />
-                </View>
+                <Icon name="check" size={16} color={BRAND} style={styles.checkIcon} />
                 <View style={styles.featureTextWrap}>
-                  <Text style={styles.featureItemTitle}>{item.title}</Text>
-                  <Text style={styles.featureItemDesc}>{item.desc}</Text>
+                  <Text style={[styles.featureTitle, { color: theme.text }]}>
+                    {item.title}
+                  </Text>
+                  <Text style={[styles.featureDesc, { color: theme.textSecondary }]}>
+                    {item.desc}
+                  </Text>
                 </View>
               </View>
             ))}
           </View>
         </View>
 
-        {/* Available Plans / Upgrade / Manage Options */}
-        <View style={styles.sectionHeadingWrap}>
+        {/* UPGRADE / BILLING CYCLE */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionEyebrow, { color: BRAND }]}>
+            {isPremium ? 'BILLING' : 'UPGRADE'}
+          </Text>
           <Text style={[styles.sectionHeading, { color: theme.text }]}>
-            {isPremium ? 'Subscription Details' : 'Choose a Plan'}
+            {isPremium ? 'Subscription cycle' : 'Choose a billing cycle'}
           </Text>
-          <Text style={[styles.sectionHeadingDescription, { color: theme.textSecondary }]}>
-            {isPremium
-              ? `Currently on Premium ${subscriptionCycle === 'yearly' ? 'Yearly' : 'Monthly'} cycle`
-              : 'Select your preferred billing cycle to unlock full features'}
-          </Text>
-        </View>
 
-        {/* If Free: Display Monthly and Yearly options */}
-        {!isPremium && (
-          <View style={styles.planCardsWrap}>
-            {/* Monthly Card */}
-            <TouchableOpacity
-              activeOpacity={0.88}
-              disabled={isSubmitting || isMonthlyDisabled}
-              onPress={() => handleSelectPlan('monthly')}
-              style={[
-                styles.planOptionCard,
-                {
-                  backgroundColor: '#16161A',
-                  borderColor: selectedCycle === 'monthly' ? '#F5501C' : '#232328',
-                  opacity: isSubmitting || isMonthlyDisabled ? 0.65 : 1,
-                },
-              ]}
-            >
-              <View style={styles.planOptionHeader}>
-                <View>
-                  <Text style={styles.planOptionTitle}>Premium Monthly</Text>
-                  <Text style={styles.planOptionPrice}>₱149 <Text style={styles.planOptionPer}>/ month</Text></Text>
-                </View>
-                <View style={styles.actionPill}>
-                  <Text style={styles.actionPillText}>
-                    {isSubmitting && selectedCycle === 'monthly'
-                      ? 'Processing…'
-                      : restrictionState === 'pending_verification'
-                      ? 'Verification Pending'
-                      : restrictionState === 'refund_processing'
-                      ? 'Refund in Progress'
-                      : 'Select'}
-                  </Text>
-                  <Icon name="arrow-forward" size={14} color="#F5501C" />
-                </View>
-              </View>
-              <Text style={styles.planOptionSub}>Up to 5 vehicles • Cancel anytime</Text>
-            </TouchableOpacity>
-
-            {/* Yearly Card */}
-            <TouchableOpacity
-              activeOpacity={0.88}
-              disabled={isSubmitting || isYearlyDisabled}
-              onPress={() => handleSelectPlan('yearly')}
-              style={[
-                styles.planOptionCard,
-                {
-                  backgroundColor: '#16161A',
-                  borderColor: selectedCycle === 'yearly' ? '#F5501C' : '#232328',
-                  opacity: isSubmitting || isYearlyDisabled ? 0.65 : 1,
-                },
-              ]}
-            >
-              <View style={styles.ribbon}>
-                <Text style={styles.ribbonText}>SAVE 17%</Text>
-              </View>
-              <View style={styles.planOptionHeader}>
-                <View>
-                  <Text style={styles.planOptionTitle}>Premium Yearly</Text>
-                  <Text style={styles.planOptionPrice}>₱1,490 <Text style={styles.planOptionPer}>/ year</Text></Text>
-                </View>
-                <View style={styles.actionPill}>
-                  <Text style={styles.actionPillText}>
-                    {isSubmitting && selectedCycle === 'yearly'
-                      ? 'Processing…'
-                      : restrictionState === 'pending_verification'
-                      ? 'Verification Pending'
-                      : restrictionState === 'refund_processing'
-                      ? 'Refund in Progress'
-                      : 'Select'}
-                  </Text>
-                  <Icon name="arrow-forward" size={14} color="#F5501C" />
-                </View>
-              </View>
-              <Text style={styles.planOptionSub}>₱124/month • Up to 5 vehicles</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* If Premium: Display Manage & Billing Switch Button */}
-        {isPremium && (
-          <View
-            style={[
-              styles.manageBox,
-              {
-                backgroundColor: '#16161A',
-                borderColor: '#232328',
-              },
-            ]}
-          >
-            <View style={styles.manageRow}>
-              <View style={{ flex: 1, marginRight: 10 }}>
-                <Text style={styles.heroEyebrow}>
-                  {subscriptionCycle === 'yearly' ? 'ACTIVE YEARLY PLAN' : 'ACTIVE MONTHLY PLAN'}
-                </Text>
-                <Text style={styles.manageTitle}>Current Active Plan</Text>
-                <Text style={styles.manageSub}>
-                  {subscriptionCycle === 'yearly' ? 'Yearly (₱1,490/yr)' : 'Monthly (₱149/mo)'}
-                  {expiresAt ? ` • Renews ${formatDate(expiresAt)}` : ''}
-                </Text>
-              </View>
+          {!isPremium ? (
+            <View style={styles.planCardsWrap}>
+              {/* Monthly */}
               <TouchableOpacity
                 activeOpacity={0.85}
-                disabled={isSubmitting || restrictionState === 'pending_verification' || restrictionState === 'refund_processing'}
-                onPress={handleChangeBilling}
+                disabled={isSubmitting || isMonthlyDisabled}
+                onPress={() => handleSelectPlan('monthly')}
                 style={[
-                  styles.changeBillingBtn,
-                  (isSubmitting || restrictionState === 'pending_verification' || restrictionState === 'refund_processing') && { opacity: 0.6 },
+                  styles.planRowCard,
+                  {
+                    backgroundColor: surfaceBg,
+                    opacity: isSubmitting || isMonthlyDisabled ? 0.6 : 1,
+                  },
                 ]}
               >
-                <Text style={styles.changeBillingBtnText}>
+                <View style={styles.planRowLeft}>
+                  <Text style={[styles.planOptionTitle, { color: theme.text }]}>
+                    Premium Monthly
+                  </Text>
+                  <Text style={[styles.planOptionPrice, { color: theme.text }]}>
+                    ₱149{' '}
+                    <Text style={[styles.planOptionPer, { color: theme.textSecondary }]}>
+                      / month
+                    </Text>
+                  </Text>
+                  <Text style={[styles.planOptionSub, { color: theme.textSecondary }]}>
+                    Up to 5 vehicles · Cancel anytime
+                  </Text>
+                </View>
+
+                <View style={[styles.selectPill, { backgroundColor: paperBg }]}>
+                  <Text style={[styles.selectPillText, { color: paperText }]}>
+                    {cycleActionLabel('monthly')}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              {/* Yearly */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={isSubmitting || isYearlyDisabled}
+                onPress={() => handleSelectPlan('yearly')}
+                style={[
+                  styles.planRowCard,
+                  styles.planRowHighlight,
+                  {
+                    backgroundColor: surfaceBg,
+                    opacity: isSubmitting || isYearlyDisabled ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.planRowLeft}>
+                  <Text style={[styles.saveEyebrow, { color: BRAND }]}>SAVE 17%</Text>
+                  <Text style={[styles.planOptionTitle, { color: theme.text }]}>
+                    Premium Yearly
+                  </Text>
+                  <Text style={[styles.planOptionPrice, { color: theme.text }]}>
+                    ₱1,490{' '}
+                    <Text style={[styles.planOptionPer, { color: theme.textSecondary }]}>
+                      / year
+                    </Text>
+                  </Text>
+                  <Text style={[styles.planOptionSub, { color: theme.textSecondary }]}>
+                    ₱124 / mo · Up to 5 vehicles
+                  </Text>
+                </View>
+
+                <View style={styles.selectPillOrange}>
+                  <Text style={styles.selectPillOrangeText}>
+                    {cycleActionLabel('yearly')}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={[styles.manageBlock, { backgroundColor: surfaceBg }]}>
+              <View>
+                <Text style={[styles.saveEyebrow, { color: BRAND }]}>
+                  {subscriptionCycle === 'yearly'
+                    ? 'ACTIVE YEARLY PLAN'
+                    : 'ACTIVE MONTHLY PLAN'}
+                </Text>
+                <Text style={[styles.planOptionTitle, { color: theme.text }]}>
+                  Current Active Plan
+                </Text>
+                <Text style={[styles.manageSub, { color: theme.textSecondary }]}>
+                  {subscriptionCycle === 'yearly'
+                    ? 'Yearly (₱1,490/yr)'
+                    : 'Monthly (₱149/mo)'}
+                  {expiresAt ? ` · Renews ${formatDate(expiresAt)}` : ''}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={
+                  isSubmitting ||
+                  restrictionState === 'pending_verification' ||
+                  restrictionState === 'refund_processing'
+                }
+                onPress={handleChangeBilling}
+                style={[
+                  styles.switchCyclePill,
+                  (isSubmitting ||
+                    restrictionState === 'pending_verification' ||
+                    restrictionState === 'refund_processing') && { opacity: 0.55 },
+                ]}
+              >
+                <Text style={styles.switchCycleText}>
                   {isSubmitting
                     ? 'Processing…'
                     : restrictionState === 'pending_verification'
@@ -777,117 +752,121 @@ const ManagePlanScreen = ({ navigation }) => {
                     : 'Switch to Monthly — ₱149/mo'}
                 </Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() =>
+                  setActiveReceipt(
+                    paymentHistory[0]
+                      ? {
+                          ...paymentHistory[0],
+                          customerName: user?.name || 'VehiCare Member',
+                          customerEmail: user?.email || '',
+                        }
+                      : {
+                          reference_number: `VC-${String(user?.id || '001').padStart(4, '0')}`,
+                          billing_cycle: subscriptionCycle,
+                          amount: subscriptionCycle === 'yearly' ? 1490 : 149,
+                          payment_method: 'CARD',
+                          status: 'approved',
+                          submitted_at: expiresAt || new Date().toISOString(),
+                          customerName: user?.name || 'VehiCare Member',
+                          customerEmail: user?.email || '',
+                        },
+                  )
+                }
+                style={[styles.receiptInlineBtn, { backgroundColor: isDark ? '#1E1E25' : '#F3F4F6' }]}
+              >
+                <Icon name="receipt-long" size={16} color={BRAND} />
+                <Text style={[styles.receiptInlineText, { color: theme.text }]}>
+                  Print Thermal Receipt
+                </Text>
+              </TouchableOpacity>
             </View>
-          </View>
-        )}
+          )}
+        </View>
 
-        {/* PAYMENT HISTORY SECTION */}
-        {paymentHistory.length > 0 && (
-          <View
-            style={[
-              styles.featuresCard,
-              {
-                backgroundColor: '#16161A',
-                borderColor: '#232328',
-                marginTop: 16,
-              },
-            ]}
-          >
-            <View style={styles.featuresHeader}>
-              <Text style={styles.featuresTitle}>Payment History</Text>
-              <Text style={[styles.featuresCountText, { color: theme.textSecondary }]}>
-                {paymentHistory.length} records
-              </Text>
-            </View>
+        {/* PAYMENT HISTORY */}
+        {paymentHistory.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+              RECORDS
+            </Text>
+            <Text style={[styles.sectionHeading, { color: theme.text }]}>
+              Payment History
+            </Text>
 
-            <View style={styles.historyList}>
-              {paymentHistory.map((item) => (
-                <View
-                  key={item.id}
-                  style={[
-                    styles.historyItemCard,
-                    {
-                      backgroundColor: '#1D1D22',
-                      borderColor: '#2A2A30',
-                    },
-                  ]}
-                >
-                  <View style={styles.historyItemTopRow}>
-                    <View>
-                      <Text style={styles.historyRefText}>{item.reference_number}</Text>
-                      <Text style={styles.historyMetaText}>
-                        Premium ({item.billing_cycle === 'yearly' ? 'Yearly' : 'Monthly'}) • {item.payment_method?.toUpperCase()}
+            <View style={[styles.hairlineList, { borderTopColor: theme.border }]}>
+              {paymentHistory.map(item => {
+                const statusColor =
+                  item.status === 'approved'
+                    ? STUDIO_LIME
+                    : item.status === 'rejected'
+                    ? '#EF4444'
+                    : '#F59E0B';
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.75}
+                    onPress={() =>
+                      setActiveReceipt({
+                        ...item,
+                        customerName: user?.name || 'VehiCare Member',
+                        customerEmail: user?.email || '',
+                      })
+                    }
+                    style={[styles.historyRow, { borderBottomColor: theme.border }]}
+                  >
+                    <View style={styles.historyLeft}>
+                      <Text style={[styles.historyRef, { color: theme.text }]}>
+                        {item.reference_number}
+                      </Text>
+                      <Text style={[styles.historyMeta, { color: theme.textSecondary }]}>
+                        {item.billing_cycle === 'yearly' ? 'Yearly' : 'Monthly'} ·{' '}
+                        {item.payment_method?.toUpperCase()} ·{' '}
+                        {formatDate(item.submitted_at || item.created_at)}
                       </Text>
                     </View>
-                    <Text style={styles.historyAmountText}>
-                      ₱{Number(item.amount).toFixed(2)}
-                    </Text>
-                  </View>
 
-                  <View style={styles.historyStatusRow}>
-                    <View style={styles.badgeGroup}>
-                      {item.status === 'approved' && (
-                        <View style={[styles.historyBadge, { backgroundColor: 'rgba(50, 213, 131, 0.15)' }]}>
-                          <Text style={[styles.historyBadgeText, { color: '#32D583' }]}>APPROVED</Text>
-                        </View>
-                      )}
-                      {item.status === 'pending' && (
-                        <View style={[styles.historyBadge, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
-                          <Text style={[styles.historyBadgeText, { color: '#F59E0B' }]}>PENDING</Text>
-                        </View>
-                      )}
-                      {item.status === 'rejected' && (
-                        <View style={[styles.historyBadge, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
-                          <Text style={[styles.historyBadgeText, { color: '#EF4444' }]}>REJECTED</Text>
-                        </View>
-                      )}
-                      {item.refund_status === 'processing' && (
-                        <View style={[styles.historyBadge, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
-                          <Text style={[styles.historyBadgeText, { color: '#EF4444' }]}>REFUND PROCESSING</Text>
-                        </View>
-                      )}
-                      {item.refund_status === 'refunded' && (
-                        <View style={[styles.historyBadge, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
-                          <Text style={[styles.historyBadgeText, { color: '#3B82F6' }]}>REFUNDED</Text>
-                        </View>
-                      )}
+                    <View style={styles.historyRight}>
+                      <Text style={[styles.historyAmount, { color: theme.text }]}>
+                        ₱{Number(item.amount).toFixed(2)}
+                      </Text>
+                      <View style={styles.receiptLinkRow}>
+                        <Text style={[styles.historyStatus, { color: statusColor }]}>
+                          {(item.refund_status || item.status || '').toUpperCase()}
+                        </Text>
+                        <Icon name="receipt-long" size={14} color={BRAND} />
+                      </View>
                     </View>
-
-                    <Text style={styles.historyDateText}>
-                      {formatDate(item.submitted_at || item.created_at)}
-                    </Text>
-                  </View>
-                </View>
-              ))}
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
-        )}
+        ) : null}
 
-        {/* Support Help Link */}
+        {/* BILLING SUPPORT */}
         <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={handleContactSupport}
+          activeOpacity={0.75}
+          onPress={() => navigation.navigate('HelpSupport')}
           style={[
             styles.helpRow,
-            {
-              backgroundColor: '#16161A',
-              borderColor: '#232328',
-              marginTop: 16,
-            },
+            { borderTopColor: theme.border, borderBottomColor: theme.border },
           ]}
         >
-          <View style={styles.helpIconBox}>
-            <Icon name="support-agent" size={20} color="#F5501C" />
-          </View>
+          <Icon name="support-agent" size={20} color={BRAND} />
           <View style={styles.helpTextWrap}>
-            <Text style={styles.helpTitle}>Need help with billing?</Text>
-            <Text style={styles.helpSub}>Contact VehiCare support team</Text>
+            <Text style={[styles.helpTitle, { color: theme.text }]}>
+              Need help with billing?
+            </Text>
+            <Text style={[styles.helpSub, { color: theme.textSecondary }]}>
+              Contact VehiCare support
+            </Text>
           </View>
-          <Icon name="chevron-right" size={20} color="#8E8E93" />
+          <Icon name="chevron-right" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Payment Form Checkout Modal */}
       <PaymentModal
         visible={showConfirmModal}
         onClose={() => !isSubmitting && setShowConfirmModal(false)}
@@ -899,8 +878,13 @@ const ManagePlanScreen = ({ navigation }) => {
         userName={user?.name}
       />
 
-      {/* Custom Alert & Feedback Modal */}
       <CustomModal {...modalState} />
+
+      <SubscriptionReceiptModal
+        visible={Boolean(activeReceipt)}
+        receipt={activeReceipt}
+        onClose={() => setActiveReceipt(null)}
+      />
     </SafeAreaView>
   );
 };
@@ -910,100 +894,73 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingBottom: 48,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
+  noticeStrip: {
+    borderLeftWidth: 2,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 18,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eyebrow: {
-    fontFamily: 'Inter-Bold',
+  noticeEyebrow: {
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
+    letterSpacing: 1.4,
+    marginBottom: 3,
+  },
+  noticeTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
     marginBottom: 2,
   },
-  screenTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 22,
-    letterSpacing: -0.4,
+  noticeBody: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    lineHeight: 18,
   },
-  // Hero Card
-  heroCard: {
-    borderWidth: 1,
-    borderRadius: 20,
+  heroBlock: {
+    borderRadius: 22,
     padding: 20,
-    marginBottom: 16,
+    marginBottom: 28,
   },
   heroTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
-  heroIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
+  statusInlineRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
+    gap: 6,
+    marginBottom: 4,
   },
-  heroTitleWrap: {
-    flex: 1,
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   heroEyebrow: {
-    fontFamily: 'Inter-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 10,
-    letterSpacing: 1,
-    color: '#8E8E93',
+    letterSpacing: 1.4,
   },
-  heroTitleText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-    color: '#FFFFFF',
-    marginTop: 2,
+  heroTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 24,
+    letterSpacing: -0.5,
   },
-  heroBadge: {
-    backgroundColor: 'rgba(245, 80, 28, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 80, 28, 0.4)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  heroBadgeText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-    color: '#F5501C',
-  },
-  heroDescText: {
-    fontFamily: 'Inter-Regular',
+  heroDesc: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
-    lineHeight: 19,
-    color: '#A0A0A5',
-    marginTop: 14,
-    marginBottom: 16,
+    lineHeight: 20,
   },
-  heroUsageSection: {
-    borderTopWidth: 1,
-    borderTopColor: '#232328',
-    paddingTop: 16,
+  usageBlock: {
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   usageHeaderRow: {
     flexDirection: 'row',
@@ -1012,363 +969,223 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   usageLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 13,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
   },
   usageValue: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13,
   },
   progressTrack: {
-    height: 6,
+    height: 5,
     borderRadius: 3,
-    backgroundColor: '#26262B',
     overflow: 'hidden',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#F5501C',
     borderRadius: 3,
+    backgroundColor: BRAND,
   },
   usageCaption: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 11,
-    color: '#8E8E93',
   },
-  // Features Card
-  featuresCard: {
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 20,
+  section: {
+    marginBottom: 28,
   },
-  featuresHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  sectionEyebrow: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 10,
+    letterSpacing: 1.5,
+    marginBottom: 4,
+  },
+  sectionHeading: {
+    fontFamily: 'Inter_24pt-SemiBold',
+    fontSize: 19,
+    letterSpacing: -0.3,
     marginBottom: 14,
   },
-  featuresTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-  featuresCountBadge: {
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  featuresCountText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11,
-    color: '#F5501C',
-  },
-  featuresList: {
-    marginTop: 4,
+  hairlineList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   featureRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: 12,
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  featureRowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#202025',
-  },
-  checkIconBox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  checkIcon: {
     marginRight: 12,
     marginTop: 2,
   },
   featureTextWrap: {
     flex: 1,
   },
-  featureItemTitle: {
-    fontFamily: 'Outfit-SemiBold',
+  featureTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
-    color: '#FFFFFF',
+    marginBottom: 2,
   },
-  featureItemDesc: {
-    fontFamily: 'Inter-Regular',
+  featureDesc: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
-    color: '#8E8E93',
-    marginTop: 2,
-    lineHeight: 16,
+    lineHeight: 17,
   },
-  // Heading
-  sectionHeadingWrap: {
-    marginBottom: 12,
-  },
-  sectionHeading: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 17,
-  },
-  sectionHeadingDescription: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  // Plan Options
   planCardsWrap: {
     gap: 12,
   },
-  planOptionCard: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  ribbon: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    backgroundColor: '#F5501C',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderBottomLeftRadius: 10,
-  },
-  ribbonText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 9,
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-  planOptionHeader: {
+  planRowCard: {
+    borderRadius: 20,
+    padding: 18,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  planRowHighlight: {
+    borderLeftWidth: 3,
+    borderLeftColor: BRAND,
+  },
+  planRowLeft: {
+    flex: 1,
+  },
+  saveEyebrow: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 10,
+    letterSpacing: 1.4,
+    marginBottom: 3,
   },
   planOptionTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 15,
-    color: '#FFFFFF',
+    marginBottom: 4,
   },
   planOptionPrice: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-    color: '#F5501C',
-    marginTop: 2,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 22,
+    letterSpacing: -0.4,
   },
   planOptionPer: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    color: '#8E8E93',
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
   },
   planOptionSub: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: '#8E8E93',
-    marginTop: 6,
-  },
-  actionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  actionPillText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
-    color: '#F5501C',
+    marginTop: 4,
   },
-  // Manage Box
-  manageBox: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
+  selectPill: {
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
   },
-  manageRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  selectPillText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13,
   },
-  manageTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    color: '#FFFFFF',
+  selectPillOrange: {
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
+    backgroundColor: BRAND,
+  },
+  selectPillOrangeText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13,
+    color: STUDIO_INK_DARK,
+  },
+  manageBlock: {
+    borderRadius: 20,
+    padding: 18,
+    gap: 14,
   },
   manageSub: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  switchCyclePill: {
+    height: 50,
+    borderRadius: 999,
+    backgroundColor: BRAND,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switchCycleText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14,
+    color: STUDIO_INK_DARK,
+  },
+  receiptInlineBtn: {
+    height: 44,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  receiptInlineText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
+  },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  historyLeft: {
+    flex: 1,
+  },
+  historyRef: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
+    marginBottom: 2,
+  },
+  historyMeta: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 11,
-    color: '#8E8E93',
+  },
+  historyRight: {
+    alignItems: 'flex-end',
+  },
+  receiptLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     marginTop: 2,
   },
-  changeBillingBtn: {
-    backgroundColor: 'rgba(245, 80, 28, 0.14)',
-    borderWidth: 1,
-    borderColor: '#F5501C',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+  historyAmount: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14,
   },
-  changeBillingBtnText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-    color: '#F5501C',
+  historyStatus: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 10,
+    letterSpacing: 0.8,
   },
-  // Help Row
   helpRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-  },
-  helpIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
+    paddingVertical: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
   },
   helpTextWrap: {
     flex: 1,
   },
   helpTitle: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 13,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
   helpSub: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: '#8E8E93',
-    marginTop: 1,
-  },
-  // Workflow Banners
-  bannerCard: {
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 16,
-  },
-  pendingBannerCard: {
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
-    borderColor: '#F59E0B',
-  },
-  refundProcessingBannerCard: {
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-    borderColor: '#EF4444',
-  },
-  refundCompletedBannerCard: {
-    backgroundColor: 'rgba(59, 130, 246, 0.08)',
-    borderColor: '#3B82F6',
-  },
-  bannerHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  bannerIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  bannerTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-  },
-  bannerSubTitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 1,
-  },
-  bannerDetailsBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 10,
-    gap: 6,
-  },
-  bannerDetailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  bannerLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-  },
-  bannerValue: {
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
-  },
-  bannerValueMono: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-  },
-  // History List
-  historyList: {
-    marginTop: 10,
-    gap: 10,
-  },
-  historyItemCard: {
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-  },
-  historyItemTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  historyRefText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13,
-    color: '#FFFFFF',
-  },
-  historyMetaText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: '#8E8E93',
-    marginTop: 2,
-  },
-  historyAmountText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    color: '#F5501C',
-  },
-  historyStatusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  badgeGroup: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  historyBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  historyBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-    letterSpacing: 0.5,
-  },
-  historyDateText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: '#8E8E93',
+    marginTop: 1,
   },
 });
 

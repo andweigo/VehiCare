@@ -104,7 +104,31 @@ export const formatHistory = (history = [], maxTurns = 4, currentSymptom = '') =
   return `\n\nRECENT CONVERSATION HISTORY:\n${turns.join('\n')}`;
 };
 
-export const buildCompactGeneralPrompt = ({ vehicleContext, symptoms, userLanguage, history = [], entitlements = {}, languageRetry = false }) => {
+export const buildAnalysisDepthRules = (analysisDepth = 'balanced', isPremium = false) => {
+  const depth = String(analysisDepth || 'balanced').toLowerCase();
+  const effectiveDepth = depth === 'deep' && !isPremium ? 'balanced' : depth;
+  if (effectiveDepth === 'quick') {
+    return `RESPONSE DEPTH MODE: QUICK (Fast Scan)
+- Keep your entire reply brief, direct, and easy to scan in seconds.
+- Limit "whats_happening" and "summary" to 1-2 short sentences.
+- List at most 2 top "possible_causes" with 1-sentence reasons.
+- Limit "safe_diy_checks", "recommended_actions", "maintenance_tasks", and "smart_recommendations" to 1-2 essential items each.
+- For conversational replies, keep the answer tight (2-4 short sentences or a short 3-bullet list).`;
+  }
+  if (effectiveDepth === 'deep') {
+    return `RESPONSE DEPTH MODE: DEEP (Premium Master-Technician Breakdown)
+- Perform a thorough, methodical analysis considering interacting subsystems for this exact vehicle.
+- Provide rich diagnostic reasoning in "whats_happening" explaining mechanical/electrical relationships clearly in plain language.
+- Rank up to 3-4 well-reasoned "possible_causes" explaining how each failure mode produces the exact symptom and how to distinguish between them.
+- Provide thorough, ordered step-by-step "safe_diy_checks", "recommended_actions", and comprehensive "repair_guidance" including what normal vs. abnormal looks/sounds like.
+- Include itemized parts vs. labor estimates in "cost_breakdown" when defensible, specific red-flag thresholds in "mechanic_guidance", and thorough preventive habits in "smart_recommendations".
+- For conversational/DIY replies, include specifications, tools needed, clear numbered steps, common mistakes to avoid, and safety precautions.`;
+  }
+  return `RESPONSE DEPTH MODE: BALANCED (Standard Thorough Guidance)
+- Balance clarity and practical detail: concise summary, 2-3 ranked probable causes, clear safe checks, and actionable next steps without unnecessary filler.`;
+};
+
+export const buildCompactGeneralPrompt = ({ vehicleContext, symptoms, userLanguage, history = [], entitlements = {}, languageRetry = false, analysisDepth = 'balanced' }) => {
   const vType = vehicleContext.type || 'Vehicle';
   const vBrand = vehicleContext.brand || 'Unknown';
   const vModel = vehicleContext.model || 'Unknown';
@@ -118,6 +142,8 @@ export const buildCompactGeneralPrompt = ({ vehicleContext, symptoms, userLangua
 VEHICLE: ${vYear} ${vBrand} ${vModel} (${vType})
 ${langInstruction}
 ${historyText}
+
+${buildAnalysisDepthRules(analysisDepth, Boolean(entitlements?.is_premium || entitlements?.plan === 'premium'))}
 
 ${buildScopeRules()}
 
@@ -251,9 +277,10 @@ export const buildDiagnosisPrompt = ({
   mediaFallbackMode = false,
   originalMediaType = 'image',
   languageRetry = false,
+  analysisDepth = 'balanced',
 }) => {
   if (!hasMedia && isGeneralQuestion(symptoms, history, diagnosticState)) {
-    return buildCompactGeneralPrompt({ vehicleContext, symptoms, userLanguage, history, entitlements, languageRetry });
+    return buildCompactGeneralPrompt({ vehicleContext, symptoms, userLanguage, history, entitlements, languageRetry, analysisDepth });
   }
 
   const vType = vehicleContext.type || 'Vehicle';
@@ -499,6 +526,8 @@ ${hasMedia && !mediaFallbackMode ? `COMBINED INPUT: The user's written descripti
 ${imageVerificationInstruction ? `\n${imageVerificationInstruction}\n` : ''}
 
 ${tierInstruction}
+
+${buildAnalysisDepthRules(analysisDepth, isPremium)}
 
 DOMAIN & SAFETY RULES (APPLIES STRICTLY TO ALL TIERS):
 - Focus strictly on vehicle diagnostics, repairs, maintenance, and safety.

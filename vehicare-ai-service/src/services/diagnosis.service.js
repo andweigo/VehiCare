@@ -56,11 +56,23 @@ const runDiagnosisPipeline = async (payload) => {
   const {
     symptoms,
     root_symptom: rootSymptom,
+    analysis_depth: rawAnalysisDepth = 'balanced',
     input_type: rawInputType,
     media_base64: mediaBase64,
     media_mime: mediaMime,
     history,
   } = diagnosis;
+  const requestedDepth = ['quick', 'balanced', 'deep'].includes(String(rawAnalysisDepth || '').toLowerCase())
+    ? String(rawAnalysisDepth).toLowerCase()
+    : 'balanced';
+  const effectivePlan = String(entitlements?.plan || userContext?.plan || 'free').toLowerCase();
+  const isGuestPlan = Boolean(entitlements?.is_guest || effectivePlan === 'guest');
+  const isPremiumPlan = Boolean(entitlements?.is_premium || effectivePlan === 'premium');
+  const analysisDepth = isGuestPlan
+    ? 'quick'
+    : !isPremiumPlan && requestedDepth === 'deep'
+      ? 'balanced'
+      : requestedDepth;
   const inputType = rawInputType === 'voice' ? 'audio' : rawInputType;
   const language = userContext?.language || 'en';
 
@@ -118,6 +130,7 @@ const runDiagnosisPipeline = async (payload) => {
   logger.info('AI_REQUEST_RECEIVED', requestId, {
     inputType,
     requestType,
+    analysisDepth,
     plan: entitlements?.plan || userContext?.plan || 'free',
     symptomsLength: symptoms ? symptoms.length : 0,
     hasMedia: Boolean(mediaBase64),
@@ -133,6 +146,7 @@ const runDiagnosisPipeline = async (payload) => {
   // 1. Generate Cache Key
   const cacheKeyParams = {
     requestType,
+    analysisDepth,
     vehicleContext,
     symptoms,
     rootSymptom: rootSymptom || null,
@@ -232,6 +246,7 @@ const runDiagnosisPipeline = async (payload) => {
           vehicleContext,
           symptoms,
           rootSymptom,
+          analysisDepth,
           isAlternateVehicle,
           targetVehicleDesc,
           userLanguage: language,
@@ -258,6 +273,7 @@ const runDiagnosisPipeline = async (payload) => {
             requestId,
             requestType,
             inputType,
+            analysisDepth,
             startTime,
             totalBudgetMs: resolveTotalBudgetMs(inputType, Boolean(mediaBase64)),
             clientSignal: payload?.clientSignal,
@@ -296,6 +312,7 @@ const runDiagnosisPipeline = async (payload) => {
               vehicleContext,
               symptoms,
               rootSymptom,
+              analysisDepth,
               isAlternateVehicle,
               targetVehicleDesc,
               userLanguage: language,
@@ -329,6 +346,7 @@ const runDiagnosisPipeline = async (payload) => {
               requestId: `${requestId}_media_recovery`,
               requestType,
               inputType: 'text',
+              analysisDepth,
               startTime: Date.now(),
               totalBudgetMs: fallbackTextBudgetMs,
             });

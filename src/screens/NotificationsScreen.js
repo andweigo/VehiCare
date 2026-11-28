@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   SectionList,
@@ -23,8 +24,11 @@ import notificationService from '../services/notificationService';
 import vehicleApi from '../api/vehicleApi';
 import { requestNotificationPermission } from '../services/permissionService';
 import { useTheme } from '../theme/ThemeContext';
+import { BRAND as STUDIO_BRAND, STUDIO_INK_DARK, STUDIO_LIME, STUDIO_PAPER } from '../theme/colors';
 import CustomModal from '../components/CustomModal';
+import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 
 const CATEGORY_KEYS = [
   'All',
@@ -93,7 +97,7 @@ const groupByDate = items => {
   return sections;
 };
 
-const BRAND = '#F5501C';
+const BRAND = '#FF5D2E';
 
 const getNotificationMeta = (type, isDark = false) => {
   switch (type) {
@@ -118,7 +122,7 @@ const getNotificationMeta = (type, isDark = false) => {
         icon: 'medical-services',
         label: 'Diagnostics',
         color: BRAND,
-        background: isDark ? 'rgba(245, 80, 28, 0.14)' : '#FEE4DA',
+        background: isDark ? 'rgba(255, 93, 46, 0.14)' : '#FEE4DA',
       };
 
     case 'account_security':
@@ -167,7 +171,7 @@ const getNotificationMeta = (type, isDark = false) => {
         icon: 'notifications',
         label: 'General',
         color: BRAND,
-        background: isDark ? 'rgba(245, 80, 28, 0.14)' : '#FEE4DA',
+        background: isDark ? 'rgba(255, 93, 46, 0.14)' : '#FEE4DA',
       };
   }
 };
@@ -183,82 +187,38 @@ const NotificationRow = ({ item, onPress, theme }) => {
 
   return (
     <TouchableOpacity
-      activeOpacity={0.84}
+      activeOpacity={0.76}
       onPress={() => onPress(item)}
-      style={[
-        styles.notificationCard,
-        {
-          backgroundColor: isDark
-            ? (unread ? '#1C1513' : '#16161A')
-            : (unread ? '#FFF7ED' : theme.surface),
-          borderColor: isDark
-            ? (unread ? 'rgba(245, 80, 28, 0.40)' : '#232328')
-            : (unread ? '#FED7AA' : theme.border),
-        },
-      ]}
+      style={[styles.studioAlertRow, { borderBottomColor: theme.border }]}
     >
-      {/* UNREAD ACCENT STRIP */}
-      {unread && <View style={styles.unreadAccentBar} />}
-
-      {/* ICON BADGE */}
-      <View style={[styles.iconContainer, { backgroundColor: meta.background }]}>
-        <Icon name={meta.icon} size={20} color={meta.color} />
-      </View>
-
-      {/* CONTENT BODY */}
-      <View style={styles.notificationContent}>
-        <View style={styles.titleRow}>
+      <View style={styles.studioAlertLeft}>
+        <View style={[styles.studioAlertDot, { backgroundColor: meta.color }]} />
+        <View style={styles.studioAlertBody}>
           <Text
             numberOfLines={1}
             style={[
-              styles.notificationTitle,
-              {
-                color: isDark ? '#FFFFFF' : theme.text,
-                fontFamily: unread ? 'Outfit-Bold' : 'Outfit-SemiBold',
-              },
+              styles.studioAlertTitle,
+              { color: unread ? theme.text : theme.textSecondary },
             ]}
           >
             {item.title}
           </Text>
-
-          <Text style={[styles.timestamp, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-            {relativeTime(item.timestamp)}
+          <Text
+            numberOfLines={2}
+            style={[styles.studioAlertDesc, { color: theme.muted }]}
+          >
+            {item.message}
           </Text>
         </View>
+      </View>
 
-        <Text
-          numberOfLines={2}
-          style={[styles.notificationMessage, { color: isDark ? '#A1A1AA' : theme.textSecondary }]}
-        >
-          {item.message}
+      <View style={styles.studioAlertRight}>
+        <Text style={[styles.studioAlertTime, { color: theme.muted }]}>
+          {relativeTime(item.timestamp)}
         </Text>
-
-        <View style={styles.metaRow}>
-          <View
-            style={[
-              styles.categoryBadge,
-              {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#F3F4F6',
-              },
-            ]}
-          >
-            <Icon name={meta.icon} size={11} color={meta.color} />
-            <Text style={[styles.categoryText, { color: meta.color }]}>
-              {meta.label}
-            </Text>
-          </View>
-
-          {unread && (
-            <View style={styles.unreadLabel}>
-              <View style={styles.unreadDot} />
-              <Text style={styles.unreadText}>NEW</Text>
-            </View>
-          )}
-
-          <View style={{ flex: 1 }} />
-
-          <Icon name="chevron-right" size={16} color={isDark ? '#71717A' : '#9CA3AF'} />
-        </View>
+        {unread ? (
+          <View style={[styles.studioUnreadDot, { backgroundColor: STUDIO_BRAND }]} />
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -275,89 +235,36 @@ const SectionChips = ({ category, setCategory, notifications = [], theme }) => {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.filterPillsRow}
+      contentContainerStyle={styles.studioChipsRow}
     >
       {CATEGORY_KEYS.map(key => {
         const active = key === category;
-
-        const icon =
-          key === 'All'
-            ? 'notifications'
-            : key === 'Vehicle'
-            ? 'directions-car'
-            : key === 'Diagnostics'
-            ? 'medical-services'
-            : key === 'Maintenance'
-            ? 'build'
-            : key === 'Announcements'
-            ? 'campaign'
-            : 'person';
-
-        const unreadCount = notifications.filter(n => {
-          if (n.isRead) return false;
-          if (key === 'All') return true;
-          return (n.category || '').toLowerCase() === key.toLowerCase();
-        }).length;
-
         return (
           <TouchableOpacity
             key={key}
             activeOpacity={0.8}
             onPress={() => setCategory(key)}
             style={[
-              styles.filterPill,
-              active && styles.filterPillActive,
+              styles.studioChip,
               {
                 backgroundColor: active
-                  ? BRAND
-                  : (isDark ? '#16161A' : theme.surface),
-                borderColor: active
-                  ? BRAND
-                  : (isDark ? '#232328' : theme.border),
+                  ? (isDark ? STUDIO_PAPER : '#101014')
+                  : theme.subtleFill,
               },
             ]}
           >
-            <Icon
-              name={icon}
-              size={14}
-              color={active ? '#FFFFFF' : (isDark ? '#8E8E93' : theme.textSecondary)}
-            />
-
             <Text
               style={[
-                styles.filterPillText,
-                active && styles.filterPillTextActive,
+                styles.studioChipText,
                 {
-                  color: active ? '#FFFFFF' : (isDark ? '#8E8E93' : theme.textSecondary),
+                  color: active
+                    ? (isDark ? STUDIO_INK_DARK : '#FFFFFF')
+                    : theme.textSecondary,
                 },
               ]}
             >
               {key}
             </Text>
-
-            {unreadCount > 0 && (
-              <View
-                style={[
-                  styles.tabBadge,
-                  {
-                    backgroundColor: active
-                      ? 'rgba(255, 255, 255, 0.25)'
-                      : (isDark ? 'rgba(245, 80, 28, 0.16)' : '#FEE4DA'),
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.tabBadgeText,
-                    {
-                      color: active ? '#FFFFFF' : BRAND,
-                    },
-                  ]}
-                >
-                  {unreadCount}
-                </Text>
-              </View>
-            )}
           </TouchableOpacity>
         );
       })}
@@ -410,7 +317,7 @@ const AnnouncementModal = ({
             <View
               style={[
                 styles.announcementBadge,
-                { backgroundColor: isDark ? 'rgba(245, 80, 28, 0.14)' : '#FFF2EE' },
+                { backgroundColor: isDark ? 'rgba(255, 93, 46, 0.14)' : '#FFF2EE' },
               ]}
             >
               <Icon name={badgeIcon || 'campaign'} size={14} color={BRAND} />
@@ -811,10 +718,10 @@ const NotificationsScreen = ({ navigation, route }) => {
       <View style={[styles.paginationCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.paginationInfoRow}>
           <Text style={[styles.paginationInfoText, { color: theme.textSecondary }]}>
-            Showing <Text style={{ color: theme.text, fontFamily: 'Outfit-Bold' }}>{startItem}–{endItem}</Text> of <Text style={{ color: theme.text, fontFamily: 'Outfit-Bold' }}>{filteredNotifications.length}</Text>
+            Showing <Text style={{ color: theme.text, fontFamily: 'Inter_18pt-Bold' }}>{startItem}–{endItem}</Text> of <Text style={{ color: theme.text, fontFamily: 'Inter_18pt-Bold' }}>{filteredNotifications.length}</Text>
           </Text>
           <View style={[styles.pageIndicatorPill, { backgroundColor: isDark ? '#27160F' : '#FFF4F0' }]}>
-            <Text style={[styles.pageIndicatorText, { color: isDark ? '#F63B05' : '#C2410C' }]}>
+            <Text style={[styles.pageIndicatorText, { color: isDark ? '#FF5D2E' : '#C2410C' }]}>
               Page {currentPage} of {totalPages}
             </Text>
           </View>
@@ -863,7 +770,7 @@ const NotificationsScreen = ({ navigation, route }) => {
                       style={[
                         styles.pagePill,
                         isActive
-                          ? { backgroundColor: '#F63B05', borderColor: '#F63B05' }
+                          ? { backgroundColor: '#FF5D2E', borderColor: '#FF5D2E' }
                           : { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
                       ]}
                     >
@@ -872,7 +779,7 @@ const NotificationsScreen = ({ navigation, route }) => {
                           styles.pagePillText,
                           {
                             color: isActive ? '#FFFFFF' : theme.textSecondary,
-                            fontFamily: isActive ? 'Outfit-Bold' : 'Inter-Medium',
+                            fontFamily: isActive ? 'Inter_18pt-Bold' : 'Inter-Medium',
                           },
                         ]}
                       >
@@ -915,121 +822,29 @@ const NotificationsScreen = ({ navigation, route }) => {
   ========================================================== */
 
   const renderHeader = () => (
-    <>
-      {/* SCREEN TOP HEADER */}
-      <View style={styles.screenHeader}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[
-              styles.iconBtn,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#232328' : theme.border,
-              },
-            ]}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.8}
-            accessibilityLabel="Go back"
-          >
-            <Icon name="arrow-back" size={20} color={isDark ? '#FFFFFF' : theme.text} />
-          </TouchableOpacity>
-
-          <View style={styles.headerTitleWrap}>
-            <Text style={[styles.eyebrow, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-              UPDATES & ACTIVITY
-            </Text>
-            <View style={styles.titleWithBadge}>
-              <Text style={[styles.screenTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                Notifications
+    <View style={styles.studioHeaderWrap}>
+      <SplitScreenHeader
+        onBack={() => navigation.goBack()}
+        topLabel="Vehicle"
+        bottomLabel="alerts"
+        rightContent={
+          unreadCount > 0 ? (
+            <TouchableOpacity onPress={onMarkAll} activeOpacity={0.75}>
+              <Text style={[styles.studioMarkReadText, { color: theme.textSecondary }]}>
+                Mark read
               </Text>
-              {unreadCount > 0 && (
-                <View style={styles.headerUnreadBadge}>
-                  <Text style={styles.headerUnreadText}>
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.headerRight}>
-          {unreadCount > 0 && (
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                {
-                  backgroundColor: isDark ? 'rgba(245, 80, 28, 0.12)' : '#FFF2EE',
-                  borderColor: isDark ? 'rgba(245, 80, 28, 0.35)' : '#FED7AA',
-                },
-              ]}
-              onPress={onMarkAll}
-              activeOpacity={0.8}
-              accessibilityLabel="Mark all as read"
-            >
-              <Icon name="done-all" size={20} color={BRAND} />
             </TouchableOpacity>
-          )}
+          ) : null
+        }
+      />
 
-          <TouchableOpacity
-            style={[
-              styles.iconBtn,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#232328' : theme.border,
-              },
-            ]}
-            onPress={openSidebar}
-            activeOpacity={0.8}
-            accessibilityLabel="Open Sidebar Menu"
-          >
-            <Icon name="menu" size={20} color={isDark ? '#FFFFFF' : theme.text} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* CATEGORY FILTER CHIPS */}
-      <View style={styles.filterContainer}>
-        <SectionChips
-          category={category}
-          setCategory={setCategory}
-          notifications={notifications}
-          theme={theme}
-        />
-      </View>
-
-      {/* UNREAD STATUS BANNER */}
-      {unreadCount > 0 && (
-        <View
-          style={[
-            styles.unreadBanner,
-            {
-              backgroundColor: isDark ? '#1C1513' : '#FFF7ED',
-              borderColor: isDark ? '#422418' : '#FED7AA',
-            },
-          ]}
-        >
-          <View style={styles.unreadBannerLeft}>
-            <View style={styles.unreadBannerDot} />
-            <Text style={[styles.unreadBannerText, { color: isDark ? '#C2B5AF' : theme.textSecondary }]}>
-              <Text style={{ fontWeight: '700', color: isDark ? '#FFFFFF' : theme.text }}>
-                {unreadCount} unread update{unreadCount === 1 ? '' : 's'}
-              </Text>{' '}
-              requiring attention
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={onMarkAll}
-            activeOpacity={0.8}
-            style={styles.markAllInlineBtn}
-          >
-            <Icon name="done-all" size={13} color={BRAND} />
-            <Text style={styles.markAllInlineText}>Mark all read</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-    </>
+      <SectionChips
+        category={category}
+        setCategory={setCategory}
+        notifications={notifications}
+        theme={theme}
+      />
+    </View>
   );
 
   /* ==========================================================
@@ -1060,20 +875,13 @@ const NotificationsScreen = ({ navigation, route }) => {
           ListEmptyComponent={
             fetchError ? (
               <View style={styles.emptyWrap}>
-                <View
-                  style={[
-                    styles.emptyIconContainer,
-                    { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEE2E2' },
-                  ]}
-                >
-                  <Icon name="error-outline" size={32} color="#EF4444" />
-                </View>
+                <Icon name="error-outline" size={38} color="#EF4444" style={{ marginBottom: 14 }} />
 
-                <Text style={[styles.emptyTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>
                   Unable to Load Notifications
                 </Text>
 
-                <Text style={[styles.emptyDesc, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
+                <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
                   {fetchError}
                 </Text>
 
@@ -1088,20 +896,15 @@ const NotificationsScreen = ({ navigation, route }) => {
               </View>
             ) : (
               <View style={styles.emptyWrap}>
-                <View
-                  style={[
-                    styles.emptyIconContainer,
-                    { backgroundColor: isDark ? 'rgba(50, 213, 131, 0.12)' : '#DCFCE7' },
-                  ]}
-                >
-                  <Icon name="notifications-none" size={32} color="#32D583" />
+                <View style={{ marginBottom: 14 }}>
+                  <RevMascot pose="clear" size={64} />
                 </View>
 
-                <Text style={[styles.emptyTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>
                   You're All Caught Up
                 </Text>
 
-                <Text style={[styles.emptyDesc, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
+                <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
                   {category === 'All'
                     ? "There aren't any notifications right now. We'll let you know when something needs your attention."
                     : `There aren't any ${category.toLowerCase()} notifications right now.`}
@@ -1112,14 +915,14 @@ const NotificationsScreen = ({ navigation, route }) => {
                     style={[
                       styles.clearFilterBtn,
                       {
-                        backgroundColor: isDark ? '#16161A' : theme.surface,
-                        borderColor: isDark ? '#232328' : theme.border,
+                        backgroundColor: theme.subtleFill,
+                        borderWidth: 0,
                       },
                     ]}
                     onPress={() => setCategory('All')}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.clearFilterBtnText, { color: isDark ? '#FFFFFF' : theme.text }]}>
+                    <Text style={[styles.clearFilterBtnText, { color: theme.text }]}>
                       View All Notifications
                     </Text>
                   </TouchableOpacity>
@@ -1138,6 +941,10 @@ const NotificationsScreen = ({ navigation, route }) => {
           ref={listRef}
           sections={sections}
           keyExtractor={item => String(item.id)}
+          removeClippedSubviews={Platform.OS === 'android'}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={7}
           ListHeaderComponent={renderHeader}
           ListFooterComponent={renderFooter}
           renderItem={({ item }) => (
@@ -1256,7 +1063,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   screenTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 22,
     letterSpacing: -0.4,
   },
@@ -1267,7 +1074,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   headerUnreadText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 10.5,
     color: '#FFFFFF',
   },
@@ -1308,10 +1115,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
+    backgroundColor: 'rgba(255, 93, 46, 0.12)',
   },
   markAllInlineText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 11.5,
     color: BRAND,
   },
@@ -1342,7 +1149,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   filterPillTextActive: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     color: '#FFFFFF',
   },
   tabBadge: {
@@ -1351,7 +1158,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   tabBadgeText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 9.5,
   },
 
@@ -1462,7 +1269,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
+    backgroundColor: 'rgba(255, 93, 46, 0.12)',
   },
   unreadDot: {
     width: 5,
@@ -1471,7 +1278,7 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND,
   },
   unreadText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 9,
     color: BRAND,
     letterSpacing: 0.5,
@@ -1493,7 +1300,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   emptyTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 17,
     marginBottom: 6,
     textAlign: 'center',
@@ -1515,7 +1322,7 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND,
   },
   emptyPrimaryBtnText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13,
     color: '#FFFFFF',
   },
@@ -1526,7 +1333,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   clearFilterBtnText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 12.5,
   },
 
@@ -1566,7 +1373,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   announcementBadgeText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 10.5,
     color: BRAND,
     letterSpacing: 0.6,
@@ -1579,7 +1386,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   announcementTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 17,
     lineHeight: 22,
     marginBottom: 4,
@@ -1630,7 +1437,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   pageIndicatorText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 11,
     letterSpacing: 0.3,
   },
@@ -1649,7 +1456,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   paginationNavText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 12,
   },
   pagePillsRow: {
@@ -1672,6 +1479,84 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 1,
     paddingHorizontal: 2,
+  },
+  // ── Dark Minimalist Studio Styles ──
+  studioHeaderWrap: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 14,
+  },
+  studioMarkReadText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12.5,
+  },
+  studioChipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingTop: 4,
+  },
+  studioChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  studioChipText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+  },
+  studioAlertRow: {
+    marginHorizontal: 20,
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  studioAlertLeft: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    flex: 1,
+    minWidth: 0,
+  },
+  studioAlertDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginTop: 6,
+    flexShrink: 0,
+  },
+  studioAlertBody: {
+    flex: 1,
+    minWidth: 0,
+  },
+  studioAlertTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  studioAlertDesc: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    lineHeight: 17.5,
+    marginTop: 3,
+  },
+  studioAlertRight: {
+    alignItems: 'flex-end',
+    gap: 6,
+    flexShrink: 0,
+    paddingTop: 2,
+  },
+  studioAlertTime: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  studioUnreadDot: {
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.25,
   },
 });
 

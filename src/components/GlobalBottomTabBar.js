@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   DeviceEventEmitter,
@@ -8,34 +7,38 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import useRealtimeUpdates from '../hooks/useRealtimeUpdates';
 import { consumePendingPushNotification } from '../services/deviceBadgeService';
-import { requestNotificationPermission } from '../services/permissionService';
 import notificationService, {
   NEW_IN_APP_NOTIFICATION_EVENT,
   NOTIFICATION_READ_STATE_CHANGED,
 } from '../services/notificationService';
-import { BRAND } from '../theme/colors';
+import { requestNotificationPermission } from '../services/permissionService';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import CustomToast from './CustomToast';
 
-// ─── Tab definitions ────────────────────────────────────────────────────────
+// ─── Tab definitions (Ask Revy highlighted as center primary function) ───────
 
 const TABS = [
-  { key: 'Home',          icon: 'home',             label: 'Home' },
-  { key: 'Maintenance',   icon: 'build',             label: 'Maintenance' },
-  { key: 'Diagnose',      icon: 'medical-services',  label: 'Diagnose', isCenter: true },
-  { key: 'Notifications', icon: 'notifications',     label: 'Notifications' },
-  { key: 'Profile',       icon: 'person',            label: 'Profile' },
+  { key: 'Home',          icon: 'home',               label: 'Home' },
+  { key: 'Maintenance',   icon: 'build',              label: 'Care' },
+  { key: 'Diagnose',      icon: 'auto-awesome',       label: 'Revy', isPrimary: true },
+  { key: 'Notifications', icon: 'notifications-none', label: 'Alerts' },
+  { key: 'Profile',       icon: 'person-outline',     label: 'Profile' },
 ];
 
-// Screens where the bottom tab bar should be visible
+// Screens where the floating pill dock is visible
 const TAB_VISIBLE_ROUTES = new Set([
   'Dashboard',
+  'Vehicles',
+  'MyVehicles',
   'Maintenance',
+  'SmartRecommendations',
   'Notifications',
   'Profile',
 ]);
@@ -43,6 +46,8 @@ const TAB_VISIBLE_ROUTES = new Set([
 // Map route name → active tab key
 const ROUTE_TO_TAB = {
   Dashboard:                'Home',
+  Vehicles:                 'Home',
+  MyVehicles:               'Home',
   Diagnostics:              'Diagnose',
   AskVehiCare:              'Diagnose',
   Maintenance:              'Maintenance',
@@ -62,12 +67,12 @@ const ROUTE_TO_TAB = {
   Activity:                 'Profile',
 };
 
-// ─── Component ───────────────────────────────────────────────────────────────
-
 const GlobalBottomTabBar = ({ navigationRef }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { user } = useAuth();
   const { activeScreen, isOpen: sidebarOpen } = useSidebar();
+  const insets = useSafeAreaInsets();
   const [unread, setUnread] = useState(0);
   const [inAppToast, setInAppToast] = useState(null);
   const mountedRef = useRef(false);
@@ -77,10 +82,7 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
   const handlePushOpenRef = useRef(null);
   currentUserIdRef.current = user?.id;
 
-  // Derive which tab is active from the current route name
   const activeTab = ROUTE_TO_TAB[activeScreen] || null;
-
-  // Only show when the current route is one of our main tab screens
   const isVisible = TAB_VISIBLE_ROUTES.has(activeScreen);
 
   // ── Notifications badge ──
@@ -138,15 +140,22 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
 
   useEffect(() => {
     loadUnread();
-    const timer = setInterval(loadUnread, 10000);
+    const timer = setInterval(loadUnread, 15000);
 
     const handlePushOpen = async payload => {
       setInAppToast(null);
       const fallback = notificationService.getLatestUnreadNotification?.() || null;
-      const resolved = payload && (payload.id || payload.title || payload.message) ? payload : fallback;
+      const resolved =
+        payload && (payload.id || payload.title || payload.message)
+          ? payload
+          : fallback;
       if (!resolved) return;
 
-      const notifId = resolved.id ? String(resolved.id) : (fallback?.id ? String(fallback.id) : null);
+      const notifId = resolved.id
+        ? String(resolved.id)
+        : fallback?.id
+        ? String(fallback.id)
+        : null;
       if (notifId) {
         notificationService.markAsRead(notifId).catch(() => {});
       }
@@ -196,7 +205,11 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
     const inAppNotifSubscription = DeviceEventEmitter.addListener(
       NEW_IN_APP_NOTIFICATION_EVENT,
       notification => {
-        if (mountedRef.current && notification && (notification.title || notification.message)) {
+        if (
+          mountedRef.current &&
+          notification &&
+          (notification.title || notification.message)
+        ) {
           setInAppToast({
             ...notification,
             visible: true,
@@ -218,7 +231,11 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
 
   useRealtimeUpdates(user?.id, {
     'Illuminate\\Notifications\\Events\\BroadcastNotificationCreated': broadcastData => {
-      if (broadcastData && (broadcastData.title || broadcastData.message) && mountedRef.current) {
+      if (
+        broadcastData &&
+        (broadcastData.title || broadcastData.message) &&
+        mountedRef.current
+      ) {
         setInAppToast({
           id: broadcastData.id || broadcastData.announcement_id || null,
           title: broadcastData.title || 'New Notification',
@@ -235,7 +252,7 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
   });
 
   // ── Tab press ──
-  const handleTabPress = (tabKey) => {
+  const handleTabPress = tabKey => {
     if (!navigationRef?.isReady?.()) return;
 
     if (tabKey === 'Home')          return navigationRef.navigate('Dashboard');
@@ -244,6 +261,12 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
     if (tabKey === 'Notifications') return navigationRef.navigate('Notifications');
     if (tabKey === 'Profile')       return navigationRef.navigate('Profile');
   };
+
+  const activeIconColor = theme.accent || BRAND;
+  const dockBg = isDark ? 'rgba(23, 23, 29, 0.96)' : 'rgba(255, 255, 255, 0.97)';
+  const activeTabBg = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(16, 16, 20, 0.08)';
+  const inactiveIconColor = isDark ? '#8E8E98' : '#6B6B76';
+  const bottomOffset = Math.max(14, (insets?.bottom || 0) + 8);
 
   return (
     <>
@@ -262,40 +285,44 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
       />
       {!isVisible || sidebarOpen ? null : (
         <View
-          style={styles.wrapper}
+          style={[styles.wrapper, { bottom: bottomOffset }]}
           pointerEvents="box-none"
         >
           <View
             style={[
-              styles.container,
+              styles.dock,
               {
-                backgroundColor: theme.name === 'dark' ? 'rgba(18, 19, 22, 0.92)' : 'rgba(22, 23, 26, 0.94)',
-                borderColor: theme.glassBorder || 'rgba(255, 255, 255, 0.12)',
+                backgroundColor: dockBg,
+                shadowColor: isDark ? '#000000' : '#101014',
+                shadowOpacity: isDark ? 0.52 : 0.14,
               },
             ]}
           >
             {TABS.map(tab => {
               const isActive = activeTab === tab.key;
-              const isDark = theme.name === 'dark';
-              const activeIconColor = theme.accent || BRAND;
-              const inactiveIconColor = isDark ? '#8E8E93' : '#64748B';
 
-              if (tab.isCenter) {
+              // Center primary action — Ask Revy is ALWAYS highlighted
+              if (tab.isPrimary) {
                 return (
                   <TouchableOpacity
                     key={tab.key}
-                    style={styles.centerTabItem}
-                    activeOpacity={0.8}
+                    style={[
+                      styles.primaryRevyBtn,
+                      {
+                        backgroundColor: activeIconColor,
+                        shadowColor: activeIconColor,
+                      },
+                    ]}
+                    activeOpacity={0.86}
                     onPress={() => handleTabPress(tab.key)}
-                    accessibilityLabel="Start Diagnosis"
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isActive }}
+                    accessibilityLabel="Ask Revy"
                   >
-                    <View style={styles.inactiveIconBox}>
-                      <Icon
-                        name="medical-services"
-                        size={23}
-                        color={isActive ? activeIconColor : inactiveIconColor}
-                      />
-                    </View>
+                    <Icon name={tab.icon} size={20} color={STUDIO_INK_DARK} />
+                    <Text style={styles.primaryRevyLabel} numberOfLines={1}>
+                      {tab.label}
+                    </Text>
                   </TouchableOpacity>
                 );
               }
@@ -303,21 +330,27 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
               return (
                 <TouchableOpacity
                   key={tab.key}
-                  style={styles.tabItem}
-                  activeOpacity={0.78}
+                  style={[
+                    styles.tabBtn,
+                    isActive && { backgroundColor: activeTabBg },
+                  ]}
+                  activeOpacity={0.76}
                   onPress={() => handleTabPress(tab.key)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isActive }}
                   accessibilityLabel={tab.label}
                 >
-                  <View style={styles.inactiveIconBox}>
-                    <Icon
-                      name={tab.icon}
-                      size={23}
-                      color={isActive ? activeIconColor : inactiveIconColor}
-                    />
-                    {tab.key === 'Notifications' && unread > 0 && (
-                      <View style={styles.badgeDot} />
-                    )}
-                  </View>
+                  <Icon
+                    name={tab.icon}
+                    size={21}
+                    color={isActive ? activeIconColor : inactiveIconColor}
+                  />
+                  {tab.key === 'Notifications' && unread > 0 ? (
+                    <View style={[styles.unreadDot, { backgroundColor: activeIconColor }]} />
+                  ) : null}
+                  {isActive ? (
+                    <View style={[styles.activeDot, { backgroundColor: activeIconColor }]} />
+                  ) : null}
                 </TouchableOpacity>
               );
             })}
@@ -331,104 +364,66 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
 const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 20,
+    left: 16,
+    right: 16,
     zIndex: 25,
     alignItems: 'center',
   },
-
-  container: {
+  dock: {
     width: '100%',
     maxWidth: 400,
-    height: 64,
+    height: 60,
+    borderRadius: 999,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-
-    borderRadius: 36,
-    borderWidth: 1,
-
-    paddingHorizontal: 8,
-
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: {
-      width: 0,
-      height: 8,
-    },
-    elevation: 12,
+    justifyContent: 'space-between',
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 14,
   },
-
-  tabItem: {
+  primaryRevyBtn: {
+    height: 46,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 52,
-    paddingHorizontal: 4,
+    gap: 6,
+    shadowOpacity: 0.42,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
-
-  activePill: {
-    width: 50,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 2,
+  primaryRevyLabel: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13,
+    color: STUDIO_INK_DARK,
+    letterSpacing: -0.2,
   },
-
-  inactiveIconBox: {
+  tabBtn: {
     width: 44,
-    height: 42,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-
-  centerTabItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: 4,
-  },
-
-  centerCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.10)',
-  },
-
-  centerCircleActive: {
-    backgroundColor: 'rgba(245, 80, 28, 0.18)',
-    borderColor: 'rgba(245, 80, 28, 0.48)',
-    borderWidth: 1.5,
-    shadowColor: '#F5501C',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-
-  badgeDot: {
+  activeDot: {
     position: 'absolute',
-    top: 6,
-    right: 8,
+    bottom: 5,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+  },
+  unreadDot: {
+    position: 'absolute',
+    top: 9,
+    right: 10,
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#EF4444',
   },
 });
 
-export default GlobalBottomTabBar;
+export default React.memo(GlobalBottomTabBar);

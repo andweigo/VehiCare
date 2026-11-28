@@ -171,7 +171,7 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
             </View>
 
             {activeDropdown === 'brand' && (
-              <View style={styles.dropdown}>
+              <View style={[styles.dropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 {loadingBrands ? (
                   <DropdownLoading text="Loading brands..." />
                 ) : brandsError ? (
@@ -272,7 +272,7 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
             </View>
 
             {activeDropdown === 'model' && brandId && (
-              <View style={styles.dropdown}>
+              <View style={[styles.dropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 {loadingModels ? (
                   <DropdownLoading text="Loading models..." />
                 ) : modelsError ? (
@@ -375,7 +375,7 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
             </View>
 
             {activeDropdown === 'year' && modelId && (
-              <View style={styles.dropdown}>
+              <View style={[styles.dropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 {loadingYears ? (
                   <DropdownLoading text="Loading years..." />
                 ) : yearsError ? (
@@ -522,85 +522,82 @@ const DropdownLoading = ({ text }) => {
 
 const styles = StyleSheet.create({
   header: {
-    paddingTop: 40,
+    paddingTop: 28,
   },
   step: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#F63B05',
-    fontSize: 12,
-    letterSpacing: 1.2,
-    marginBottom: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    color: '#FF5D2E',
+    fontSize: 11,
+    letterSpacing: 1.3,
+    marginBottom: 10,
   },
   title: {
-    fontFamily: 'Outfit-ExtraBold',
-    color: '#FFFFFF',
-    fontSize: 32,
-    lineHeight: 39,
+    fontFamily: 'Inter_24pt-Bold',
+    color: '#F5F5F7',
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.9,
   },
   subtitle: {
-    fontFamily: 'Inter-Regular',
-    color: '#A1A1A1',
+    fontFamily: 'Inter_18pt-Regular',
+    color: '#8E8E98',
     fontSize: 14,
     lineHeight: 21,
-    marginTop: 12,
+    marginTop: 10,
   },
   options: {
-    marginTop: 32,
-    gap: 14,
+    marginTop: 26,
+    gap: 12,
   },
   vehicleCard: {
-    minHeight: 108,
-    backgroundColor: '#151515',
-    borderWidth: 1,
-    borderColor: '#292929',
-    borderRadius: 18,
+    minHeight: 96,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    borderRadius: 20,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
   },
   vehicleCardSelected: {
-    borderColor: '#F63B05',
-    backgroundColor: '#1A100D',
+    borderColor: '#FF5D2E',
   },
   iconContainer: {
-    width: 64,
-    height: 64,
+    width: 56,
+    height: 56,
     borderRadius: 16,
-    backgroundColor: '#202020',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
   },
   iconContainerSelected: {
-    backgroundColor: '#F63B05',
+    backgroundColor: '#FF5D2E',
   },
   vehicleText: {
     flex: 1,
   },
   vehicleName: {
-    fontFamily: 'Outfit-SemiBold',
-    color: '#FFFFFF',
-    fontSize: 18,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 17,
+    letterSpacing: -0.3,
   },
   vehicleDescription: {
-    fontFamily: 'Inter-Regular',
-    color: '#777777',
-    fontSize: 12,
-    marginTop: 4,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    marginTop: 3,
   },
   form: {
-    marginTop: 28,
+    marginTop: 24,
   },
   label: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#FFFFFF',
-    fontSize: 14,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
     marginBottom: 8,
     marginTop: 18,
   },
   optional: {
-    fontFamily: 'Inter-Regular',
-    color: '#666666',
+    fontFamily: 'Inter_18pt-Regular',
   },
   dropdownContainer: {
     position: 'relative',
@@ -611,18 +608,15 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 54,
-    backgroundColor: '#151515',
-    borderWidth: 1,
-    borderColor: '#292929',
-    borderRadius: 14,
+    borderWidth: 0,
+    borderRadius: 16,
     paddingHorizontal: 16,
     paddingRight: 48,
-    color: '#FFFFFF',
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14.5,
   },
   inputDisabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   dropdownArrow: {
     position: 'absolute',
@@ -634,27 +628,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dropdown: {
-    backgroundColor: '#181818',
-    borderWidth: 1,
-    borderColor: '#292929',
-    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
     marginTop: 6,
     overflow: 'hidden',
   },
   dropdownItem: {
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#252525',
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   dropdownText: {
-    fontFamily: 'Inter-Regular',
-    color: '#FFFFFF',
-    fontSize: 14,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14.5,
   },
   noResults: {
     fontFamily: 'Inter-Regular',
-    color: '#666666',
     padding: 16,
     fontSize: 14,
   },
@@ -667,7 +656,6 @@ const styles = StyleSheet.create({
   },
   dropdownLoadingText: {
     fontFamily: 'Inter-Regular',
-    color: '#888888',
     fontSize: 13,
   },
   loadingContainer: {
@@ -677,27 +665,21 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontFamily: 'Inter-Regular',
-    color: '#777777',
     fontSize: 13,
     marginTop: 12,
   },
   errorContainer: {
-    backgroundColor: '#151515',
-    borderWidth: 1,
-    borderColor: '#292929',
     borderRadius: 14,
     padding: 20,
     alignItems: 'center',
   },
   errorText: {
     fontFamily: 'Inter-Regular',
-    color: '#888888',
     fontSize: 13,
     textAlign: 'center',
   },
   helperText: {
     fontFamily: 'Inter-Regular',
-    color: '#666666',
     fontSize: 11,
     lineHeight: 17,
     marginTop: 8,
@@ -707,20 +689,17 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#F63B05',
+    borderColor: '#FF5D2E',
     alignItems: 'center',
     justifyContent: 'center',
   },
   otherButtonText: {
     fontFamily: 'Inter-Medium',
-    color: '#F63B05',
+    color: '#FF5D2E',
     fontSize: 15,
   },
 
   saveErrorContainer: {
-    backgroundColor: '#25110D',
-    borderWidth: 1,
-    borderColor: '#5A2114',
     borderRadius: 12,
     padding: 14,
     marginTop: 16,
@@ -728,7 +707,7 @@ const styles = StyleSheet.create({
 
   saveErrorText: {
     fontFamily: 'Inter-Regular',
-    color: '#F63B05',
+    color: '#FF5D2E',
     fontSize: 13,
     textAlign: 'center',
   },

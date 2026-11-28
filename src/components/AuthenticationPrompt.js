@@ -1,10 +1,15 @@
+import React from 'react';
 import {
-    Modal,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
+import RevMascot from './RevMascot';
 
 const AuthenticationPrompt = ({
   visible,
@@ -13,40 +18,81 @@ const AuthenticationPrompt = ({
   onSignInPress,
   requestedFeature,
 }) => {
-  const featureText = requestedFeature
-    ? `to continue to ${requestedFeature}`
-    : 'to continue';
+  const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
-        <View style={styles.card}>
-          <Text style={styles.title}>Sign in to continue</Text>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-          <Text style={styles.description}>
-            Create a VehiCare account to use personalized vehicle features.
-            Your current vehicle will be saved to your account.
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: isDark ? '#141419' : '#FFFFFF',
+              borderTopColor: theme.border,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.dragHandle,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(255,255,255,0.16)'
+                  : 'rgba(16,16,20,0.14)',
+              },
+            ]}
+          />
+
+          <RevMascot pose="wave" size={72} style={styles.mascot} />
+
+          <Text style={[styles.eyebrow, { color: theme.muted }]}>
+            ACCOUNT REQUIRED
+          </Text>
+
+          <Text style={[styles.title, { color: theme.text }]}>
+            Sign in to continue
+          </Text>
+
+          <Text style={[styles.description, { color: theme.textSecondary }]}>
+            {requestedFeature
+              ? `Create a free account to use ${requestedFeature} and keep your vehicle saved.`
+              : 'Create a free VehiCare account to save your vehicle and unlock personalized Revy assistance.'}
           </Text>
 
           <TouchableOpacity
-            style={styles.emailButton}
-            activeOpacity={0.85}
-            onPress={onEmailPress}>
-            <Text style={styles.emailButtonText}>Continue with Email</Text>
+            style={[styles.primaryBtn, { backgroundColor: BRAND }]}
+            activeOpacity={0.86}
+            onPress={onEmailPress}
+          >
+            <Text style={styles.primaryBtnText}>Continue with Email</Text>
           </TouchableOpacity>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Already have an account?</Text>
-            <TouchableOpacity onPress={onSignInPress}>
-              <Text style={styles.signInText}> Sign in</Text>
+            <Text style={[styles.footerText, { color: theme.textSecondary }]}>
+              Already have an account?
+            </Text>
+            <TouchableOpacity onPress={onSignInPress} activeOpacity={0.7}>
+              <Text style={[styles.signInText, { color: BRAND }]}> Sign in</Text>
             </TouchableOpacity>
           </View>
 
           <TouchableOpacity
             style={styles.closeButton}
-            activeOpacity={0.8}
-            onPress={onClose}>
-            <Text style={styles.closeText}>Not now</Text>
+            activeOpacity={0.75}
+            onPress={onClose}
+          >
+            <Text style={[styles.closeText, { color: theme.muted }]}>
+              Not now
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -57,69 +103,82 @@ const AuthenticationPrompt = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'flex-end',
   },
-  card: {
-    backgroundColor: '#151515',
-    borderRadius: 24,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#292929',
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 28,
+    alignItems: 'center',
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    marginBottom: 16,
+  },
+  mascot: {
+    marginBottom: 10,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+    marginBottom: 5,
   },
   title: {
-    fontFamily: 'Outfit-ExtraBold',
-    color: '#FFFFFF',
-    fontSize: 24,
-    marginBottom: 12,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 22,
+    letterSpacing: -0.5,
+    marginBottom: 8,
+    textAlign: 'center',
   },
   description: {
-    fontFamily: 'Inter-Regular',
-    color: '#A1A1A1',
-    fontSize: 14,
-    lineHeight: 22,
-    marginBottom: 24,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
+    marginBottom: 22,
+    textAlign: 'center',
+    maxWidth: 310,
   },
-  emailButton: {
-    backgroundColor: '#1A1A1A',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#292929',
-    height: 54,
+  primaryBtn: {
+    width: '100%',
+    height: 52,
+    borderRadius: 999,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 16,
   },
-  emailButtonText: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#FFFFFF',
-    fontSize: 16,
+  primaryBtnText: {
+    fontFamily: 'Inter_18pt-Bold',
+    color: STUDIO_INK_DARK,
+    fontSize: 14.5,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 10,
   },
   footerText: {
-    fontFamily: 'Inter-Regular',
-    color: '#777777',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
   },
   signInText: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 13,
   },
   closeButton: {
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   closeText: {
-    fontFamily: 'Inter-Medium',
-    color: '#777777',
-    fontSize: 14,
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13,
   },
 });
 

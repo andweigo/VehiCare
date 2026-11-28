@@ -11,49 +11,22 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const getTypeConfig = (type, customIcon, customIconColor, theme) => {
-  const isDark = theme?.name === 'dark';
-  const accent = theme.accent || '#F63B05';
-
+const getTypeMeta = (type, customColor, isDark) => {
   switch (type) {
     case 'success':
-      return {
-        label: 'SUCCESS',
-        name: customIcon || 'check-circle',
-        color: '#10B981',
-        bg: isDark ? 'rgba(16, 185, 129, 0.15)' : '#DCFCE7',
-      };
+      return { label: 'DONE', color: isDark ? STUDIO_LIME : '#16A34A' };
     case 'error':
-      return {
-        label: 'NOTICE',
-        name: customIcon || 'error-outline',
-        color: '#EF4444',
-        bg: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
-      };
+      return { label: 'ERROR', color: '#EF4444' };
     case 'warning':
-      return {
-        label: 'WARNING',
-        name: customIcon || 'warning-amber',
-        color: '#F59E0B',
-        bg: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
-      };
+      return { label: 'WARNING', color: '#F5B942' };
     case 'premium':
-      return {
-        label: 'PREMIUM',
-        name: customIcon || 'star',
-        color: '#F59E0B',
-        bg: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
-      };
+      return { label: 'PREMIUM', color: BRAND };
     case 'info':
     default:
-      return {
-        label: 'NOTICE',
-        name: customIcon || 'info-outline',
-        color: customIconColor || accent,
-        bg: isDark ? 'rgba(246, 59, 5, 0.15)' : '#FFF2EE',
-      };
+      return { label: 'NOTICE', color: customColor || BRAND };
   }
 };
 
@@ -63,7 +36,6 @@ const CustomModal = ({
   message = '',
   type = 'info',
   badgeLabel,
-  icon,
   iconColor,
   date,
   primaryLabel = 'OK',
@@ -75,7 +47,7 @@ const CustomModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
-  const typeConfig = getTypeConfig(type, icon, iconColor, theme);
+  const typeMeta = getTypeMeta(type, iconColor, isDark);
 
   const handleConfirm = () => {
     if (typeof onConfirm === 'function') {
@@ -92,136 +64,120 @@ const CustomModal = ({
   };
 
   const resolvedTitle = title || 'Notice';
-  const resolvedBadgeLabel = badgeLabel || typeConfig.label;
+  const resolvedEyebrow = badgeLabel || typeMeta.label;
 
   return (
     <Modal
       visible={visible}
-      animationType="fade"
+      animationType="slide"
       transparent
       statusBarTranslucent
       onRequestClose={handleCancel}
     >
-      <View style={styles.modalOverlay}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={handleCancel}
-        />
+      <View style={styles.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={handleCancel} />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardWrap}
+          style={styles.sheetWrap}
         >
           <View
             style={[
-              styles.modalCard,
+              styles.sheet,
               {
-                backgroundColor: isDark ? '#141416' : '#FFFFFF',
-                borderColor: isDark ? '#262629' : '#E2E8F0',
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
               },
             ]}
           >
-            {/* Header Row: Badge Pill + Circular X Close Button */}
+            <View
+              style={[
+                styles.dragHandle,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.16)'
+                    : 'rgba(16,16,20,0.14)',
+                },
+              ]}
+            />
+
             <View style={styles.headerRow}>
-              <View
-                style={[
-                  styles.badgePill,
-                  { backgroundColor: typeConfig.bg },
-                ]}
-              >
-                <Icon name={typeConfig.name} size={14} color={typeConfig.color} />
-                <Text style={[styles.badgeText, { color: typeConfig.color }]}>
-                  {resolvedBadgeLabel}
+              <View style={styles.headerTextCol}>
+                <Text style={[styles.eyebrow, { color: typeMeta.color }]}>
+                  {resolvedEyebrow}
                 </Text>
+                <Text
+                  style={[styles.title, { color: theme.text }]}
+                  numberOfLines={2}
+                >
+                  {resolvedTitle}
+                </Text>
+                {date ? (
+                  <Text style={[styles.dateText, { color: theme.muted }]}>
+                    {date}
+                  </Text>
+                ) : null}
               </View>
 
               <Pressable
                 onPress={handleCancel}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                style={[
-                  styles.closeCircleBtn,
-                  { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-                ]}
+                style={[styles.closeBtn, { backgroundColor: theme.subtleFill }]}
                 accessibilityLabel="Close dialog"
               >
-                <Icon name="close" size={16} color={isDark ? '#A1A1AA' : '#64748B'} />
+                <Icon name="close" size={18} color={theme.textSecondary} />
               </Pressable>
             </View>
 
-            {/* Title */}
-            <Text
-              style={[styles.modalTitle, { color: theme.text }]}
-              numberOfLines={2}
-            >
-              {resolvedTitle}
-            </Text>
-
-            {/* Optional Date / Subtitle */}
-            {date ? (
-              <Text style={[styles.modalDate, { color: theme.textSecondary }]}>
-                {date}
-              </Text>
-            ) : null}
-
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-              ]}
-            />
-
-            {/* Body */}
             {children ? (
               <View style={styles.childrenWrap}>{children}</View>
             ) : Boolean(message) ? (
               <ScrollView
                 style={styles.bodyScroll}
                 contentContainerStyle={styles.bodyScrollContent}
-                showsVerticalScrollIndicator={true}
+                showsVerticalScrollIndicator={false}
               >
-                <Text
-                  style={[
-                    styles.modalBodyText,
-                    { color: isDark ? '#D4D4D8' : '#334155' },
-                  ]}
-                >
+                <Text style={[styles.bodyText, { color: theme.textSecondary }]}>
                   {message}
                 </Text>
               </ScrollView>
             ) : null}
 
-            {/* Actions */}
             <View style={styles.actionsRow}>
               {Boolean(secondaryLabel) && (
                 <TouchableOpacity
                   activeOpacity={0.8}
                   style={[
                     styles.actionBtn,
-                    styles.secondaryBtn,
-                    {
-                      backgroundColor: theme.surfaceAlt || (isDark ? '#202024' : '#F1F5F9'),
-                      borderColor: theme.border,
-                    },
+                    { backgroundColor: theme.subtleFill },
                   ]}
                   onPress={handleCancel}
                 >
-                  <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>
+                  <Text
+                    style={[styles.secondaryBtnText, { color: theme.text }]}
+                  >
                     {secondaryLabel}
                   </Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
-                activeOpacity={0.85}
+                activeOpacity={0.86}
                 style={[
                   styles.actionBtn,
-                  styles.primaryBtn,
-                  destructive
-                    ? { backgroundColor: '#EF4444' }
-                    : { backgroundColor: theme.accent || '#F63B05' },
+                  {
+                    backgroundColor: destructive ? '#EF4444' : BRAND,
+                  },
                 ]}
                 onPress={handleConfirm}
               >
-                <Text style={styles.primaryBtnText}>{primaryLabel}</Text>
+                <Text
+                  style={[
+                    styles.primaryBtnText,
+                    { color: destructive ? '#FFFFFF' : STUDIO_INK_DARK },
+                  ]}
+                >
+                  {primaryLabel}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -232,113 +188,102 @@ const CustomModal = ({
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
+    justifyContent: 'flex-end',
   },
-  keyboardWrap: {
+  sheetWrap: {
     width: '100%',
-    maxWidth: 380,
-    alignItems: 'center',
   },
-  modalCard: {
+  sheet: {
     width: '100%',
-    maxHeight: '75%',
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-    elevation: 14,
+    maxHeight: '85%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 28,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: 12,
+    gap: 12,
   },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 4.5,
-    borderRadius: 16,
-    gap: 5,
+  headerTextCol: {
+    flex: 1,
   },
-  badgeText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.6,
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 4,
   },
-  closeCircleBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  title: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    lineHeight: 26,
+    letterSpacing: -0.4,
+  },
+  dateText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+    marginTop: 4,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 17,
-    lineHeight: 22,
-    marginBottom: 4,
-  },
-  modalDate: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    marginBottom: 8,
-  },
-  divider: {
-    height: 1,
-    marginBottom: 12,
-  },
   childrenWrap: {
     width: '100%',
+    marginTop: 4,
   },
   bodyScroll: {
-    maxHeight: 260,
+    maxHeight: 280,
   },
   bodyScrollContent: {
     paddingBottom: 8,
   },
-  modalBodyText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13.5,
+  bodyText: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14,
     lineHeight: 21,
   },
   actionsRow: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: 10,
-    marginTop: 16,
-    paddingTop: 12,
+    marginTop: 22,
   },
   actionBtn: {
     flex: 1,
-    height: 42,
-    borderRadius: 12,
+    height: 50,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  secondaryBtn: {
-    borderWidth: 1,
+    paddingHorizontal: 16,
   },
   secondaryBtnText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 13,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
-  primaryBtn: {},
   primaryBtnText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13.5,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
   },
 });
 

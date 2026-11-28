@@ -1,25 +1,29 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
-import { resolveProfilePhoto } from '../utils/profilePhoto';
 import useConfirmSignOutModal from '../hooks/useConfirmSignOutModal';
 import useNeedHelpSignInModal from '../hooks/useNeedHelpSignInModal';
-import useRealtimeUpdates from '../hooks/useRealtimeUpdates';
-import notificationService from '../services/notificationService';
+import { BRAND } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import {
+  getDefaultCharacterSource,
+  resolveProfileImageSource,
+  resolveProfilePhoto,
+} from '../utils/profilePhoto';
 import { getDisplayValue } from '../utils/vehicleDisplay';
 import ConfirmSignOutModal from './ConfirmSignOutModal';
 import NeedHelpSignInModal from './NeedHelpSignInModal';
-import UserAccountCard from './UserAccountCard';
+
+const VEHICARE_LOGO = require('../assets/logo.png');
 
 const NavigationItem = ({
   icon,
@@ -29,24 +33,35 @@ const NavigationItem = ({
   navigation,
   onClose,
   theme,
-  badgeCount,
 }) => {
-  const active = activeScreen === screen;
+  const active =
+    activeScreen === screen ||
+    (screen === 'Vehicles' && activeScreen === 'MyVehicles') ||
+    (screen === 'Diagnostics' && activeScreen === 'AskVehiCare');
+  const isDark = theme?.name === 'dark';
 
   return (
     <TouchableOpacity
-      activeOpacity={0.75}
+      activeOpacity={0.76}
       style={[
-        styles.navigationItem,
-        active && [styles.navigationItemActive, { backgroundColor: theme.surfaceAlt }],
+        styles.navItem,
+        active && {
+          backgroundColor: isDark
+            ? 'rgba(255, 255, 255, 0.06)'
+            : 'rgba(16, 16, 20, 0.06)',
+        },
       ]}
       onPress={() => {
         onClose?.();
 
         if (navigation) {
-          // Navigate using the topmost parent to ensure the route is handled
           let root = navigation;
-          while (root && root.getParent && root.getParent() && root.getParent() !== root) {
+          while (
+            root &&
+            root.getParent &&
+            root.getParent() &&
+            root.getParent() !== root
+          ) {
             const p = root.getParent();
             if (!p) break;
             root = p;
@@ -58,76 +73,70 @@ const NavigationItem = ({
             navigation.navigate(screen);
           }
         }
-      }}>
-
-      <View style={styles.navigationIconContainer}>
+      }}
+    >
+      <View style={styles.navLeft}>
         <Icon
           name={icon}
           size={18}
-          style={[
-            styles.navigationIcon,
-            active && styles.navigationIconActive,
-            { color: active ? theme.accent : theme.textSecondary },
-          ]}
+          color={active ? theme.accent || BRAND : theme.textSecondary}
         />
-        {badgeCount > 0 && (
-          <View style={[styles.navBadge, { backgroundColor: theme.accent }]}>
-            <Text style={[styles.navBadgeText, { color: theme.surface }]}>{badgeCount > 9 ? '9+' : badgeCount}</Text>
-          </View>
-        )}
+        <Text
+          style={[
+            styles.navLabel,
+            active && styles.navLabelActive,
+            { color: active ? theme.text : theme.textSecondary },
+          ]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
       </View>
 
-      <Text
-        style={[
-          styles.navigationLabel,
-          active && styles.navigationLabelActive,
-          { color: active ? theme.text : theme.textSecondary },
-        ]}>
-        {label}
-      </Text>
-
-      {active && <View style={[styles.activeIndicator, { backgroundColor: theme.accent }]} />}
+      {active ? (
+        <View style={[styles.activeBar, { backgroundColor: theme.accent || BRAND }]} />
+      ) : null}
     </TouchableOpacity>
   );
 };
 
-const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0 }) => {
+const Sidebar = ({
+  navigation,
+  activeScreen = 'Dashboard',
+  onClose,
+  topInset = 0,
+}) => {
   const { user, logout } = useAuth();
-  const [unreadCount, setUnreadCount] = useState(0);
-
-  const loadUnreadCount = useCallback(async () => {
-    try {
-      const items = await notificationService.fetchNotifications();
-      setUnreadCount(items.filter(i => !i.isRead).length);
-    } catch (err) {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    loadUnreadCount();
-    const timer = setInterval(loadUnreadCount, 10000);
-    return () => clearInterval(timer);
-  }, [loadUnreadCount]);
-
-  useRealtimeUpdates(user?.id, {
-    'Illuminate\\Notifications\\Events\\BroadcastNotificationCreated': loadUnreadCount,
-    'payment.updated': loadUnreadCount,
-  });
+  const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
 
   const signOutModal = useConfirmSignOutModal();
   const authPrompt = useNeedHelpSignInModal();
   const { activeVehicle, pendingVehicle } = useVehicle();
 
-  const profileName = user?.displayName || user?.name || user?.full_name || user?.email?.split('@')[0] || 'VehiCare User';
-  const profileEmail = user?.email || 'Sign in to continue';
+  const profileName =
+    user?.displayName ||
+    user?.name ||
+    user?.full_name ||
+    user?.email?.split('@')[0] ||
+    'Guest Rider';
+  const isPremium = (user?.subscription_plan || user?.plan) === 'premium';
+  const vehicleLimit = user?.vehicle_limit ?? (isPremium ? 5 : 1);
+  const planSummary = user
+    ? `${isPremium ? 'Premium' : 'Free'} · ${vehicleLimit} ${
+        vehicleLimit === 1 ? 'vehicle' : 'vehicles'
+      }`
+    : 'Sign in to sync garage';
   const profilePhoto = resolveProfilePhoto(user);
-  const profileInitial = profileName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase() || '')
-    .join('') || 'U';
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [profilePhoto]);
+
+  const avatarSource = avatarLoadFailed
+    ? getDefaultCharacterSource(user)
+    : resolveProfileImageSource(user, { fallbackToCharacter: true });
 
   const handleConfirmSignOut = async () => {
     signOutModal.closeConfirmSignOutModal();
@@ -140,77 +149,120 @@ const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0
     }
   };
 
-  const { theme, themeName, toggleTheme } = useTheme();
-
-  const handleProfilePress = () => {
-    if (user) {
+  const handleUserRowPress = () => {
+    if (!user) {
+      authPrompt.openNeedHelpSignInModal();
       return;
     }
-
-    authPrompt.openNeedHelpSignInModal();
+    onClose?.();
+    if (navigation?.isReady?.()) {
+      navigation.navigate('Profile');
+    } else if (typeof navigation?.navigate === 'function') {
+      navigation.navigate('Profile');
+    }
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme?.background || '#0A0A0A', borderRightColor: theme?.border || '#292929' }]}> 
-      <View style={[styles.header, topInset > 0 && { paddingTop: topInset + 10 }]}>
-        <View style={styles.brandContainer}>
-          <View style={styles.logoContainer}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor:
+            theme.drawerBackground || (isDark ? '#101014' : '#FFFFFF'),
+        },
+      ]}
+    >
+      {/* Brand Header with Official VehiCare Logo */}
+      <View
+        style={[
+          styles.header,
+          { borderBottomColor: theme.border },
+          topInset > 0 && { paddingTop: topInset + 14 },
+        ]}
+      >
+        <View style={styles.brandRow}>
+          <View style={styles.brandLogoWrap}>
             <Image
-              source={require('../assets/logo.png')}
-              style={styles.logoImage}
+              source={VEHICARE_LOGO}
+              style={styles.brandLogoImg}
               resizeMode="contain"
+              accessibilityLabel="VehiCare logo"
             />
           </View>
-
-          <View>
-            <Text style={[styles.brandName, { color: theme.text }]}>VehiCare</Text>
-            <Text style={[styles.brandSubtitle, { color: theme.textSecondary }]}>SMART VEHICLE CARE</Text>
+          <View style={styles.brandTextCol}>
+            <Text style={[styles.brandName, { color: theme.text }]} numberOfLines={1}>
+              VehiCare
+            </Text>
+            <Text style={[styles.brandSub, { color: theme.muted }]} numberOfLines={1}>
+              Smart Vehicle Care
+            </Text>
           </View>
         </View>
 
-        {onClose && (
+        {onClose ? (
           <TouchableOpacity
-            style={[styles.closeButton]}
-            activeOpacity={0.7}
-            onPress={onClose}>
-            <Icon name="close" size={20} color={theme.accent} />
+            style={styles.closeBtn}
+            activeOpacity={0.72}
+            onPress={onClose}
+            accessibilityLabel="Close menu"
+          >
+            <Icon name="close" size={19} color={theme.textSecondary} />
           </TouchableOpacity>
-        )}
+        ) : null}
       </View>
 
-      <View style={[styles.headerDivider, { backgroundColor: theme.border }]} />
+      {/* Open Borderless User Profile Summary Row */}
+      <TouchableOpacity
+        activeOpacity={0.76}
+        onPress={handleUserRowPress}
+        style={[styles.userRow, { borderBottomColor: theme.border }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Open profile for ${profileName}`}
+      >
+        <View style={styles.userLeft}>
+          <View
+            style={[
+              styles.avatarFrame,
+              { backgroundColor: isDark ? '#1D1D24' : '#F1F2F6' },
+            ]}
+          >
+            <Image
+              source={avatarSource}
+              style={styles.avatarImg}
+              resizeMode="cover"
+              onError={() => setAvatarLoadFailed(true)}
+            />
+          </View>
+          <View style={styles.userTextWrap}>
+            <Text style={[styles.userName, { color: theme.text }]} numberOfLines={1}>
+              {profileName}
+            </Text>
+            <Text
+              style={[styles.userMeta, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              {user?.email ? `${user.email}` : planSummary}
+            </Text>
+            {user ? (
+              <Text
+                style={[styles.userPlanMeta, { color: theme.accent || BRAND }]}
+                numberOfLines={1}
+              >
+                {planSummary}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        <Icon name="chevron-right" size={18} color={theme.muted} />
+      </TouchableOpacity>
 
-      <UserAccountCard
-        navigation={navigation}
-        plan={user?.subscription_plan || user?.plan || 'FREE'}
-        username={profileName}
-        handle={user?.username || user?.handle || user?.email?.split('@')[0] || '@vehicare'}
-        email={profileEmail}
-        avatar={profilePhoto}
-        verified={Boolean(user?.email)}
-        darkMode={themeName === 'dark'}
-        onToggleDarkMode={() => toggleTheme()}
-        onSwitchAccount={account => {
-          if (account) {
-            console.log('Switch account', account);
-          }
-        }}
-        onAddAccount={() => {
-          onClose?.();
-          if (navigation?.navigate) {
-            navigation.navigate('Register');
-          }
-        }}
-        onLogout={async () => {
-          signOutModal.openConfirmSignOutModal();
-        }}
-      />
-
+      {/* Grouped Navigation (Alerts kept solely in bottom dock to eliminate duplicates) */}
       <ScrollView
-        style={styles.navigation}
-        showsVerticalScrollIndicator={false}>
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>MAIN</Text>
-
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={[styles.sectionLabel, { color: theme.muted }]}>MAIN</Text>
         <NavigationItem
           icon="home"
           label="Home"
@@ -220,7 +272,6 @@ const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0
           onClose={onClose}
           theme={theme}
         />
-
         <NavigationItem
           icon="directions-car"
           label="My Garage"
@@ -231,22 +282,10 @@ const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0
           theme={theme}
         />
 
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>NOTIFICATIONS</Text>
+        <Text style={[styles.sectionLabel, { color: theme.muted }]}>ASSISTANCE</Text>
         <NavigationItem
-          icon="notifications"
-          label="Notifications"
-          screen="Notifications"
-          activeScreen={activeScreen}
-          navigation={navigation}
-          onClose={onClose}
-          theme={theme}
-          badgeCount={unreadCount}
-        />
-
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>ASSISTANCE</Text>
-        <NavigationItem
-          icon="medical-services"
-          label="Diagnose a Problem"
+          icon="auto-awesome"
+          label="Ask Revy"
           screen="Diagnostics"
           activeScreen={activeScreen}
           navigation={navigation}
@@ -263,9 +302,9 @@ const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0
           theme={theme}
         />
         <NavigationItem
-          icon="history"
-          label="History"
-          screen="History"
+          icon="tips-and-updates"
+          label="Smart Tips"
+          screen="SmartRecommendations"
           activeScreen={activeScreen}
           navigation={navigation}
           onClose={onClose}
@@ -280,12 +319,19 @@ const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0
           onClose={onClose}
           theme={theme}
         />
-
-        <View style={styles.navigationSpacer} />
-
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>ACCOUNT</Text>
         <NavigationItem
-          icon="person"
+          icon="history"
+          label="History"
+          screen="History"
+          activeScreen={activeScreen}
+          navigation={navigation}
+          onClose={onClose}
+          theme={theme}
+        />
+
+        <Text style={[styles.sectionLabel, { color: theme.muted }]}>ACCOUNT</Text>
+        <NavigationItem
+          icon="person-outline"
           label="Profile"
           screen="Profile"
           activeScreen={activeScreen}
@@ -313,21 +359,32 @@ const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0
         />
       </ScrollView>
 
-      <View style={styles.footer}>
-        <View style={[styles.footerDivider, { backgroundColor: theme.border }]} />
-
+      {/* Open Footer Action */}
+      <View style={[styles.footer, { borderTopColor: theme.border }]}>
         <TouchableOpacity
-          style={styles.signOutButton}
-          activeOpacity={0.75}
-          onPress={signOutModal.openConfirmSignOutModal}>
-          <View style={[styles.signOutIconContainer, { backgroundColor: theme.surfaceAlt }]}> 
-            <Icon name="logout" size={18} color={theme.textSecondary} />
+          style={styles.signOutBtn}
+          activeOpacity={0.74}
+          onPress={() => {
+            if (!user) {
+              onClose?.();
+              navigation?.navigate?.('Login');
+              return;
+            }
+            signOutModal.openConfirmSignOutModal();
+          }}
+        >
+          <View style={styles.signOutLeft}>
+            <Icon
+              name={user ? 'logout' : 'login'}
+              size={17}
+              color={theme.textSecondary}
+            />
+            <Text style={[styles.signOutText, { color: theme.textSecondary }]}>
+              {user ? 'Sign Out' : 'Sign In'}
+            </Text>
           </View>
-
-          <Text style={[styles.signOutText, { color: theme.textSecondary }]}>Sign Out</Text>
+          <Text style={[styles.versionText, { color: theme.muted }]}>v1.0.0</Text>
         </TouchableOpacity>
-
-        <Text style={[styles.version, { color: theme.textSecondary }]}>VehiCare v1.0.0</Text>
       </View>
 
       <NeedHelpSignInModal
@@ -346,8 +403,11 @@ const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0
           navigation.navigate('Register');
         }}
         vehicleName={profileName}
-        vehicleMeta={profileEmail}
-        vehicleType={getDisplayValue(activeVehicle?.vehicle_type || pendingVehicle?.vehicle_type, '')}
+        vehicleMeta={planSummary}
+        vehicleType={getDisplayValue(
+          activeVehicle?.vehicle_type || pendingVehicle?.vehicle_type,
+          '',
+        )}
       />
 
       <ConfirmSignOutModal
@@ -362,234 +422,172 @@ const Sidebar = ({ navigation, activeScreen = 'Dashboard', onClose, topInset = 0
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    width: 300,
-    backgroundColor: '#0A0A0A',
-    borderRightWidth: 1,
-    borderRightColor: '#292929',
+    width: 296,
   },
   header: {
-    minHeight: 82,
-    paddingHorizontal: 20,
-    paddingTop: 18,
+    paddingHorizontal: 18,
+    paddingTop: 20,
     paddingBottom: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  brandContainer: {
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+    gap: 10,
+    paddingRight: 8,
   },
-  logoContainer: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: 'transparent',
+  brandLogoWrap: {
+    width: 40,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 11,
+    flexShrink: 0,
   },
-  logoImage: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  brandLogoImg: {
+    width: 40,
+    height: 36,
+  },
+  brandTextCol: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
   },
   brandName: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 19,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 16.5,
+    lineHeight: 20,
+    letterSpacing: -0.35,
   },
-  brandSubtitle: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 7,
-    letterSpacing: 1,
-    marginTop: 2,
+  brandSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 10.5,
+    lineHeight: 14,
+    marginTop: 1,
   },
-  closeButton: {
+  closeBtn: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeIcon: {
-    color: '#F63B05',
-    fontSize: 24,
-    fontWeight: '300',
-    lineHeight: 25,
-  },
-  headerDivider: {
-    height: 1,
-    backgroundColor: '#292929',
-    marginHorizontal: 20,
-  },
-  userCard: {
-    marginHorizontal: 14,
-    marginTop: 18,
-    marginBottom: 8,
-    padding: 12,
-    borderRadius: 15,
-    backgroundColor: '#151515',
-    borderWidth: 1,
-    borderColor: '#242424',
+  userRow: {
+    marginHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  userAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#202020',
+  userLeft: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  userAvatarText: {
-    fontSize: 16,
-    fontFamily: 'Inter-SemiBold',
-    color: '#FFFFFF',
-  },
-  userAvatarImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-  },
-  userInfo: {
+    gap: 11,
     flex: 1,
+    minWidth: 0,
+  },
+  avatarFrame: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  avatarImg: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+  },
+  userTextWrap: {
+    flex: 1,
+    minWidth: 0,
   },
   userName: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#FFFFFF',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
-  userStatus: {
-    fontFamily: 'Inter-Regular',
-    color: '#666666',
-    fontSize: 9,
-    marginTop: 3,
+  userMeta: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11,
+    marginTop: 1,
   },
-  userArrow: {
-    color: '#666666',
-    fontSize: 22,
+  userPlanMeta: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10.5,
+    marginTop: 2,
   },
-  navigation: {
+  scroll: {
     flex: 1,
-    paddingHorizontal: 14,
+  },
+  scrollContent: {
+    paddingHorizontal: 10,
+    paddingBottom: 20,
   },
   sectionLabel: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#4F4F4F',
-    fontSize: 8,
-    letterSpacing: 1.2,
-    marginTop: 18,
-    marginBottom: 7,
-    marginLeft: 8,
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginTop: 20,
+    marginBottom: 6,
+    paddingHorizontal: 12,
   },
-  navigationItem: {
-    height: 48,
-    borderRadius: 13,
-    paddingHorizontal: 10,
+  navItem: {
+    height: 44,
+    borderRadius: 16,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 3,
-    position: 'relative',
+    justifyContent: 'space-between',
+    marginBottom: 2,
   },
-  navigationItemActive: {
-    backgroundColor: '#1A100D',
-  },
-  navigationIconContainer: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  navLeft: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  navigationIconContainerActive: {
-    backgroundColor: 'rgba(246, 59, 5, 0.12)',
-  },
-  navigationIcon: {
-    color: '#6B6B6B',
-    fontSize: 17,
-  },
-  navigationIconActive: {
-    color: '#F63B05',
-  },
-  navigationLabel: {
-    fontFamily: 'Inter-Medium',
-    color: '#858585',
-    fontSize: 12,
+    gap: 12,
     flex: 1,
   },
-  navigationLabelActive: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#FFFFFF',
+  navLabel: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13.5,
   },
-  activeIndicator: {
-    position: 'absolute',
-    right: 0,
-    width: 3,
-    height: 22,
-    borderRadius: 3,
-    backgroundColor: '#F63B05',
+  navLabelActive: {
+    fontFamily: 'Inter_18pt-SemiBold',
   },
-  navBadge: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    minWidth: 16,
+  activeBar: {
+    width: 3.5,
     height: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  navBadgeText: {
-    fontSize: 10,
-    fontFamily: 'Inter-SemiBold',
-  },
-  navigationSpacer: {
-    height: 4,
+    borderRadius: 2,
   },
   footer: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  footerDivider: {
-    height: 1,
-    backgroundColor: '#292929',
-    marginBottom: 8,
-  },
-  signOutButton: {
-    height: 48,
-    borderRadius: 13,
-    paddingHorizontal: 10,
+  signOutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
   },
-  signOutIconContainer: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  signOutLeft: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  signOutIcon: {
-    color: '#777777',
-    fontSize: 18,
+    gap: 10,
   },
   signOutText: {
-    fontFamily: 'Inter-Medium',
-    color: '#777777',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13,
   },
-  version: {
-    fontFamily: 'Inter-Regular',
-    color: '#3F3F3F',
-    fontSize: 8,
-    textAlign: 'center',
-    marginTop: 5,
+  versionText: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11,
   },
 });
 
-export default Sidebar;
+export default React.memo(Sidebar);

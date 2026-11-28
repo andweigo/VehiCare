@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
 import useCustomVehicleModal from '../hooks/useCustomVehicleModal';
 import useVehicleDetails from '../hooks/useVehicleDetails';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const VehicleDetailsScreen = ({ navigation, route }) => {
@@ -417,18 +418,18 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   button: {
-    height: 56,
-    borderRadius: 16,
+    height: 54,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.45,
   },
   buttonText: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#FFFFFF',
-    fontSize: 16,
+    fontFamily: 'Inter_18pt-Bold',
+    color: STUDIO_INK_DARK,
+    fontSize: 15,
   },
   savingContent: {
     flexDirection: 'row',

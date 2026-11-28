@@ -1,36 +1,38 @@
-import { ActivityIndicator, Image, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import RevMascot from '../components/RevMascot';
+import { BRAND } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const AuthLoadingScreen = () => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
 
   return (
     <SafeAreaView
-      style={[styles.container, { backgroundColor: theme?.background || '#0A0A0A' }]}
+      style={[styles.container, { backgroundColor: theme?.background || '#0D0D10' }]}
       edges={['top', 'bottom']}
     >
       <StatusBar
-        barStyle={theme?.name === 'dark' ? 'light-content' : 'dark-content'}
-        backgroundColor={theme?.background || '#0A0A0A'}
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme?.background || '#0D0D10'}
       />
       <View style={styles.content}>
-        <View style={styles.logoContainer}>
-          <Image
-            source={require('../assets/logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
+        <View style={styles.mascotWrap}>
+          <RevMascot
+            pose="wave"
+            size={96}
           />
         </View>
-        <Text style={[styles.title, { color: theme?.text || '#FFFFFF' }]}>
+        <Text style={[styles.title, { color: theme?.text || '#F5F5F7' }]}>
           VehiCare
         </Text>
-        <Text style={[styles.subtitle, { color: theme?.textSecondary || '#8E8E93' }]}>
-          {'An Intelligent Multi-Vehicle Diagnostics\n& Repair Assistance'}
+        <Text style={[styles.subtitle, { color: theme?.textSecondary || '#8E8E98' }]}>
+          {'Smart Multi-Vehicle Diagnostics\n& Maintenance Companion'}
         </Text>
         <ActivityIndicator
           size="small"
-          color={theme?.accent || '#F63B05'}
+          color={theme?.accent || BRAND}
           style={styles.spinner}
         />
       </View>
@@ -48,30 +50,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32,
   },
-  logoContainer: {
-    width: 90,
-    height: 90,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  logo: {
-    width: 90,
-    height: 90,
+  mascotWrap: {
+    marginBottom: 18,
   },
   title: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 32,
-    letterSpacing: -0.8,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 30,
+    letterSpacing: -0.9,
     textAlign: 'center',
     marginBottom: 6,
   },
   subtitle: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
     textAlign: 'center',
-    maxWidth: 280,
+    maxWidth: 270,
   },
   spinner: {
     marginTop: 28,

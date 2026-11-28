@@ -1,10 +1,11 @@
-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Modal,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,9 +15,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-import { useTheme } from '../theme/ThemeContext';
 
 import vehicleApi from '../api/vehicleApi';
+import ConfidenceCard from '../components/ConfidenceCard';
+import PossibleCauseCard from '../components/PossibleCauseCard';
+import RevMascot from '../components/RevMascot';
+import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
@@ -26,65 +31,29 @@ import {
   getVehiclesStorageKey,
   loadActiveChatSessions,
 } from '../services/storageService';
+import {
+  BRAND,
+  STUDIO_CYAN,
+  STUDIO_INK_DARK,
+  STUDIO_LIME,
+  STUDIO_PAPER,
+} from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { getVehicleRecommendations } from '../utils/maintenanceUtils';
 import { getVehicleDisplayName } from '../utils/vehicleDisplay';
-import ConfidenceCard from '../components/ConfidenceCard';
-import PossibleCauseCard from '../components/PossibleCauseCard';
-import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
-
-const ORANGE = '#F63B05';
-const BACKGROUND = '#0A0A0A';
-const CARD = '#151515';
-const CARD_LIGHT = '#1C1C1C';
-const BORDER = '#292929';
-const TEXT = '#FFFFFF';
-const MUTED = '#858585';
-const GREEN = '#32D583';
-const YELLOW = '#F5B942';
-const RED = '#FF5757';
-
 
 const FILTERS = [
-  {
-    id: 'all',
-    label: 'All',
-    icon: 'history',
-  },
-  {
-    id: 'diagnosis',
-    label: 'Diagnoses',
-    icon: 'medical-services',
-  },
-  {
-    id: 'chat',
-    label: 'Chats',
-    icon: 'chat-bubble-outline',
-  },
-  {
-    id: 'maintenance',
-    label: 'Maintenance',
-    icon: 'build',
-  },
-  {
-    id: 'repair',
-    label: 'Repairs',
-    icon: 'handyman',
-  },
+  { id: 'all', label: 'All' },
+  { id: 'diagnosis', label: 'Diagnoses' },
+  { id: 'chat', label: 'Revy Chats' },
+  { id: 'maintenance', label: 'Maintenance' },
+  { id: 'repair', label: 'Repairs' },
 ];
 
 const SORT_OPTIONS = [
-  {
-    id: 'recent',
-    label: 'Most Recent',
-  },
-  {
-    id: 'oldest',
-    label: 'Oldest',
-  },
-  {
-    id: 'updated',
-    label: 'Recently Updated',
-  },
+  { id: 'recent', label: 'Most Recent', icon: 'schedule' },
+  { id: 'oldest', label: 'Oldest', icon: 'history' },
+  { id: 'updated', label: 'Recently Updated', icon: 'update' },
 ];
 
 export const normalizeItemType = (rawType = '') => {
@@ -113,70 +82,34 @@ export const normalizeItemType = (rawType = '') => {
   if (t === 'diagnosis' || t === 'diagnostic' || t.includes('diag')) {
     return 'diagnosis';
   }
-  if (t === 'chat' || t === 'consultation' || t.includes('chat') || t.includes('consult')) {
+  if (
+    t === 'chat' ||
+    t === 'consultation' ||
+    t.includes('chat') ||
+    t.includes('consult')
+  ) {
     return 'chat';
   }
   return t || 'activity';
 };
 
-const getTypeConfig = type => {
+const getTypeConfig = (type, isDark = true) => {
   const normType = normalizeItemType(type);
   switch (normType) {
     case 'diagnosis':
-      return {
-        icon: 'medical-services',
-        label: 'AI Diagnosis',
-        color: ORANGE,
-        background: '#27160F',
-      };
-
+      return { icon: 'medical-services', label: 'Revy Diagnosis', color: BRAND };
     case 'chat':
-      return {
-        icon: 'chat-bubble-outline',
-        label: 'AI Consultation',
-        color: '#8C7BFF',
-        background: '#19162A',
-      };
-
+      return { icon: 'chat-bubble-outline', label: 'Revy Consultation', color: STUDIO_CYAN };
     case 'maintenance':
       return {
         icon: 'build',
         label: 'Maintenance',
-        color: GREEN,
-        background: '#13241A',
+        color: isDark ? STUDIO_LIME : '#16A34A',
       };
-
     case 'repair':
-      return {
-        icon: 'handyman',
-        label: 'Repair Assistance',
-        color: YELLOW,
-        background: '#29220F',
-      };
-
-    case 'referral':
-      return {
-        icon: 'location-on',
-        label: 'Service Referral',
-        color: '#4DA6FF',
-        background: '#111E2B',
-      };
-
-    case 'reminder':
-      return {
-        icon: 'notifications-none',
-        label: 'Maintenance Reminder',
-        color: '#C084FC',
-        background: '#21172A',
-      };
-
+      return { icon: 'handyman', label: 'Repair', color: '#F59E0B' };
     default:
-      return {
-        icon: 'history',
-        label: 'Activity',
-        color: MUTED,
-        background: CARD_LIGHT,
-      };
+      return { icon: 'history', label: 'Activity', color: '#8E8E93' };
   }
 };
 
@@ -185,50 +118,26 @@ const getUrgencyConfig = urgency => {
     case 'high':
     case 'urgent':
     case 'critical':
-      return {
-        label: 'Urgent',
-        color: RED,
-        background: '#321616',
-      };
-
+      return { label: 'Urgent', color: '#EF4444' };
     case 'moderate':
     case 'medium':
-      return {
-        label: 'Moderate',
-        color: YELLOW,
-        background: '#29220F',
-      };
-
+      return { label: 'Moderate', color: '#F59E0B' };
     case 'low':
-      return {
-        label: 'Low',
-        color: GREEN,
-        background: '#13241A',
-      };
-
+      return { label: 'Low', color: STUDIO_LIME };
     default:
       return null;
   }
 };
 
 const formatDate = timestamp => {
-  if (!timestamp) {
-    return '';
-  }
-
+  if (!timestamp) return '';
   const date = new Date(timestamp);
-
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
+  if (Number.isNaN(date.getTime())) return '';
 
   const now = new Date();
-
   const isToday = date.toDateString() === now.toDateString();
-
   const yesterday = new Date();
   yesterday.setDate(now.getDate() - 1);
-
   const isYesterday = date.toDateString() === yesterday.toDateString();
 
   if (isToday) {
@@ -237,7 +146,6 @@ const formatDate = timestamp => {
       minute: '2-digit',
     })}`;
   }
-
   if (isYesterday) {
     return `Yesterday, ${date.toLocaleTimeString([], {
       hour: 'numeric',
@@ -253,23 +161,14 @@ const formatDate = timestamp => {
 };
 
 const getDateGroup = timestamp => {
-  if (!timestamp) {
-    return 'Earlier';
-  }
-
+  if (!timestamp) return 'Earlier';
   const date = new Date(timestamp);
   const now = new Date();
-
-  if (date.toDateString() === now.toDateString()) {
-    return 'Today';
-  }
+  if (date.toDateString() === now.toDateString()) return 'Today';
 
   const yesterday = new Date();
   yesterday.setDate(now.getDate() - 1);
-
-  if (date.toDateString() === yesterday.toDateString()) {
-    return 'Yesterday';
-  }
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
 
   return date.toLocaleDateString([], {
     month: 'long',
@@ -278,8 +177,8 @@ const getDateGroup = timestamp => {
   });
 };
 
-const getSearchText = item => {
-  return [
+const getSearchText = item =>
+  [
     item.title,
     item.summary,
     item.description,
@@ -292,23 +191,16 @@ const getSearchText = item => {
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
-};
 
 const normalizeSymptoms = symptoms => {
   if (Array.isArray(symptoms)) {
     return symptoms
-      .map(s =>
-        typeof s === 'string'
-          ? s
-          : s?.symptom || s?.text || String(s),
-      )
+      .map(s => (typeof s === 'string' ? s : s?.symptom || s?.text || String(s)))
       .filter(Boolean);
   }
-
   if (typeof symptoms === 'string' && symptoms.trim()) {
     return [symptoms.trim()];
   }
-
   return [];
 };
 
@@ -318,7 +210,9 @@ const normalizeHistoryItem = item => {
     ...item,
     id:
       item?.id ||
-      `${normalizedType}-${item?.createdAt || Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      `${normalizedType}-${item?.createdAt || Date.now()}-${Math.random()
+        .toString(36)
+        .substring(2, 7)}`,
     type: normalizedType,
     rawType: item?.type || normalizedType,
     title:
@@ -328,7 +222,7 @@ const normalizeHistoryItem = item => {
         : normalizedType === 'repair'
         ? 'Repair Service'
         : normalizedType === 'diagnosis'
-        ? 'AI Diagnosis Report'
+        ? 'Revy Diagnosis Report'
         : 'VehiCare Activity'),
     summary:
       typeof item?.summary === 'string'
@@ -338,8 +232,7 @@ const normalizeHistoryItem = item => {
             ? 'Vehicle maintenance service logged.'
             : 'No summary available.'),
     createdAt: item?.createdAt || item?.date || new Date().toISOString(),
-    updatedAt:
-      item?.updatedAt || item?.createdAt || new Date().toISOString(),
+    updatedAt: item?.updatedAt || item?.createdAt || new Date().toISOString(),
     symptoms: normalizeSymptoms(item?.symptoms),
   };
 };
@@ -353,10 +246,19 @@ const HistoryScreen = ({ navigation, route }) => {
   const { openSidebar } = useSidebar();
   const { activeVehicle: contextActiveVehicle, vehicles: contextVehicles } = useVehicle();
 
+  const surfaceBg = isDark ? '#16161B' : '#FFFFFF';
+  const sheetBg = isDark ? '#141419' : '#FFFFFF';
+  const activePillBg = isDark ? STUDIO_PAPER : '#101014';
+  const activePillText = isDark ? STUDIO_INK_DARK : '#FFFFFF';
+
   const [history, setHistory] = useState(() => sessionHistoryCache || []);
   const [vehicles, setVehicles] = useState([]);
 
-  const initialFilterParam = route?.params?.initialFilter || route?.params?.filter || route?.params?.type || 'all';
+  const initialFilterParam =
+    route?.params?.initialFilter ||
+    route?.params?.filter ||
+    route?.params?.type ||
+    'all';
   const [filter, setFilter] = useState(initialFilterParam);
   const [sort, setSort] = useState('recent');
   const [search, setSearch] = useState('');
@@ -372,7 +274,8 @@ const HistoryScreen = ({ navigation, route }) => {
   const [sortVisible, setSortVisible] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
 
-  const targetDiagnosticId = route?.params?.selectedDiagnosticId || route?.params?.diagnosticId;
+  const targetDiagnosticId =
+    route?.params?.selectedDiagnosticId || route?.params?.diagnosticId;
 
   useEffect(() => {
     const nextFilter = route?.params?.initialFilter || route?.params?.filter;
@@ -387,14 +290,21 @@ const HistoryScreen = ({ navigation, route }) => {
     const targetIdStr = String(targetDiagnosticId);
     const match = history.find(item => {
       const id = String(item.id || '');
-      const diagId = String(item.diagnosticId || item.diagnostic_id || item.data?.diagnostic_id || item.data?.id || '');
+      const diagId = String(
+        item.diagnosticId ||
+          item.diagnostic_id ||
+          item.data?.diagnostic_id ||
+          item.data?.id ||
+          '',
+      );
       return id === targetIdStr || diagId === targetIdStr;
     });
 
     if (match) {
       setSelectedItem(match);
     } else {
-      vehicleApi.getDiagnosticsHistory()
+      vehicleApi
+        .getDiagnosticsHistory()
         .then(items => {
           const found = items.find(d => String(d.id) === targetIdStr);
           if (found) {
@@ -411,10 +321,7 @@ const HistoryScreen = ({ navigation, route }) => {
     () =>
       contextActiveVehicle ||
       vehicles.find(
-        vehicle =>
-          vehicle?.isActive ||
-          vehicle?.is_active ||
-          vehicle?.active,
+        vehicle => vehicle?.isActive || vehicle?.is_active || vehicle?.active,
       ) ||
       (Array.isArray(contextVehicles) && contextVehicles[0]) ||
       vehicles[0] ||
@@ -434,11 +341,9 @@ const HistoryScreen = ({ navigation, route }) => {
         }
 
         const userId = user?.id || user?.uid || null;
-
-        let combinedItems = [];
+        const combinedItems = [];
         let totalPages = 1;
 
-        // 1. Fetch remote items from backend API if authenticated
         if (isAuthenticated) {
           try {
             const response = await vehicleApi.getHistory({
@@ -460,21 +365,16 @@ const HistoryScreen = ({ navigation, route }) => {
           }
         }
 
-        // 2. Concurrently load local storage history, user activities, and completed maintenance
         try {
           const historyKey = getHistoryStorageKey(userId);
           const vehiclesKey = getVehiclesStorageKey(userId);
-          const [
-            storedHistory,
-            storedVehicles,
-            activeSessions,
-            userActivities,
-          ] = await Promise.all([
-            AsyncStorage.getItem(historyKey).catch(() => null),
-            AsyncStorage.getItem(vehiclesKey).catch(() => null),
-            loadActiveChatSessions(userId).catch(() => null),
-            activityService.getAllActivities(userId).catch(() => []),
-          ]);
+          const [storedHistory, storedVehicles, activeSessions, userActivities] =
+            await Promise.all([
+              AsyncStorage.getItem(historyKey).catch(() => null),
+              AsyncStorage.getItem(vehiclesKey).catch(() => null),
+              loadActiveChatSessions(userId).catch(() => null),
+              activityService.getAllActivities(userId).catch(() => []),
+            ]);
 
           if (storedHistory) {
             try {
@@ -498,7 +398,6 @@ const HistoryScreen = ({ navigation, route }) => {
             }
           }
 
-          // Merge activities (tracks maintenance completions, repair referrals, etc.)
           if (Array.isArray(userActivities) && userActivities.length > 0) {
             userActivities.forEach(act => {
               const nType = normalizeItemType(act.type);
@@ -518,7 +417,6 @@ const HistoryScreen = ({ navigation, route }) => {
             });
           }
 
-          // Merge active chat consultations
           if (activeSessions && typeof activeSessions === 'object') {
             Object.keys(activeSessions).forEach(sessionKey => {
               const session = activeSessions[sessionKey];
@@ -544,15 +442,15 @@ const HistoryScreen = ({ navigation, route }) => {
                   lastAiMsg?.text ||
                   lastAiMsg?.message ||
                   lastUserMsg?.text ||
-                  'VehiCare AI Chat';
+                  'Revy Consultation';
 
                 combinedItems.push(
                   normalizeHistoryItem({
                     id: `chat:${sessionKey}`,
                     type: 'chat',
                     title: session.vehicleName
-                      ? `Chat (${session.vehicleName})`
-                      : 'Ask VehiCare Chat',
+                      ? `Revy Chat (${session.vehicleName})`
+                      : 'Ask Revy Consultation',
                     summary:
                       typeof summaryText === 'string'
                         ? summaryText
@@ -574,10 +472,12 @@ const HistoryScreen = ({ navigation, route }) => {
             });
           }
 
-          // 3. Load completed maintenance items for active vehicle
-          const targetVehicle = activeVehicle || contextActiveVehicle || (vehicles && vehicles[0]) || null;
+          const targetVehicle =
+            activeVehicle || contextActiveVehicle || (vehicles && vehicles[0]) || null;
           const targetVehicleId = targetVehicle?.id ?? targetVehicle?.vehicle_id ?? null;
-          const vName = targetVehicle ? getVehicleDisplayName(targetVehicle, 'Your Vehicle') : 'Your Vehicle';
+          const vName = targetVehicle
+            ? getVehicleDisplayName(targetVehicle, 'Your Vehicle')
+            : 'Your Vehicle';
 
           if (targetVehicle) {
             const completedMaintKey = targetVehicleId
@@ -594,13 +494,13 @@ const HistoryScreen = ({ navigation, route }) => {
               try {
                 const arr = JSON.parse(savedCompleted);
                 if (Array.isArray(arr)) arr.forEach(id => completedIds.add(String(id)));
-              } catch (e) {}
+              } catch {}
             }
             if (savedGeneralCompleted) {
               try {
                 const arr = JSON.parse(savedGeneralCompleted);
                 if (Array.isArray(arr)) arr.forEach(id => completedIds.add(String(id)));
-              } catch (e) {}
+              } catch {}
             }
 
             if (completedIds.size > 0) {
@@ -612,7 +512,8 @@ const HistoryScreen = ({ navigation, route }) => {
                       id: `completed-maint-${rec.id}-${targetVehicleId || 'v'}`,
                       type: 'maintenance',
                       title: rec.title,
-                      summary: rec.description || `Completed routine maintenance for ${vName}.`,
+                      summary:
+                        rec.description || `Completed routine maintenance for ${vName}.`,
                       vehicleName: vName,
                       vehicleId: targetVehicleId,
                       createdAt: new Date().toISOString(),
@@ -629,10 +530,8 @@ const HistoryScreen = ({ navigation, route }) => {
           console.warn('Local history storage check error:', localErr);
         }
 
-        // Deduplicate items by ID
         const seenIds = new Set();
         const uniqueItems = [];
-
         combinedItems.forEach(item => {
           if (item && item.id && !seenIds.has(item.id)) {
             seenIds.add(item.id);
@@ -661,7 +560,16 @@ const HistoryScreen = ({ navigation, route }) => {
         setLoadingMore(false);
       }
     },
-    [user, isAuthenticated, filter, search, sort, activeVehicle, contextActiveVehicle, vehicles],
+    [
+      user,
+      isAuthenticated,
+      filter,
+      search,
+      sort,
+      activeVehicle,
+      contextActiveVehicle,
+      vehicles,
+    ],
   );
 
   const handleRefresh = useCallback(() => {
@@ -669,33 +577,20 @@ const HistoryScreen = ({ navigation, route }) => {
   }, [loadHistory]);
 
   const handleLoadMore = useCallback(() => {
-    if (
-      !loadingMore &&
-      hasMore &&
-      isAuthenticated
-    ) {
+    if (!loadingMore && hasMore && isAuthenticated) {
       loadHistory(false, page + 1);
     }
-  }, [
-    loadingMore,
-    hasMore,
-    isAuthenticated,
-    page,
-    loadHistory,
-  ]);
+  }, [loadingMore, hasMore, isAuthenticated, page, loadHistory]);
 
   useEffect(() => {
     loadHistory();
 
-    const unsubscribe =
-      navigation?.addListener?.('focus', () => {
-        loadHistory(false, 1);
-      });
+    const unsubscribe = navigation?.addListener?.('focus', () => {
+      loadHistory(false, 1);
+    });
 
     return () => {
-      if (typeof unsubscribe === 'function') {
-        unsubscribe();
-      }
+      if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, [navigation, loadHistory]);
 
@@ -703,111 +598,41 @@ const HistoryScreen = ({ navigation, route }) => {
     let result = [...history];
 
     if (filter !== 'all') {
-      result = result.filter(
-        item => normalizeItemType(item.type) === filter,
-      );
+      result = result.filter(item => normalizeItemType(item.type) === filter);
     }
 
     const searchTerm = search.trim().toLowerCase();
-
     if (searchTerm) {
-      result = result.filter(item =>
-        getSearchText(item).includes(searchTerm),
-      );
+      result = result.filter(item => getSearchText(item).includes(searchTerm));
     }
 
     if (sort === 'recent') {
-      result.sort(
-        (a, b) =>
-          new Date(b.createdAt) -
-          new Date(a.createdAt),
-      );
-    }
-
-    if (sort === 'oldest') {
-      result.sort(
-        (a, b) =>
-          new Date(a.createdAt) -
-          new Date(b.createdAt),
-      );
-    }
-
-    if (sort === 'updated') {
-      result.sort(
-        (a, b) =>
-          new Date(b.updatedAt) -
-          new Date(a.updatedAt),
-      );
+      result.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    } else if (sort === 'oldest') {
+      result.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    } else if (sort === 'updated') {
+      result.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
     }
 
     return result;
-  }, [
-    history,
-    filter,
-    search,
-    sort,
-  ]);
+  }, [history, filter, search, sort]);
 
   const groupedHistory = useMemo(() => {
     const groups = [];
-
     filteredHistory.forEach(item => {
-      const groupName = getDateGroup(
-        item.createdAt,
-      );
-
-      const existingGroup = groups.find(
-        group => group.title === groupName,
-      );
-
+      const groupName = getDateGroup(item.createdAt);
+      const existingGroup = groups.find(group => group.title === groupName);
       if (existingGroup) {
         existingGroup.items.push(item);
       } else {
-        groups.push({
-          title: groupName,
-          items: [item],
-        });
+        groups.push({ title: groupName, items: [item] });
       }
     });
-
     return groups;
   }, [filteredHistory]);
 
-  const renderFilter = item => {
-    const active = filter === item.id;
-
-    return (
-      <TouchableOpacity
-        key={item.id}
-        activeOpacity={0.8}
-        style={[
-          styles.filterPill,
-          active
-            ? styles.filterPillActive
-            : styles.filterPillInactive,
-        ]}
-        onPress={() => setFilter(item.id)}
-      >
-        <Text
-          style={[
-            styles.filterPillText,
-            active
-              ? styles.filterPillTextActive
-              : styles.filterPillTextInactive,
-          ]}
-        >
-          {item.label}
-        </Text>
-      </TouchableOpacity>
-    );
-  };
-
-  const renderHistoryItem = (
-    item,
-    index,
-  ) => {
-    const config = getTypeConfig(item.type);
-    const urgency = getUrgencyConfig(item.urgency);
+  const renderHistoryItem = (item, index) => {
+    const config = getTypeConfig(item.type, isDark);
     const vehicleName =
       item.vehicleName ||
       (activeVehicle
@@ -817,193 +642,123 @@ const HistoryScreen = ({ navigation, route }) => {
     return (
       <TouchableOpacity
         key={item.id || `hist-item-${index}`}
-        activeOpacity={0.88}
-        style={styles.historyCard}
+        activeOpacity={0.75}
+        style={[styles.historyRow, { borderBottomColor: theme.border }]}
         onPress={() => setSelectedItem(item)}
       >
-        {/* Top Row: Icon + Title + Category Tag */}
-        <View style={styles.cardTopRow}>
-          <View
-            style={[
-              styles.historyIconBox,
-              { backgroundColor: config.background || 'rgba(245, 80, 28, 0.12)' },
-            ]}
-          >
-            <Icon
-              name={config.icon}
-              size={20}
-              color={config.color || '#F5501C'}
-            />
-          </View>
+        {/* Notifications-inspired open editorial row: colored dot + crisp typography + right timestamp */}
+        <View style={styles.rowLeft}>
+          <View style={[styles.notifDot, { backgroundColor: config.color }]} />
 
-          <View style={styles.cardHeaderContent}>
-            <View style={styles.cardTitleTagRow}>
-              <Text style={styles.cardTitleText} numberOfLines={1}>
-                {item.title}
-              </Text>
-              <View
-                style={[
-                  styles.categoryTag,
-                  { backgroundColor: config.background || 'rgba(245, 80, 28, 0.12)' },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.categoryTagText,
-                    { color: config.color || '#F5501C' },
-                  ]}
-                >
-                  {config.label}
-                </Text>
-              </View>
-            </View>
+          <View style={styles.rowContent}>
+            <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
+              {item.title}
+            </Text>
+
+            <Text
+              style={[styles.rowSummary, { color: theme.textSecondary }]}
+              numberOfLines={2}
+            >
+              {item.summary}
+            </Text>
+
+            <Text style={[styles.rowVehicle, { color: theme.muted }]} numberOfLines={1}>
+              {config.label} · {vehicleName}
+            </Text>
           </View>
         </View>
 
-        {/* Summary Description */}
-        <Text style={styles.cardSummaryText} numberOfLines={2}>
-          {item.summary}
-        </Text>
-
-        {/* Vehicle & Date */}
-        <Text style={styles.cardMetaText}>
-          {item.vehicleName || vehicleName} · {formatDate(item.createdAt)}
-        </Text>
-
-        {/* Divider */}
-        <View style={styles.cardDivider} />
-
-        {/* Bottom Row */}
-        <View style={styles.cardBottomRow}>
-          <View style={styles.summaryBadgeRow}>
-            <Icon name="auto-awesome" size={13} color="#F5501C" />
-            <Text style={styles.summaryBadgeText}>Summary available</Text>
-          </View>
-
-          <View style={styles.viewDetailsRow}>
-            <Text style={styles.viewDetailsText}>View details</Text>
-            <Icon name="north-east" size={13} color="#8E8E93" />
-          </View>
+        <View style={styles.rowRight}>
+          <Text style={[styles.rowDate, { color: theme.muted }]} numberOfLines={1}>
+            {formatDate(item.createdAt)}
+          </Text>
+          <Icon name="chevron-right" size={16} color={theme.muted} />
         </View>
       </TouchableOpacity>
     );
   };
 
-  const renderGroup = ({
-    item,
-  }) => (
+  const renderGroup = ({ item }) => (
     <View style={styles.group}>
-      <Text
-        style={[
-          styles.groupTitle,
-          {
-            color:
-              theme.textSecondary,
-          },
-        ]}
-      >
-        {item.title}
-      </Text>
-
-      {item.items.map(
-        (historyItem, idx) =>
-          renderHistoryItem(
-            historyItem,
-            idx,
-          ),
-      )}
+      <View style={[styles.groupHeader, { borderBottomColor: theme.border }]}>
+        <Text style={[styles.groupTitle, { color: theme.textSecondary }]}>
+          {String(item.title || '').toUpperCase()}
+        </Text>
+      </View>
+      {item.items.map((historyItem, idx) => renderHistoryItem(historyItem, idx))}
     </View>
   );
 
   const renderEmpty = () => {
-    let emptyIcon = 'history';
-    let emptyTitle = 'No Activity Found';
-    let emptyDesc = 'Your VehiCare diagnoses, consultations, and maintenance activity will appear here.';
+    let emptyTitle = 'No activity yet';
+    let emptyDesc =
+      'Your Revy diagnoses, consultations, and maintenance records will appear here.';
     let actionBtnText = null;
     let actionBtnRoute = null;
 
     if (search) {
-      emptyTitle = 'No Results Found';
-      emptyDesc = `No activity matches "${search}". Try searching for another term.`;
+      emptyTitle = 'No results found';
+      emptyDesc = `No history matches "${search}". Try another keyword.`;
     } else if (filter === 'maintenance') {
-      emptyIcon = 'build';
-      emptyTitle = 'No Maintenance Records Yet';
-      emptyDesc = 'Completed checklist tasks and service logs will appear here. Complete routine tasks in the Maintenance screen to track upkeep.';
-      actionBtnText = 'Go to Maintenance';
+      emptyTitle = 'No maintenance records';
+      emptyDesc = 'Completed checklist items and service logs appear here.';
+      actionBtnText = 'Open Maintenance';
       actionBtnRoute = 'Maintenance';
     } else if (filter === 'repair') {
-      emptyIcon = 'handyman';
-      emptyTitle = 'No Repair Records Yet';
-      emptyDesc = 'Records of repair shop visits, technician consultations, and service referrals will be tracked here.';
+      emptyTitle = 'No repair records';
+      emptyDesc = 'Repair shop visits and referrals will be tracked here.';
       actionBtnText = 'Find Repair Shops';
       actionBtnRoute = 'RepairShops';
     } else if (filter === 'diagnosis') {
-      emptyIcon = 'medical-services';
-      emptyTitle = 'No AI Diagnoses Yet';
-      emptyDesc = 'Run a vehicle check with VehiCare AI to see detailed problem reports and recommendations here.';
-      actionBtnText = 'Run Diagnosis';
+      emptyTitle = 'No diagnoses yet';
+      emptyDesc = 'Start a check with Revy to see saved diagnostic reports here.';
+      actionBtnText = 'Ask Revy';
       actionBtnRoute = 'AskVehiCare';
     } else if (filter === 'chat') {
-      emptyIcon = 'chat-bubble-outline';
-      emptyTitle = 'No Consultations Yet';
-      emptyDesc = 'Conversations with VehiCare AI assistant will be saved here for quick reference.';
-      actionBtnText = 'Ask VehiCare AI';
+      emptyTitle = 'No Revy chats yet';
+      emptyDesc = 'Conversations with Revy are saved here for quick reference.';
+      actionBtnText = 'Ask Revy';
       actionBtnRoute = 'AskVehiCare';
     }
 
     return (
       <View style={styles.emptyContainer}>
-        <View
-          style={[
-            styles.emptyIcon,
-            {
-              backgroundColor: theme.surfaceAlt,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <Icon name={emptyIcon} size={38} color={theme.accent} />
-        </View>
-
+        <RevMascot pose="clear" size={96} />
         <Text style={[styles.emptyTitle, { color: theme.text }]}>{emptyTitle}</Text>
-        <Text style={[styles.emptyDescription, { color: theme.textSecondary }]}>{emptyDesc}</Text>
+        <Text style={[styles.emptyDescription, { color: theme.textSecondary }]}>
+          {emptyDesc}
+        </Text>
 
-        {actionBtnText && actionBtnRoute && (
+        {actionBtnText && actionBtnRoute ? (
           <TouchableOpacity
-            style={[styles.clearButton, { backgroundColor: theme.accent, marginTop: 14 }]}
+            style={styles.emptyActionPill}
             onPress={() => navigation.navigate(actionBtnRoute)}
-            activeOpacity={0.8}
+            activeOpacity={0.85}
           >
-            <Text style={styles.clearButtonText}>{actionBtnText}</Text>
+            <Text style={styles.emptyActionText}>{actionBtnText}</Text>
           </TouchableOpacity>
-        )}
+        ) : null}
 
-        {(search || (filter !== 'all' && !actionBtnText)) && (
+        {search || (filter !== 'all' && !actionBtnText) ? (
           <TouchableOpacity
-            style={[styles.clearButton, { backgroundColor: theme.accent, marginTop: 14 }]}
+            style={[styles.emptySecondaryPill, { backgroundColor: surfaceBg }]}
             onPress={() => {
               setSearch('');
               setFilter('all');
             }}
           >
-            <Text style={styles.clearButtonText}>Clear Filters</Text>
+            <Text style={[styles.emptySecondaryText, { color: theme.text }]}>
+              Clear Filters
+            </Text>
           </TouchableOpacity>
-        )}
+        ) : null}
       </View>
     );
   };
 
   if (showSkeleton) {
     return (
-      <SafeAreaView
-        style={[
-          styles.safeArea,
-          {
-            backgroundColor:
-              theme.background,
-          },
-        ]}
-      >
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
         <SkeletonLoader variant="history" />
       </SafeAreaView>
     );
@@ -1011,116 +766,89 @@ const HistoryScreen = ({ navigation, route }) => {
 
   return (
     <SafeAreaView
-      style={[
-        styles.safeArea,
-        {
-          backgroundColor: theme.background,
-        },
-      ]}
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
       edges={['top']}
     >
-      {/* HEADER */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[
-              styles.backButton,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
-            ]}
-            activeOpacity={0.75}
-            onPress={() => navigation.goBack()}
-          >
-            <Icon name="arrow-back" size={20} color={theme.text} />
-          </TouchableOpacity>
-
-          <View>
-            <Text style={[styles.eyebrow, { color: theme.textSecondary }]}>
-              YOUR ACTIVITY
-            </Text>
-            <Text style={[styles.title, { color: theme.text }]}>
-              History
-            </Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          style={[
-            styles.menuButton,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
-          activeOpacity={0.75}
-          onPress={() => navigation.openDrawer?.() || navigation.getParent()?.openDrawer?.() || openSidebar?.()}
-          accessibilityLabel="Open Sidebar Menu"
-        >
-          <Icon name="menu" size={20} color={theme.text} />
-        </TouchableOpacity>
+      <View style={styles.headerWrap}>
+        <SplitScreenHeader
+          onBack={() => navigation.goBack()}
+          onMenu={() =>
+            navigation.openDrawer?.() ||
+            navigation.getParent()?.openDrawer?.() ||
+            openSidebar?.()
+          }
+          topLabel="Your"
+          bottomLabel="history"
+        />
       </View>
 
-      {/* SEARCH */}
-      <View
-        style={[
-          styles.searchContainer,
-          {
-            backgroundColor: '#16161A',
-            borderColor: '#232328',
-          },
-        ]}
-      >
-        <Icon name="search" size={20} color="#8E8E93" />
+      {/* BORDERLESS SEARCH */}
+      <View style={[styles.searchContainer, { backgroundColor: surfaceBg }]}>
+        <Icon name="search" size={19} color={theme.textSecondary} />
         <TextInput
           style={[styles.searchInput, { color: theme.text }]}
-          placeholder="Search your history..."
-          placeholderTextColor="#8E8E93"
+          placeholder="Search history..."
+          placeholderTextColor={theme.textSecondary}
           value={search}
           onChangeText={setSearch}
           returnKeyType="search"
         />
-        {search.length > 0 && (
+        {search.length > 0 ? (
           <TouchableOpacity onPress={() => setSearch('')}>
-            <Icon name="close" size={18} color="#8E8E93" />
+            <Icon name="close" size={17} color={theme.textSecondary} />
           </TouchableOpacity>
-        )}
+        ) : null}
       </View>
 
-      {/* SORT & COUNT ROW */}
+      {/* SORT & COUNT */}
       <View style={styles.sortRow}>
         <TouchableOpacity
-          style={[
-            styles.sortButton,
-            {
-              backgroundColor: '#16161A',
-              borderColor: '#232328',
-            },
-          ]}
+          style={[styles.sortPill, { backgroundColor: surfaceBg }]}
           activeOpacity={0.8}
           onPress={() => setSortVisible(true)}
         >
           <Text style={[styles.sortValue, { color: theme.text }]}>
             {SORT_OPTIONS.find(option => option.id === sort)?.label || 'Most Recent'}
           </Text>
-          <Icon name="keyboard-arrow-down" size={16} color="#8E8E93" />
+          <Icon name="keyboard-arrow-down" size={16} color={theme.textSecondary} />
         </TouchableOpacity>
 
-        <Text style={[styles.resultCount, { color: '#8E8E93' }]}>
-          {filteredHistory.length} {filteredHistory.length === 1 ? 'activity' : 'activities'}
+        <Text style={[styles.resultCount, { color: theme.textSecondary }]}>
+          {filteredHistory.length}{' '}
+          {filteredHistory.length === 1 ? 'record' : 'records'}
         </Text>
       </View>
 
-      {/* FILTER PILLS */}
+      {/* PAPER FILTER PILLS */}
       <View style={styles.filterContainer}>
         <FlatList
           horizontal
           data={FILTERS}
           keyExtractor={item => item.id}
-          renderItem={({ item }) => renderFilter(item)}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterList}
+          renderItem={({ item }) => {
+            const active = filter === item.id;
+            return (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[
+                  styles.filterPill,
+                  { backgroundColor: active ? activePillBg : surfaceBg },
+                ]}
+                onPress={() => setFilter(item.id)}
+              >
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    { color: active ? activePillText : theme.textSecondary },
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          }}
         />
       </View>
 
@@ -1131,6 +859,10 @@ const HistoryScreen = ({ navigation, route }) => {
         renderItem={renderGroup}
         ListEmptyComponent={renderEmpty}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={Platform.OS === 'android'}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         contentContainerStyle={[
           styles.historyList,
           groupedHistory.length === 0 && styles.historyListEmpty,
@@ -1142,139 +874,87 @@ const HistoryScreen = ({ navigation, route }) => {
         ListFooterComponent={
           loadingMore ? (
             <View style={styles.loadingMore}>
-              <ActivityIndicator size="small" color={theme.accent} />
+              <ActivityIndicator size="small" color={BRAND} />
             </View>
           ) : null
         }
       />
 
-      {/* SORT MODAL */}
-
+      {/* SORT BOTTOM SHEET */}
       <Modal
         visible={sortVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         statusBarTranslucent
         onRequestClose={() => setSortVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={() => setSortVisible(false)}
-          />
+        <View
+          style={[
+            styles.modalOverlay,
+            { backgroundColor: theme.modalOverlay || 'rgba(0,0,0,0.72)' },
+          ]}
+        >
+          <Pressable style={styles.backdrop} onPress={() => setSortVisible(false)} />
+
           <View
             style={[
-              styles.sortModalCard,
-              {
-                backgroundColor: isDark ? '#141416' : '#FFFFFF',
-                borderColor: isDark ? '#262629' : '#E2E8F0',
-              },
+              styles.sheet,
+              { backgroundColor: sheetBg, borderTopColor: theme.border },
             ]}
           >
-            {/* Header Row */}
-            <View style={styles.detailHeaderRow}>
-              <View
-                style={[
-                  styles.detailBadgePill,
-                  { backgroundColor: isDark ? 'rgba(246, 59, 5, 0.15)' : '#FFF2EE' },
-                ]}
-              >
-                <Icon name="sort" size={13} color={theme.accent} />
-                <Text style={[styles.detailBadgeText, { color: theme.accent }]}>
-                  SORT ORDER
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => setSortVisible(false)}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                activeOpacity={0.7}
-                style={[
-                  styles.closeCircleBtn,
-                  { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-                ]}
-                accessibilityLabel="Close dialog"
-              >
-                <Icon name="close" size={16} color={isDark ? '#A1A1AA' : '#64748B'} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.sortModalTitle, { color: theme.text }]}>
-              Sort History
-            </Text>
-            <Text style={[styles.sortModalSubtitle, { color: theme.textSecondary }]}>
-              Choose how your activities are ordered.
-            </Text>
-
             <View
               style={[
-                styles.detailDivider,
-                { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
+                styles.grabber,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.18)'
+                    : 'rgba(16,16,20,0.14)',
+                },
               ]}
             />
 
-            <View style={styles.sortOptions}>
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={[styles.eyebrow, { color: BRAND }]}>SORT ORDER</Text>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                  Sort History
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setSortVisible(false)}
+                style={[styles.closeCircle, { backgroundColor: surfaceBg }]}
+              >
+                <Icon name="close" size={18} color={theme.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.sortList, { borderTopColor: theme.border }]}>
               {SORT_OPTIONS.map(option => {
                 const selected = sort === option.id;
                 return (
                   <TouchableOpacity
                     key={option.id}
-                    style={[
-                      styles.sortOption,
-                      {
-                        backgroundColor: selected
-                          ? (isDark ? 'rgba(246, 59, 5, 0.12)' : '#FFF2EE')
-                          : (isDark ? '#1A1A1D' : '#F8FAFC'),
-                        borderColor: selected
-                          ? theme.accent
-                          : (isDark ? '#262629' : '#E2E8F0'),
-                      },
-                    ]}
+                    style={[styles.sortOptionRow, { borderBottomColor: theme.border }]}
                     activeOpacity={0.75}
                     onPress={() => {
                       setSort(option.id);
                       setSortVisible(false);
                     }}
                   >
-                    <View
-                      style={[
-                        styles.sortOptionIcon,
-                        {
-                          backgroundColor: selected
-                            ? theme.accent
-                            : (isDark ? '#262629' : '#E2E8F0'),
-                        },
-                      ]}
-                    >
-                      <Icon
-                        name={
-                          option.id === 'recent'
-                            ? 'schedule'
-                            : option.id === 'oldest'
-                            ? 'history'
-                            : 'update'
-                        }
-                        size={17}
-                        color={selected ? '#FFFFFF' : theme.textSecondary}
-                      />
-                    </View>
-
+                    <Icon
+                      name={option.icon}
+                      size={18}
+                      color={selected ? BRAND : theme.textSecondary}
+                    />
                     <Text
                       style={[
                         styles.sortOptionText,
-                        {
-                          color: selected ? theme.text : theme.textSecondary,
-                          fontFamily: selected ? 'Outfit-Bold' : 'Inter-Medium',
-                        },
+                        { color: selected ? theme.text : theme.textSecondary },
                       ]}
                     >
                       {option.label}
                     </Text>
-
-                    {selected && (
-                      <Icon name="check-circle" size={18} color={theme.accent} />
-                    )}
+                    {selected ? <Icon name="check" size={18} color={BRAND} /> : null}
                   </TouchableOpacity>
                 );
               })}
@@ -1283,378 +963,315 @@ const HistoryScreen = ({ navigation, route }) => {
         </View>
       </Modal>
 
-      {/* HISTORY DETAIL MODAL */}
-
+      {/* HISTORY DETAIL BOTTOM SHEET */}
       <Modal
         visible={Boolean(selectedItem)}
         transparent
-        animationType="fade"
+        animationType="slide"
         statusBarTranslucent
         onRequestClose={() => setSelectedItem(null)}
       >
-        <View style={styles.detailOverlay}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={() => setSelectedItem(null)}
-          />
+        <View
+          style={[
+            styles.modalOverlay,
+            { backgroundColor: theme.modalOverlay || 'rgba(0,0,0,0.72)' },
+          ]}
+        >
+          <Pressable style={styles.backdrop} onPress={() => setSelectedItem(null)} />
 
-          {selectedItem && (() => {
-            const config = getTypeConfig(selectedItem.type);
-            const urgency = getUrgencyConfig(selectedItem.urgency);
-            const isCritical =
-              selectedItem.urgency === 'high' ||
-              selectedItem.urgency === 'urgent' ||
-              selectedItem.urgency === 'critical' ||
-              selectedItem.severity === 'HIGH' ||
-              selectedItem.severity === 'CRITICAL';
+          {selectedItem
+            ? (() => {
+                const config = getTypeConfig(selectedItem.type, isDark);
+                const urgency = getUrgencyConfig(selectedItem.urgency);
+                const isCritical =
+                  selectedItem.urgency === 'high' ||
+                  selectedItem.urgency === 'urgent' ||
+                  selectedItem.urgency === 'critical' ||
+                  selectedItem.severity === 'HIGH' ||
+                  selectedItem.severity === 'CRITICAL';
+                const causes =
+                  selectedItem.possibleCauses || selectedItem.possible_causes || [];
+                const actions =
+                  selectedItem.recommendedActions ||
+                  selectedItem.recommended_actions ||
+                  [];
 
-            return (
-              <View
-                style={[
-                  styles.detailCard,
-                  {
-                    backgroundColor: isDark ? '#141416' : '#FFFFFF',
-                    borderColor: isDark ? '#262629' : '#E2E8F0',
-                  },
-                ]}
-              >
-                {/* Header Row: Category Badge Pill + Circular X Close Button */}
-                <View style={styles.detailHeaderRow}>
+                return (
                   <View
                     style={[
-                      styles.detailBadgePill,
-                      { backgroundColor: config.background },
+                      styles.detailSheet,
+                      { backgroundColor: sheetBg, borderTopColor: theme.border },
                     ]}
                   >
-                    <Icon name={config.icon} size={13} color={config.color} />
-                    <Text style={[styles.detailBadgeText, { color: config.color }]}>
-                      {config.label.toUpperCase()}
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    onPress={() => setSelectedItem(null)}
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                    activeOpacity={0.7}
-                    style={[
-                      styles.closeCircleBtn,
-                      { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-                    ]}
-                    accessibilityLabel="Close dialog"
-                  >
-                    <Icon name="close" size={16} color={isDark ? '#A1A1AA' : '#64748B'} />
-                  </TouchableOpacity>
-                </View>
-
-                {/* Title */}
-                <Text
-                  style={[styles.detailCardTitle, { color: theme.text }]}
-                  numberOfLines={2}
-                >
-                  {selectedItem.title}
-                </Text>
-
-                {/* Subtitle Row: Date + Vehicle Badge */}
-                <View style={styles.detailMetaRow}>
-                  <View style={styles.detailMetaItem}>
-                    <Icon name="schedule" size={12} color={theme.textSecondary} />
-                    <Text style={[styles.detailMetaText, { color: theme.textSecondary }]}>
-                      {formatDate(selectedItem.createdAt)}
-                    </Text>
-                  </View>
-
-                  {selectedItem.vehicleName ? (
                     <View
                       style={[
-                        styles.detailVehiclePill,
-                        { backgroundColor: isDark ? '#1C1C1F' : '#F1F5F9' },
-                      ]}
-                    >
-                      <Icon name="directions-car" size={12} color={theme.textSecondary} />
-                      <Text
-                        style={[
-                          styles.detailVehiclePillText,
-                          { color: theme.textSecondary },
-                        ]}
-                      >
-                        {selectedItem.vehicleName}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-
-                {/* Divider */}
-                <View
-                  style={[
-                    styles.detailDivider,
-                    { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-                  ]}
-                />
-
-                {/* Scrollable Content */}
-                <ScrollView
-                  style={styles.detailBodyScroll}
-                  contentContainerStyle={styles.detailBodyScrollContent}
-                  showsVerticalScrollIndicator={true}
-                >
-                  {/* CRITICAL WARNING */}
-                  {isCritical && (
-                    <View
-                      style={[
-                        styles.recommendationCard,
+                        styles.grabber,
                         {
-                          backgroundColor: isDark ? '#2B1212' : '#FEE2E2',
-                          borderColor: isDark ? '#802525' : '#FCA5A5',
-                          marginTop: 4,
-                          marginBottom: 12,
+                          backgroundColor: isDark
+                            ? 'rgba(255,255,255,0.18)'
+                            : 'rgba(16,16,20,0.14)',
                         },
                       ]}
-                    >
-                      <View
-                        style={[
-                          styles.recommendationIcon,
-                          {
-                            backgroundColor: isDark ? '#451717' : '#FDC2C2',
-                          },
-                        ]}
-                      >
-                        <Icon name="warning" size={20} color={RED} />
-                      </View>
-                      <View style={styles.recommendationContent}>
-                        <Text style={[styles.recommendationTitle, { color: RED }]}>
-                          SAFETY CRITICAL
-                        </Text>
-                        <Text
-                          style={[
-                            styles.recommendationText,
-                            { color: isDark ? '#FFA8A8' : '#991B1B' },
-                          ]}
-                        >
-                          Avoid driving the vehicle until inspected by a qualified professional mechanic.
-                        </Text>
-                      </View>
-                    </View>
-                  )}
+                    />
 
-                  {/* SUMMARY */}
-                  {selectedItem.summary ? (
                     <View
-                      style={[
-                        styles.detailSection,
-                        {
-                          backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                          borderColor: isDark ? '#262629' : '#E2E8F0',
-                        },
-                      ]}
+                      style={[styles.detailHeader, { borderBottomColor: theme.border }]}
                     >
-                      <Text style={[styles.detailSectionTitle, { color: theme.accent }]}>
-                        SUMMARY
-                      </Text>
-                      <Text style={[styles.detailSummary, { color: theme.textSecondary }]}>
-                        {selectedItem.summary}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {/* SYMPTOMS */}
-                  {Array.isArray(selectedItem.symptoms) && selectedItem.symptoms.length > 0 && (
-                    <View
-                      style={[
-                        styles.detailSection,
-                        {
-                          backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                          borderColor: isDark ? '#262629' : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.detailSectionTitle, { color: theme.accent }]}>
-                        SYMPTOMS
-                      </Text>
-                      {selectedItem.symptoms.map((symptom, index) => (
-                        <View key={index} style={styles.detailBullet}>
-                          <View style={[styles.bullet, { backgroundColor: theme.accent }]} />
-                          <Text style={[styles.detailBulletText, { color: theme.textSecondary }]}>
-                            {typeof symptom === 'string' ? symptom : String(symptom)}
+                      <View style={styles.detailHeaderText}>
+                        <View style={styles.typeInline}>
+                          <View
+                            style={[styles.typeDot, { backgroundColor: config.color }]}
+                          />
+                          <Text style={[styles.eyebrow, { color: config.color, marginBottom: 0 }]}>
+                            {config.label.toUpperCase()}
                           </Text>
                         </View>
-                      ))}
+                        <Text
+                          style={[styles.sheetTitle, { color: theme.text }]}
+                          numberOfLines={2}
+                        >
+                          {selectedItem.title}
+                        </Text>
+                        <Text
+                          style={[styles.detailMeta, { color: theme.textSecondary }]}
+                        >
+                          {formatDate(selectedItem.createdAt)}
+                          {selectedItem.vehicleName
+                            ? ` · ${selectedItem.vehicleName}`
+                            : ''}
+                        </Text>
+                      </View>
+
+                      <TouchableOpacity
+                        onPress={() => setSelectedItem(null)}
+                        style={[styles.closeCircle, { backgroundColor: surfaceBg }]}
+                      >
+                        <Icon name="close" size={18} color={theme.textSecondary} />
+                      </TouchableOpacity>
                     </View>
-                  )}
 
-                  {/* CONFIDENCE */}
-                  {selectedItem.confidence && (
-                    <ConfidenceCard confidence={selectedItem.confidence} />
-                  )}
+                    <ScrollView
+                      style={styles.detailScroll}
+                      contentContainerStyle={styles.detailScrollContent}
+                      showsVerticalScrollIndicator={false}
+                    >
+                      {isCritical ? (
+                        <View
+                          style={[
+                            styles.safetyStrip,
+                            { backgroundColor: 'rgba(239, 68, 68, 0.08)' },
+                          ]}
+                        >
+                          <Text style={styles.safetyTitle}>SAFETY CRITICAL</Text>
+                          <Text style={[styles.safetyBody, { color: theme.textSecondary }]}>
+                            Avoid driving until inspected by a qualified mechanic.
+                          </Text>
+                        </View>
+                      ) : null}
 
-                  {/* POSSIBLE CAUSES */}
-                  {Array.isArray(selectedItem.possibleCauses || selectedItem.possible_causes) &&
-                    (selectedItem.possibleCauses || selectedItem.possible_causes).length > 0 && (
-                      <View style={{ marginTop: 14 }}>
-                        <View style={styles.sectionHeaderRow}>
-                          <View>
-                            <Text style={[styles.detailSectionTitle, { color: theme.accent }]}>
-                              POSSIBLE CAUSES
-                            </Text>
-                            <Text style={{ fontFamily: 'Inter-Regular', fontSize: 10, color: theme.textSecondary, marginTop: 2 }}>
-                              Ranked based on symptoms
-                            </Text>
-                          </View>
-                          <View style={[styles.causeCount, { backgroundColor: isDark ? '#262629' : '#E2E8F0' }]}>
-                            <Text style={[styles.causeCountText, { color: theme.textSecondary }]}>
-                              {(selectedItem.possibleCauses || selectedItem.possible_causes).length}
+                      {selectedItem.summary ? (
+                        <View
+                          style={[
+                            styles.detailSection,
+                            { borderBottomColor: theme.border },
+                          ]}
+                        >
+                          <Text style={[styles.sectionEyebrow, { color: BRAND }]}>
+                            SUMMARY
+                          </Text>
+                          <Text
+                            style={[styles.detailBody, { color: theme.textSecondary }]}
+                          >
+                            {selectedItem.summary}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {Array.isArray(selectedItem.symptoms) &&
+                      selectedItem.symptoms.length > 0 ? (
+                        <View
+                          style={[
+                            styles.detailSection,
+                            { borderBottomColor: theme.border },
+                          ]}
+                        >
+                          <Text style={[styles.sectionEyebrow, { color: BRAND }]}>
+                            SYMPTOMS
+                          </Text>
+                          {selectedItem.symptoms.map((symptom, idx) => (
+                            <View key={idx} style={styles.bulletRow}>
+                              <View style={styles.bulletDot} />
+                              <Text
+                                style={[
+                                  styles.bulletText,
+                                  { color: theme.textSecondary },
+                                ]}
+                              >
+                                {typeof symptom === 'string' ? symptom : String(symptom)}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+
+                      {selectedItem.confidence ? (
+                        <View style={styles.cardSpacing}>
+                          <ConfidenceCard confidence={selectedItem.confidence} />
+                        </View>
+                      ) : null}
+
+                      {Array.isArray(causes) && causes.length > 0 ? (
+                        <View style={styles.cardSpacing}>
+                          <Text style={[styles.sectionEyebrow, { color: BRAND }]}>
+                            POSSIBLE CAUSES ({causes.length})
+                          </Text>
+                          {causes.map((causeObj, idx) => (
+                            <PossibleCauseCard
+                              key={`cause-${idx}`}
+                              cause={causeObj}
+                              index={idx}
+                            />
+                          ))}
+                        </View>
+                      ) : null}
+
+                      {Array.isArray(actions) && actions.length > 0 ? (
+                        <View
+                          style={[
+                            styles.detailSection,
+                            { borderBottomColor: theme.border },
+                          ]}
+                        >
+                          <Text style={[styles.sectionEyebrow, { color: BRAND }]}>
+                            RECOMMENDED ACTIONS
+                          </Text>
+                          {actions.map((action, idx) => (
+                            <View key={idx} style={styles.bulletRow}>
+                              <View
+                                style={[
+                                  styles.bulletDot,
+                                  { backgroundColor: STUDIO_LIME },
+                                ]}
+                              />
+                              <Text
+                                style={[
+                                  styles.bulletText,
+                                  { color: theme.textSecondary },
+                                ]}
+                              >
+                                {typeof action === 'string'
+                                  ? action
+                                  : action?.action || String(action)}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+
+                      {selectedItem.estimatedCost || selectedItem.estimated_cost ? (
+                        <View
+                          style={[
+                            styles.detailSection,
+                            { borderBottomColor: theme.border },
+                          ]}
+                        >
+                          <Text style={[styles.sectionEyebrow, { color: BRAND }]}>
+                            ESTIMATED COST
+                          </Text>
+                          <Text style={[styles.costText, { color: theme.text }]}>
+                            ₱
+                            {Number(
+                              selectedItem.estimatedCost?.min ??
+                                selectedItem.estimated_cost?.min ??
+                                selectedItem.estimated_cost_min ??
+                                0,
+                            ).toLocaleString()}{' '}
+                            – ₱
+                            {Number(
+                              selectedItem.estimatedCost?.max ??
+                                selectedItem.estimated_cost?.max ??
+                                selectedItem.estimated_cost_max ??
+                                0,
+                            ).toLocaleString()}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {selectedItem.recommendation ? (
+                        <View
+                          style={[
+                            styles.detailSection,
+                            { borderBottomColor: theme.border },
+                          ]}
+                        >
+                          <Text style={[styles.sectionEyebrow, { color: BRAND }]}>
+                            REVY RECOMMENDATION
+                          </Text>
+                          <Text
+                            style={[styles.detailBody, { color: theme.textSecondary }]}
+                          >
+                            {selectedItem.recommendation}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {urgency ? (
+                        <View style={styles.urgencyRow}>
+                          <Text
+                            style={[
+                              styles.sectionEyebrow,
+                              { color: theme.textSecondary, marginBottom: 0 },
+                            ]}
+                          >
+                            URGENCY
+                          </Text>
+                          <View style={styles.typeInline}>
+                            <View
+                              style={[
+                                styles.typeDot,
+                                { backgroundColor: urgency.color },
+                              ]}
+                            />
+                            <Text
+                              style={[styles.urgencyValue, { color: urgency.color }]}
+                            >
+                              {urgency.label}
                             </Text>
                           </View>
                         </View>
+                      ) : null}
+                    </ScrollView>
 
-                        {(selectedItem.possibleCauses || selectedItem.possible_causes).map((causeObj, index) => (
-                          <PossibleCauseCard
-                            key={`cause-${index}`}
-                            cause={causeObj}
-                            index={index}
-                          />
-                        ))}
-                      </View>
+                    {selectedItem.type === 'chat' ? (
+                      <TouchableOpacity
+                        style={styles.primaryPill}
+                        activeOpacity={0.85}
+                        onPress={() => {
+                          const item = selectedItem;
+                          setSelectedItem(null);
+                          navigation.navigate('AskVehiCare', {
+                            historyId: item.session_id || item.id,
+                          });
+                        }}
+                      >
+                        <Icon name="chat" size={16} color={STUDIO_INK_DARK} />
+                        <Text style={styles.primaryPillText}>Open Consultation</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity
+                        style={[styles.secondaryPill, { backgroundColor: surfaceBg }]}
+                        activeOpacity={0.85}
+                        onPress={() => setSelectedItem(null)}
+                      >
+                        <Text style={[styles.secondaryPillText, { color: theme.text }]}>
+                          Done
+                        </Text>
+                      </TouchableOpacity>
                     )}
-
-                  {/* RECOMMENDED ACTIONS */}
-                  {Array.isArray(selectedItem.recommendedActions || selectedItem.recommended_actions) &&
-                    (selectedItem.recommendedActions || selectedItem.recommended_actions).length > 0 && (
-                      <View
-                        style={[
-                          styles.detailSection,
-                          {
-                            backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                            borderColor: isDark ? '#262629' : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.detailSectionTitle, { color: theme.accent }]}>
-                          RECOMMENDED ACTIONS
-                        </Text>
-                        {(selectedItem.recommendedActions || selectedItem.recommended_actions).map((action, index) => (
-                          <View key={index} style={styles.detailBullet}>
-                            <View style={[styles.bullet, { backgroundColor: GREEN }]} />
-                            <Text style={[styles.detailBulletText, { color: theme.textSecondary }]}>
-                              {typeof action === 'string' ? action : action?.action || String(action)}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
-                    )}
-
-                  {/* ESTIMATED COST */}
-                  {(selectedItem.estimatedCost || selectedItem.estimated_cost) && (
-                    <View
-                      style={[
-                        styles.detailSection,
-                        {
-                          backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                          borderColor: isDark ? '#262629' : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.detailSectionTitle, { color: theme.accent }]}>
-                        ESTIMATED COST
-                      </Text>
-                      <Text style={[styles.detailSummary, { color: theme.text }]}>
-                        ₱{Number(selectedItem.estimatedCost?.min ?? selectedItem.estimated_cost?.min ?? selectedItem.estimated_cost_min ?? 0).toLocaleString()} – ₱{Number(selectedItem.estimatedCost?.max ?? selectedItem.estimated_cost?.max ?? selectedItem.estimated_cost_max ?? 0).toLocaleString()}
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* RECOMMENDATION */}
-                  {selectedItem.recommendation && (
-                    <View
-                      style={[
-                        styles.recommendationCard,
-                        {
-                          backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                          borderColor: isDark ? '#262629' : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.recommendationIcon,
-                          { backgroundColor: theme.accentSoft },
-                        ]}
-                      >
-                        <Icon name="auto-awesome" size={19} color={theme.accent} />
-                      </View>
-                      <View style={styles.recommendationContent}>
-                        <Text style={[styles.recommendationTitle, { color: theme.text }]}>
-                          VehiCare Recommendation
-                        </Text>
-                        <Text style={[styles.recommendationText, { color: theme.textSecondary }]}>
-                          {selectedItem.recommendation}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
-                  {/* URGENCY */}
-                  {urgency && (
-                    <View style={styles.detailUrgency}>
-                      <Text style={[styles.detailSectionTitle, { color: theme.textSecondary }]}>
-                        URGENCY LEVEL
-                      </Text>
-                      <View
-                        style={[
-                          styles.detailUrgencyBadge,
-                          { backgroundColor: urgency.background },
-                        ]}
-                      >
-                        <View style={[styles.urgencyDot, { backgroundColor: urgency.color }]} />
-                        <Text style={[styles.detailUrgencyText, { color: urgency.color }]}>
-                          {urgency.label}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-                </ScrollView>
-
-                {/* Footer Action */}
-                {selectedItem.type === 'chat' ? (
-                  <TouchableOpacity
-                    style={[
-                      styles.viewConversationButton,
-                      { backgroundColor: theme.accent },
-                    ]}
-                    activeOpacity={0.85}
-                    onPress={() => {
-                      const item = selectedItem;
-                      setSelectedItem(null);
-                      navigation.navigate('AskVehiCare', {
-                        historyId: item.session_id || item.id,
-                      });
-                    }}
-                  >
-                    <Icon name="chat" size={16} color="#FFFFFF" />
-                    <Text style={styles.viewConversationText}>
-                      View Conversation
-                    </Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={[
-                      styles.detailCloseBtn,
-                      {
-                        backgroundColor: isDark ? '#1C1C1F' : '#F1F5F9',
-                        borderColor: isDark ? '#2B2B30' : '#E2E8F0',
-                      },
-                    ]}
-                    activeOpacity={0.85}
-                    onPress={() => setSelectedItem(null)}
-                  >
-                    <Text style={[styles.detailCloseBtnText, { color: theme.text }]}>
-                      Done
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            );
-          })()}
+                  </View>
+                );
+              })()
+            : null}
         </View>
       </Modal>
     </SafeAreaView>
@@ -1664,692 +1281,383 @@ const HistoryScreen = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: BACKGROUND,
   },
-
-  /* HEADER */
-  header: {
+  headerWrap: {
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
-
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-
-  menuButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-
-  eyebrow: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    marginBottom: 2,
-  },
-
-  title: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 22,
-    letterSpacing: -0.4,
-  },
-
-  /* SEARCH */
   searchContainer: {
-    marginHorizontal: 20,
-    height: 48,
-    borderRadius: 16,
-    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    marginBottom: 14,
+    marginHorizontal: 20,
+    height: 46,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    gap: 10,
   },
-
   searchInput: {
     flex: 1,
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    marginLeft: 10,
-    paddingVertical: 0,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14,
   },
-
-  /* SORT */
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: 20,
+    paddingHorizontal: 20,
     marginBottom: 12,
   },
-
-  sortButton: {
+  sortPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 7,
+    borderRadius: 999,
     gap: 4,
   },
-
   sortValue: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 13,
-  },
-
-  resultCount: {
-    fontFamily: 'Inter-Medium',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
   },
-
-  /* FILTERS */
-  filterContainer: {
-    height: 44,
-    marginBottom: 12,
-    width: '100%',
+  resultCount: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
   },
-
+  filterContainer: {
+    marginBottom: 8,
+  },
   filterList: {
     paddingHorizontal: 20,
-    alignItems: 'center',
     gap: 8,
   },
-
   filterPill: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     paddingVertical: 8,
     borderRadius: 999,
-    borderWidth: 1,
   },
-
-  filterPillActive: {
-    backgroundColor: '#F5501C',
-    borderColor: '#F5501C',
-  },
-
-  filterPillInactive: {
-    backgroundColor: '#16161A',
-    borderColor: '#232328',
-  },
-
   filterPillText: {
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
   },
-
-  filterPillTextActive: {
-    fontFamily: 'Outfit-Bold',
-    color: '#FFFFFF',
-  },
-
-  filterPillTextInactive: {
-    fontFamily: 'Inter-Medium',
-    color: '#8E8E93',
-  },
-
-  /* HISTORY */
   historyList: {
     paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 45,
+    paddingBottom: 96,
   },
-
   historyListEmpty: {
     flexGrow: 1,
   },
-
   group: {
-    marginBottom: 18,
+    marginBottom: 10,
   },
-
+  groupHeader: {
+    paddingTop: 16,
+    paddingBottom: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   groupTitle: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 11,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: '#8E8E93',
-    marginBottom: 10,
-  },
-
-  historyCard: {
-    backgroundColor: '#16161A',
-    borderColor: '#232328',
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-  },
-
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  historyIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  cardHeaderContent: {
-    flex: 1,
-  },
-
-  cardTitleTagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  cardTitleText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
-    color: '#FFFFFF',
-    flex: 1,
-    marginRight: 8,
-  },
-
-  categoryTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-
-  categoryTagText: {
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 10,
+    letterSpacing: 1.5,
   },
-
-  cardSummaryText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#A0A0A5',
-    marginTop: 8,
-  },
-
-  cardMetaText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11.5,
-    color: '#8E8E93',
-    marginTop: 8,
-  },
-
-  cardDivider: {
-    height: 1,
-    backgroundColor: '#232328',
-    marginTop: 12,
-    marginBottom: 10,
-  },
-
-  cardBottomRow: {
+  historyRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
   },
-
-  summaryBadgeRow: {
+  rowLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 11,
+    minWidth: 0,
+  },
+  notifDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginTop: 6,
+    flexShrink: 0,
+  },
+  rowRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 6,
+    flexShrink: 0,
+  },
+  rowContent: {
+    flex: 1,
+    minWidth: 0,
+  },
+  typeInline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
-
-  summaryBadgeText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11.5,
-    color: '#F5501C',
-  },
-
-  viewDetailsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-
-  viewDetailsText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11.5,
-    color: '#8E8E93',
-  },
-
-  /* EMPTY */
-
-  emptyContainer: {
-    alignItems: 'center',
-    paddingHorizontal: 25,
-    paddingTop: 65,
-  },
-
-  emptyIcon: {
-    width: 82,
-    height: 82,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 18,
-  },
-
-  emptyTitle: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 20,
-  },
-
-  emptyDescription: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 19,
-    textAlign: 'center',
-    maxWidth: 310,
-    marginTop: 8,
-  },
-
-  clearButton: {
-    borderRadius: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    marginTop: 18,
-  },
-
-  clearButtonText: {
-    color: '#FFFFFF',
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 10,
-  },
-
-  /* LOADING */
-
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  loadingText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 12,
-  },
-
-  loadingMore: {
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-
-  /* SORT MODAL */
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    justifyContent: 'flex-end',
-  },
-
-  sortModal: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    borderWidth: 1,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 30,
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-
-  sortModalCard: {
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 12,
-  },
-
-  sortModalTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-    lineHeight: 23,
-    marginBottom: 3,
-  },
-
-  sortModalSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11.5,
-    lineHeight: 16,
-    marginBottom: 12,
-  },
-
-  sortOptions: {
-    gap: 8,
-  },
-
-  sortOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
-  },
-
-  sortOptionIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-
-  sortOptionText: {
-    flex: 1,
-    fontSize: 12,
-  },
-
-  /* DETAIL MODAL */
-
-  detailOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-
-  detailCard: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '85%',
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 12,
-  },
-
-  detailHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-
-  detailBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 4.5,
-    borderRadius: 999,
-    gap: 6,
-  },
-
-  detailBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 10,
-    letterSpacing: 0.8,
-  },
-
-  closeCircleBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  detailCardTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 17.5,
-    lineHeight: 22,
-    marginBottom: 4,
-  },
-
-  detailMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 10,
-  },
-
-  detailMetaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-
-  detailMetaText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-  },
-
-  detailVehiclePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 7.5,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    gap: 4,
-  },
-
-  detailVehiclePillText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 10.5,
-  },
-
-  detailDivider: {
-    height: 1,
-    marginBottom: 12,
-  },
-
-  detailBodyScroll: {
-    maxHeight: 400,
-  },
-
-  detailBodyScrollContent: {
-    paddingBottom: 10,
-  },
-
-  detailCloseBtn: {
-    minHeight: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    marginTop: 14,
-  },
-
-  detailCloseBtnText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 13,
-  },
-
-  detailTitle: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 25,
-  },
-
-  detailType: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-    marginTop: 5,
-  },
-
-  detailVehicle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 11,
-    marginTop: 18,
-  },
-
-  detailVehicleText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 10,
-    marginLeft: 7,
-  },
-
-  detailSection: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 15,
-    marginTop: 18,
-  },
-
-  detailSectionTitle: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 8,
-    letterSpacing: 1.3,
-    marginBottom: 9,
-  },
-
-  detailSummary: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 21,
-  },
-
-  detailBullet: {
-    flexDirection: 'row',
-    marginBottom: 8,
-  },
-
-  bullet: {
+  typeDot: {
     width: 5,
     height: 5,
-    borderRadius: 5,
-    marginTop: 7,
-    marginRight: 9,
+    borderRadius: 2.5,
   },
-
-  detailBulletText: {
-    flex: 1,
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+  rowDate: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11,
+  },
+  rowTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
     lineHeight: 19,
+    marginBottom: 3,
   },
-
-  recommendationCard: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: 17,
-    padding: 14,
-    marginTop: 18,
+  rowSummary: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    lineHeight: 17.5,
+    marginBottom: 4,
   },
-
-  recommendationIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
+  rowVehicle: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 11,
+  },
+  emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    paddingVertical: 48,
+    paddingHorizontal: 20,
   },
-
-  recommendationContent: {
-    flex: 1,
+  emptyTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 19,
+    marginTop: 12,
+    marginBottom: 6,
   },
-
-  recommendationTitle: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 12,
-  },
-
-  recommendationText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-    lineHeight: 16,
-    marginTop: 4,
-  },
-
-  detailUrgency: {
-    marginTop: 20,
-  },
-
-  detailUrgencyBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-
-  detailUrgencyText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 9,
-    marginLeft: 5,
-  },
-
-  viewConversationButton: {
-    height: 50,
-    borderRadius: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 28,
-  },
-
-  viewConversationText: {
-    color: '#FFFFFF',
-    fontFamily: 'Outfit-SemiBold',
+  emptyDescription: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
-    marginLeft: 7,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginBottom: 20,
   },
-
-  sectionHeaderRow: {
+  emptyActionPill: {
+    height: 48,
+    paddingHorizontal: 26,
+    borderRadius: 999,
+    backgroundColor: BRAND,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyActionText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14,
+    color: STUDIO_INK_DARK,
+  },
+  emptySecondaryPill: {
+    height: 44,
+    paddingHorizontal: 22,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  emptySecondaryText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
+  },
+  loadingMore: {
+    paddingVertical: 18,
+    alignItems: 'center',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 34 : 22,
+  },
+  detailSheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    maxHeight: '86%',
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 32 : 20,
+  },
+  grabber: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 16,
   },
-
-  causeCount: {
-    minWidth: 30,
-    height: 30,
-    borderRadius: 10,
+  detailHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  detailHeaderText: {
+    flex: 1,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 10,
+    letterSpacing: 1.5,
+    marginBottom: 2,
+  },
+  sheetTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 20,
+    letterSpacing: -0.3,
+    marginTop: 3,
+  },
+  detailMeta: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 4,
+  },
+  closeCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  causeCountText: {
-    fontFamily: 'Inter-SemiBold',
+  sortList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  sortOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  sortOptionText: {
+    flex: 1,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15,
+  },
+  detailScroll: {
+    maxHeight: 460,
+  },
+  detailScrollContent: {
+    paddingVertical: 14,
+  },
+  safetyStrip: {
+    borderLeftWidth: 2,
+    borderLeftColor: '#EF4444',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    marginBottom: 14,
+  },
+  safetyTitle: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: '#EF4444',
+    marginBottom: 3,
+  },
+  safetyBody: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  detailSection: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sectionEyebrow: {
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 10,
+    letterSpacing: 1.4,
+    marginBottom: 7,
+  },
+  detailBody: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 7,
+  },
+  bulletDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: BRAND,
+    marginTop: 8,
+    marginRight: 10,
+  },
+  bulletText: {
+    flex: 1,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  cardSpacing: {
+    paddingVertical: 12,
+  },
+  costText: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 20,
+  },
+  urgencyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+  },
+  urgencyValue: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13,
+  },
+  primaryPill: {
+    height: 52,
+    borderRadius: 999,
+    backgroundColor: BRAND,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  primaryPillText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 15,
+    color: STUDIO_INK_DARK,
+  },
+  secondaryPill: {
+    height: 50,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  secondaryPillText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
 });
 

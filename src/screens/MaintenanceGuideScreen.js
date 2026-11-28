@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -14,13 +15,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import vehicleApi from '../api/vehicleApi';
+import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAIUsage } from '../context/AIUsageContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useVehicle } from '../context/VehicleContext';
 import useMaintenanceRecommendations from '../hooks/useMaintenanceRecommendations';
 import { incrementGuestDiagnosisCount } from '../services/storageService';
+import {
+  BRAND,
+  STUDIO_INK_DARK,
+  STUDIO_LIME,
+  STUDIO_PAPER,
+} from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
   ensureRecommendationGuide,
@@ -54,13 +63,15 @@ const useSafeAIUsage = () => {
 
 const MaintenanceGuideScreen = ({ route, navigation }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { item } = route.params || {};
 
   const { isAuthenticated } = useSafeAuth();
   const { language } = useSafeLanguage();
   const { activeVehicle, pendingVehicle } = useVehicle();
   const vehicleProfile = activeVehicle || pendingVehicle;
-  const { markAsDone, isRecommendationCompleted } = useMaintenanceRecommendations();
+  const { markAsDone, isRecommendationCompleted } =
+    useMaintenanceRecommendations();
   const {
     usage,
     recordConsultationOptimistic,
@@ -70,7 +81,6 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
 
   const scrollViewRef = useRef(null);
 
-  // Resolve step-by-step guide
   const guide = useMemo(
     () => ensureRecommendationGuide(item, vehicleProfile),
     [item, vehicleProfile],
@@ -80,36 +90,39 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
   const totalSteps = steps.length;
 
   const alreadyCompleted = useMemo(
-    () => Boolean(item && typeof isRecommendationCompleted === 'function' && isRecommendationCompleted(item)),
+    () =>
+      Boolean(
+        item &&
+          typeof isRecommendationCompleted === 'function' &&
+          isRecommendationCompleted(item),
+      ),
     [item, isRecommendationCompleted],
   );
 
-  // Active step state
   const [currentStep, setCurrentStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState(() =>
     alreadyCompleted ? steps.map((_, idx) => idx + 1) : [],
   );
-  const [outcomeStatus, setOutcomeStatus] = useState(() => (alreadyCompleted ? 'success' : null)); // 'success' | 'failure' | null
+  const [outcomeStatus, setOutcomeStatus] = useState(() =>
+    alreadyCompleted ? 'success' : null,
+  );
   const [isDoneSaved, setIsDoneSaved] = useState(alreadyCompleted);
   const [isSubmittingDone, setIsSubmittingDone] = useState(false);
-  const [showFinalVerification, setShowFinalVerification] = useState(alreadyCompleted);
+  const [showFinalVerification, setShowFinalVerification] =
+    useState(alreadyCompleted);
 
-  // Sync if item completion changes externally
   useEffect(() => {
     if (alreadyCompleted) {
       setIsDoneSaved(true);
       setCompletedSteps(steps.map((_, idx) => idx + 1));
-      setOutcomeStatus(prev => prev || 'success');
+      setOutcomeStatus((prev) => prev || 'success');
       setShowFinalVerification(true);
     }
   }, [alreadyCompleted, steps]);
 
-  // UI accordion for tools/safety prerequisites
   const [showPrereqs, setShowPrereqs] = useState(false);
-
-  // ON-SCREEN AI STEP CLARIFICATION STATE (collapsed by default so step card is uncramped)
   const [isClarificationOpen, setIsClarificationOpen] = useState(false);
-  const [clarificationHistory, setClarificationHistory] = useState({}); // { [stepIndex]: { question, answer, timestamp } }
+  const [clarificationHistory, setClarificationHistory] = useState({});
   const [activeInputText, setActiveInputText] = useState('');
   const [isAskingAI, setIsAskingAI] = useState(false);
   const [aiError, setAiError] = useState(null);
@@ -118,25 +131,40 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
   const isFirstStep = currentStep === 0;
   const isLastStep = currentStep === Math.max(0, totalSteps - 1);
   const isCurrentStepChecked = completedSteps.includes(currentStep + 1);
-  const progressPercent = totalSteps > 0
-    ? Math.round((Math.min(totalSteps, Math.max(completedSteps.length, isDoneSaved ? totalSteps : currentStep + (isCurrentStepChecked ? 1 : 0))) / totalSteps) * 100)
-    : 100;
+  const progressPercent =
+    totalSteps > 0
+      ? Math.round(
+          (Math.min(
+            totalSteps,
+            Math.max(
+              completedSteps.length,
+              isDoneSaved
+                ? totalSteps
+                : currentStep + (isCurrentStepChecked ? 1 : 0),
+            ),
+          ) /
+            totalSteps) *
+            100,
+        )
+      : 100;
 
   const currentStepClarification = clarificationHistory[currentStep] || null;
 
   const completionCheck = useMemo(
     () =>
       guide?.completionCheck || {
-        title: 'FINAL VERIFICATION & RESULT',
+        title: 'Final verification',
         instructions:
           'Perform a final visual and functional check to confirm all components are secure and operating normally.',
       },
     [guide],
   );
 
-  const toggleStepComplete = stepNum => {
-    setCompletedSteps(prev =>
-      prev.includes(stepNum) ? prev.filter(s => s !== stepNum) : [...prev, stepNum],
+  const toggleStepComplete = (stepNum) => {
+    setCompletedSteps((prev) =>
+      prev.includes(stepNum)
+        ? prev.filter((s) => s !== stepNum)
+        : [...prev, stepNum],
     );
   };
 
@@ -148,7 +176,7 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
 
   const handleFinalVerificationPress = () => {
     const finalStepNumber = currentStep + 1;
-    setCompletedSteps(prev =>
+    setCompletedSteps((prev) =>
       prev.includes(finalStepNumber) ? prev : [...prev, finalStepNumber],
     );
     setShowFinalVerification(true);
@@ -164,7 +192,7 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
         setIsDoneSaved(true);
         setCompletedSteps(steps.map((_, idx) => idx + 1));
         setShowFinalVerification(true);
-        setOutcomeStatus(prev => prev || 'success');
+        setOutcomeStatus((prev) => prev || 'success');
       }
     } catch (err) {
       console.warn('Failed to mark guide item as done:', err);
@@ -173,19 +201,17 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
     }
   };
 
-  const handleOutcomeSelect = async status => {
+  const handleOutcomeSelect = async (status) => {
     setOutcomeStatus(status);
     if (status === 'success') {
       await handleMarkAsDone();
     }
   };
 
-  // Check whether the user's input is an actual question/clarification about the current step or guide steps
-  const isStepFocusedQuery = rawText => {
+  const isStepFocusedQuery = (rawText) => {
     const cleaned = String(rawText || '').trim();
     if (!cleaned || cleaned.length < 3) return false;
 
-    // Reject casual filler, laughter, greetings, or single-word chatter (e.g. "hehe", "haha", "lol", "ok")
     if (
       /^(?:(?:he)+h?|(?:ha)+h?|h+e+h+e+|h+a+h+a+|l+o+l+|l+m+a+o+|rofl|hi+|hello+|hey+|yo+|sup|ok+|okay|k+|yes|no|yep|nope|yeah|nah|hmm+|uh+|um+|test|testing|nice|cool|wow|thanks|thank\s*you|ty|salamat|oo|opo|hindi|sige|tama|ge|asdf+|qwerty+|[\W_]+)$/i.test(
         cleaned,
@@ -202,9 +228,9 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
 
     if (words.length === 0) return false;
 
-    // Reject if every word is just laughter/filler like "hehe haha lol"
-    const fillerPattern = /^(?:(?:he)+h?|(?:ha)+h?|lol|lmao|hi|hello|hey|ok|okay|hmm|uh|um|yah|yeah|test)$/i;
-    if (words.every(w => fillerPattern.test(w))) {
+    const fillerPattern =
+      /^(?:(?:he)+h?|(?:ha)+h?|lol|lmao|hi|hello|hey|ok|okay|hmm|uh|um|yah|yeah|test)$/i;
+    if (words.every((w) => fillerPattern.test(w))) {
       return false;
     }
 
@@ -225,7 +251,6 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
       'paano', 'saan', 'ano', 'alin', 'bakit', 'kailangan', 'gamit', 'parte', 'higpit', 'luwag', 'linis', 'palit',
     ]);
 
-    // Extract keywords from the active step and the given guide steps
     const stepContextWords = new Set(
       [
         activeStepData?.title,
@@ -234,16 +259,18 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
         activeStepData?.warning,
         item?.title,
         ...(guide?.tools || []),
-        ...steps.map(s => `${s?.title || ''} ${s?.instructions || ''}`),
+        ...steps.map((s) => `${s?.title || ''} ${s?.instructions || ''}`),
       ]
         .join(' ')
         .toLowerCase()
         .replace(/[^a-z0-9\s]/gi, ' ')
         .split(/\s+/)
-        .filter(w => w.length >= 3),
+        .filter((w) => w.length >= 3),
     );
 
-    const hasRelevantWord = words.some(w => stepKeywords.has(w) || stepContextWords.has(w));
+    const hasRelevantWord = words.some(
+      (w) => stepKeywords.has(w) || stepContextWords.has(w),
+    );
     const hasQuestionMark = cleaned.includes('?');
 
     if (words.length === 1) {
@@ -253,8 +280,7 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
     return hasRelevantWord || (hasQuestionMark && words.length >= 2);
   };
 
-  // ON-SCREEN AI CLARIFICATION SUBMISSION (taps into real AI & updates AI usage)
-  const handleAskClarification = async customQuery => {
+  const handleAskClarification = async (customQuery) => {
     const query = (customQuery || activeInputText).trim();
     if (!query || isAskingAI) return;
 
@@ -263,14 +289,16 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
     const stepTitle = activeStepData.title || `Step ${currentStep + 1}`;
     const taskTitle = item?.title || 'Maintenance Task';
 
-    // Guard against casual chatter (e.g. "hehe") or off-topic inputs so it only answers about the current step / given steps
     if (!isStepFocusedQuery(query)) {
-      setClarificationHistory(prev => ({
+      setClarificationHistory((prev) => ({
         ...prev,
         [currentStep]: {
           question: query,
-          answer: `This assistant only clarifies Step ${currentStep + 1} ("${stepTitle}") and the steps in this "${taskTitle}" guide. Please ask a specific question about "${activeStepData.instructions || stepTitle}" — such as where a component is located, what tool to use, or how to verify this step.`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          answer: `This assistant only clarifies Step ${currentStep + 1} ("${stepTitle}") and the steps in this "${taskTitle}" guide. Ask Revy where a component is located, which tool to use, or how to verify this step.`,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
         },
       }));
       setActiveInputText('');
@@ -278,7 +306,7 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
     }
 
     if (usage?.exhausted) {
-      setAiError('You have reached your AI consultation limit for this period.');
+      setAiError('You have reached your Revy consultation limit for this period.');
       return;
     }
 
@@ -287,10 +315,12 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
 
     try {
       const givenStepsText = steps
-        .map((st, idx) => `Step ${idx + 1}: ${st.title || `Step ${idx + 1}`} — ${st.instructions || ''}`)
+        .map(
+          (st, idx) =>
+            `Step ${idx + 1}: ${st.title || `Step ${idx + 1}`} — ${st.instructions || ''}`,
+        )
         .join('\n');
 
-      // Formulate strictly step-scoped context so the AI only clarifies the active step / given steps
       const promptText = `[STEP CLARIFICATION MODE — CONVERSATION ONLY]
 Vehicle: ${vehicleDisplayName} (${vehicleType})
 Maintenance Guide: "${taskTitle}"
@@ -314,19 +344,28 @@ STRICT INSTRUCTIONS FOR RESPONSE:
       let answerText = null;
       let aiConsultationSucceeded = false;
 
-      // Build conversation history from prior step clarifications in this guide session
-      const priorHistory = Object.entries(clarificationHistory || {}).flatMap(([stepIdx, entry]) => {
-        if (!entry?.question || !entry?.answer) return [];
-        const userTurn = `[Step ${Number(stepIdx) + 1}] ${entry.question}`;
-        return [
-          { role: 'user', content: userTurn, sender: 'user', text: userTurn },
-          { role: 'assistant', content: entry.answer, sender: 'ai', text: entry.answer },
-        ];
-      });
+      const priorHistory = Object.entries(clarificationHistory || {}).flatMap(
+        ([stepIdx, entry]) => {
+          if (!entry?.question || !entry?.answer) return [];
+          const userTurn = `[Step ${Number(stepIdx) + 1}] ${entry.question}`;
+          return [
+            { role: 'user', content: userTurn, sender: 'user', text: userTurn },
+            {
+              role: 'assistant',
+              content: entry.answer,
+              sender: 'ai',
+              text: entry.answer,
+            },
+          ];
+        },
+      );
 
       const rawId = vehicleProfile?.id ?? vehicleProfile?.vehicle_id;
       const numericVehicleId =
-        rawId !== null && rawId !== undefined && Number.isInteger(Number(rawId)) && Number(rawId) > 0
+        rawId !== null &&
+        rawId !== undefined &&
+        Number.isInteger(Number(rawId)) &&
+        Number(rawId) > 0
           ? Number(rawId)
           : null;
       const safeBrand = getDisplayValue(
@@ -376,12 +415,13 @@ STRICT INSTRUCTIONS FOR RESPONSE:
           } else if (res.response) {
             answerText = res.response;
           } else if (res.whats_happening || res.summary) {
-            answerText = [res.whats_happening, res.summary].filter(Boolean).join(' ');
+            answerText = [res.whats_happening, res.summary]
+              .filter(Boolean)
+              .join(' ');
           } else if (res.message) {
             answerText = res.message;
           }
 
-          // If the AI accidentally returned a multi-step list of the whole procedure, scope it back to the current step
           if (
             answerText &&
             /(?:step\s*1\b[\s\S]*step\s*2\b[\s\S]*step\s*3\b|^\s*1\.\s+[\s\S]*^\s*2\.\s+[\s\S]*^\s*3\.\s+)/im.test(
@@ -401,11 +441,14 @@ STRICT INSTRUCTIONS FOR RESPONSE:
           }
           setAiError(
             apiErr?.response?.data?.message ||
-              'You have reached your AI consultation limit for this period.',
+              'You have reached your Revy consultation limit for this period.',
           );
           return;
         }
-        console.warn('Live AI clarification API failed or offline, generating intelligent automotive fallback:', apiErr?.message);
+        console.warn(
+          'Live AI clarification API failed or offline:',
+          apiErr?.message,
+        );
       }
 
       if (aiConsultationSucceeded) {
@@ -420,51 +463,73 @@ STRICT INSTRUCTIONS FOR RESPONSE:
         }
       }
 
-      // Step-scoped fallback based strictly on the current step (Step ${currentStep + 1}) and given guide steps
       if (!answerText) {
         const lowerQuery = query.toLowerCase();
-
-        if (lowerQuery.includes('locate') || lowerQuery.includes('where') || lowerQuery.includes('location') || lowerQuery.includes('saan')) {
+        if (
+          lowerQuery.includes('locate') ||
+          lowerQuery.includes('where') ||
+          lowerQuery.includes('location') ||
+          lowerQuery.includes('saan')
+        ) {
           answerText = `For Step ${currentStep + 1} (${stepTitle}): ${activeStepData.instructions || stepTitle} Look around the ${taskTitle.toLowerCase()} area on your ${vehicleDisplayName} while parked on level ground with the engine off and cool.${activeStepData.check ? ` Verify by checking: ${activeStepData.check}` : ''}`;
-        } else if (lowerQuery.includes('tool') || lowerQuery.includes('need') || lowerQuery.includes('wrench') || lowerQuery.includes('socket') || lowerQuery.includes('gamit')) {
-          const toolsList = guide?.tools?.join(', ') || 'basic hand tools and protective gloves';
-          answerText = `For Step ${currentStep + 1} (${stepTitle}), use: ${toolsList}. Follow the step instruction ("${activeStepData.instructions || stepTitle}") carefully and keep a light handy for visibility.`;
-        } else if (lowerQuery.includes('verify') || lowerQuery.includes('check') || lowerQuery.includes('right') || lowerQuery.includes('correct') || lowerQuery.includes('confirm')) {
+        } else if (
+          lowerQuery.includes('tool') ||
+          lowerQuery.includes('need') ||
+          lowerQuery.includes('wrench') ||
+          lowerQuery.includes('socket') ||
+          lowerQuery.includes('gamit')
+        ) {
+          const toolsList =
+            guide?.tools?.join(', ') || 'basic hand tools and protective gloves';
+          answerText = `For Step ${currentStep + 1} (${stepTitle}), use: ${toolsList}. Follow the instruction carefully and keep a light handy for visibility.`;
+        } else if (
+          lowerQuery.includes('verify') ||
+          lowerQuery.includes('check') ||
+          lowerQuery.includes('right') ||
+          lowerQuery.includes('correct') ||
+          lowerQuery.includes('confirm')
+        ) {
           answerText = `To verify Step ${currentStep + 1} (${stepTitle}): ${activeStepData.check || `Confirm that "${activeStepData.instructions || stepTitle}" is completed securely with no loose fittings or abnormal play.`}`;
-        } else if (lowerQuery.includes('mistake') || lowerQuery.includes('avoid') || lowerQuery.includes('warning') || lowerQuery.includes('danger') || lowerQuery.includes('safe')) {
-          answerText = `Caution for Step ${currentStep + 1} (${stepTitle}): ${activeStepData.warning || 'Do not force components or overtighten fasteners. Make sure the vehicle is completely off and stable before performing this step.'}`;
-        } else if (lowerQuery.includes('diy') || lowerQuery.includes('myself') || lowerQuery.includes('mechanic') || lowerQuery.includes('professional')) {
-          answerText = `Step ${currentStep + 1} (${stepTitle}) involves: "${activeStepData.instructions || stepTitle}". You can perform this step yourself if you have ${guide?.tools?.join(', ') || 'the required tools'} and follow the safety precautions, or have a mechanic assist if any fastener is seized or inaccessible.`;
+        } else if (
+          lowerQuery.includes('mistake') ||
+          lowerQuery.includes('avoid') ||
+          lowerQuery.includes('warning') ||
+          lowerQuery.includes('danger') ||
+          lowerQuery.includes('safe')
+        ) {
+          answerText = `Caution for Step ${currentStep + 1} (${stepTitle}): ${activeStepData.warning || 'Do not force components or overtighten fasteners. Ensure the vehicle is off and stable.'}`;
         } else {
-          answerText = `In Step ${currentStep + 1} (${stepTitle}): ${activeStepData.instructions || stepTitle}${activeStepData.check ? ` After doing this, verify: ${activeStepData.check}` : ''}${activeStepData.warning ? ` Note: ${activeStepData.warning}` : ''}`;
+          answerText = `In Step ${currentStep + 1} (${stepTitle}): ${activeStepData.instructions || stepTitle}${activeStepData.check ? ` Verify: ${activeStepData.check}` : ''}${activeStepData.warning ? ` Note: ${activeStepData.warning}` : ''}`;
         }
       }
 
-      // Clean up markdown formatting
       const cleanedAnswer = answerText
         .replace(/###?\s*/g, '')
         .replace(/\*\*/g, '')
         .trim();
 
-      setClarificationHistory(prev => ({
+      setClarificationHistory((prev) => ({
         ...prev,
         [currentStep]: {
           question: query,
           answer: cleanedAnswer,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
         },
       }));
       setActiveInputText('');
     } catch (err) {
       console.warn('Failed to retrieve clarification:', err);
-      setAiError('Could not retrieve clarification. Please try again or rephrase.');
+      setAiError('Could not retrieve clarification. Please try again.');
     } finally {
       setIsAskingAI(false);
     }
   };
 
   const handleClearClarification = () => {
-    setClarificationHistory(prev => {
+    setClarificationHistory((prev) => {
       const next = { ...prev };
       delete next[currentStep];
       return next;
@@ -474,54 +539,93 @@ STRICT INSTRUCTIONS FOR RESPONSE:
 
   const diagData = useMemo(() => {
     const rec = item?.diagnosticRecord || item?.raw || item || {};
-    const problem = item?.relatedProblem || rec.problem || rec.title || (item?.source === 'diagnostic' ? item?.title : null);
+    const problem =
+      item?.relatedProblem ||
+      rec.problem ||
+      rec.title ||
+      (item?.source === 'diagnostic' ? item?.title : null);
     const severity = rec.severity || item?.severity || item?.priority || null;
-    const summary = rec.summary || rec.explanation || rec.description || item?.why_it_matters || item?.description || null;
-    const causes = Array.isArray(rec.possible_causes) && rec.possible_causes.length > 0
-      ? rec.possible_causes
-      : (Array.isArray(rec.causes) ? rec.causes : []);
-    const symptoms = Array.isArray(rec.symptoms) && rec.symptoms.length > 0
-      ? rec.symptoms
-      : (typeof rec.symptoms === 'string' && rec.symptoms ? [rec.symptoms] : []);
+    const summary =
+      rec.summary ||
+      rec.explanation ||
+      rec.description ||
+      item?.why_it_matters ||
+      item?.description ||
+      null;
+    const causes =
+      Array.isArray(rec.possible_causes) && rec.possible_causes.length > 0
+        ? rec.possible_causes
+        : Array.isArray(rec.causes)
+        ? rec.causes
+        : [];
+    const symptoms =
+      Array.isArray(rec.symptoms) && rec.symptoms.length > 0
+        ? rec.symptoms
+        : typeof rec.symptoms === 'string' && rec.symptoms
+        ? [rec.symptoms]
+        : [];
 
-    const hasData = Boolean(item?.source === 'diagnostic' || item?.relatedProblem || causes.length > 0 || symptoms.length > 0);
+    const hasData = Boolean(
+      item?.source === 'diagnostic' ||
+        item?.relatedProblem ||
+        causes.length > 0 ||
+        symptoms.length > 0,
+    );
     return { hasData, problem, severity, summary, causes, symptoms };
   }, [item]);
 
   if (!item) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            onPress={() => navigation.goBack()}
-          >
-            <Icon name="arrow-back" size={22} color={theme.text} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Maintenance Guide</Text>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+        edges={['top']}
+      >
+        <View style={{ paddingHorizontal: 20 }}>
+          <SplitScreenHeader
+            onBack={() => navigation.goBack()}
+            topLabel="Inspection"
+            bottomLabel="guide"
+          />
         </View>
         <View style={styles.emptyGuideState}>
-          <Icon name="build" size={36} color={theme.textSecondary} />
-          <Text style={[styles.emptyGuideText, { color: theme.text }]}>No maintenance task selected.</Text>
+          <RevMascot pose="wrench" size={64} animated={false} />
+          <Text style={[styles.emptyGuideText, { color: theme.text }]}>
+            No maintenance task selected.
+          </Text>
         </View>
       </SafeAreaView>
     );
   }
 
   const hasTools = Array.isArray(guide.tools) && guide.tools.length > 0;
-  const hasSafety = Array.isArray(guide.safetyNotes) && guide.safetyNotes.length > 0;
+  const hasSafety =
+    Array.isArray(guide.safetyNotes) && guide.safetyNotes.length > 0;
   const showSkeleton = useScreenSkeleton(false, 'MaintenanceGuide');
 
   if (showSkeleton) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+        edges={['top']}
+      >
         <SkeletonLoader variant="maintenanceGuide" />
       </SafeAreaView>
     );
   }
 
+  const limeColor = isDark ? STUDIO_LIME : '#16A34A';
+  const paperBg = isDark ? STUDIO_PAPER : '#101014';
+  const paperInk = isDark ? STUDIO_INK_DARK : '#FFFFFF';
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      edges={['top']}
+    >
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -532,169 +636,116 @@ STRICT INSTRUCTIONS FOR RESPONSE:
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          {/* 1. TOP HEADER */}
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              activeOpacity={0.75}
-              onPress={() => navigation.goBack()}
+          <SplitScreenHeader
+            onBack={() => navigation.goBack()}
+            topLabel={getVehicleDisplayName(vehicleProfile, 'Step guide')}
+            bottomLabel={item.title}
+            compact
+          />
+
+          {/* Quiet metadata strip (Difficulty · Time · Source) */}
+          <Text style={[styles.metaLine, { color: theme.muted }]}>
+            {[
+              guide.difficulty || 'Easy',
+              guide.estimatedTime || '10-15 min',
+              item.source === 'diagnostic' ? 'Revy Diagnostic' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+
+          {guide.whyItMatters ? (
+            <Text style={[styles.whyText, { color: theme.textSecondary }]}>
+              {guide.whyItMatters}
+            </Text>
+          ) : null}
+
+          {/* Collapsible Prerequisites Hairline Row */}
+          {(hasTools || hasSafety) && (
+            <View
+              style={[
+                styles.prereqWrap,
+                {
+                  borderTopColor: theme.border,
+                  borderBottomColor: theme.border,
+                },
+              ]}
             >
-              <Icon name="arrow-back" size={22} color={theme.text} />
-            </TouchableOpacity>
-
-            <View style={styles.headerTitleBox}>
-              <View style={styles.eyebrowRow}>
-                <View style={[styles.guidePill, { backgroundColor: theme.accentSoft }]}>
-                  <Icon name="auto-stories" size={11} color={theme.accent} style={{ marginRight: 4 }} />
-                  <Text style={[styles.eyebrowText, { color: theme.accent }]}>STEP-BY-STEP GUIDE</Text>
-                </View>
-                <Text style={[styles.vehicleContextText, { color: theme.textSecondary }]} numberOfLines={1}>
-                  {getVehicleDisplayName(vehicleProfile, 'Active Vehicle')}
-                </Text>
-              </View>
-              <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-                {item.title}
-              </Text>
-            </View>
-          </View>
-
-          {/* 2. TASK SUMMARY CARD */}
-          <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: item.source === 'diagnostic' ? theme.accent : theme.border }]}>
-            <View style={styles.summaryTopRow}>
-              <View style={[styles.summaryIconBox, { backgroundColor: theme.accentSoft }]}>
-                <Icon name={item.icon || 'build'} size={22} color={theme.accent} />
-              </View>
-
-              <View style={styles.summaryMetaRow}>
-                {item.source === 'diagnostic' && (
-                  <View style={[styles.sourceBadge, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
-                    <Text style={[styles.sourceBadgeText, { color: theme.accent }]}>DIAGNOSTIC-GUIDED</Text>
-                  </View>
-                )}
-
-                <View style={[styles.metaPill, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-                  <Icon name="bolt" size={12} color={theme.accent} />
-                  <Text style={[styles.metaPillText, { color: theme.text }]}>{guide.difficulty || 'Easy'}</Text>
-                </View>
-
-                <View style={[styles.metaPill, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-                  <Icon name="schedule" size={12} color={theme.textSecondary} />
-                  <Text style={[styles.metaPillText, { color: theme.textSecondary }]}>{guide.estimatedTime || '10-15 min'}</Text>
-                </View>
-              </View>
-            </View>
-
-            <Text style={[styles.taskSummaryTitle, { color: theme.text }]}>{item.title}</Text>
-
-            {item.relatedProblem ? (
-              <View style={[styles.relatedProblemBox, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-                <Icon name="report-problem" size={14} color={theme.accent} />
-                <Text style={[styles.relatedProblemText, { color: theme.textSecondary }]} numberOfLines={2}>
-                  Related issue: <Text style={{ color: theme.text, fontFamily: 'Inter-SemiBold' }}>"{item.relatedProblem}"</Text>
-                </Text>
-              </View>
-            ) : null}
-
-            {guide.whyItMatters ? (
-              <Text style={[styles.whyItMattersSummary, { color: theme.textSecondary }]}>
-                {guide.whyItMatters}
-              </Text>
-            ) : null}
-
-            {/* PREREQUISITES COLLAPSIBLE BAR (TOOLS & SAFETY) */}
-            {(hasTools || hasSafety) && (
               <TouchableOpacity
-                style={[styles.prereqToggleBar, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-                activeOpacity={0.8}
-                onPress={() => setShowPrereqs(prev => !prev)}
+                style={styles.prereqHeader}
+                activeOpacity={0.76}
+                onPress={() => setShowPrereqs((prev) => !prev)}
               >
-                <View style={styles.prereqToggleLeft}>
+                <Text style={[styles.prereqTitle, { color: theme.text }]}>
+                  {[
+                    hasTools ? `${guide.tools.length} tools` : null,
+                    hasSafety ? `${guide.safetyNotes.length} safety notes` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+                <Icon
+                  name={showPrereqs ? 'expand-less' : 'expand-more'}
+                  size={20}
+                  color={theme.textSecondary}
+                />
+              </TouchableOpacity>
+
+              {showPrereqs && (
+                <View style={styles.prereqBody}>
                   {hasTools && (
-                    <View style={styles.prereqBadge}>
-                      <Icon name="home-repair-service" size={13} color={theme.accent} />
-                      <Text style={[styles.prereqBadgeText, { color: theme.text }]}>
-                        {guide.tools.length} Tools
+                    <View style={{ marginBottom: hasSafety ? 12 : 0 }}>
+                      <Text style={[styles.subEyebrow, { color: theme.muted }]}>
+                        TOOLS NEEDED
+                      </Text>
+                      <Text style={[styles.prereqListText, { color: theme.text }]}>
+                        {guide.tools.join(' · ')}
                       </Text>
                     </View>
                   )}
                   {hasSafety && (
-                    <View style={styles.prereqBadge}>
-                      <Icon name="shield" size={13} color="#FF5A5F" />
-                      <Text style={[styles.prereqBadgeText, { color: theme.text }]}>
-                        {guide.safetyNotes.length} Safety Notes
+                    <View>
+                      <Text style={[styles.subEyebrow, { color: '#EF4444' }]}>
+                        SAFETY NOTES
                       </Text>
+                      {guide.safetyNotes.map((note, idx) => (
+                        <Text
+                          key={idx}
+                          style={[
+                            styles.prereqBullet,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          • {note}
+                        </Text>
+                      ))}
                     </View>
                   )}
                 </View>
+              )}
+            </View>
+          )}
 
-                <View style={styles.prereqToggleRight}>
-                  <Text style={[styles.prereqToggleText, { color: theme.accent }]}>
-                    {showPrereqs ? 'Hide' : 'View'}
-                  </Text>
-                  <Icon
-                    name={showPrereqs ? 'expand-less' : 'expand-more'}
-                    size={18}
-                    color={theme.accent}
-                  />
-                </View>
-              </TouchableOpacity>
-            )}
-
-            {/* EXPANDED PREREQUISITES DETAILS */}
-            {showPrereqs && (
-              <View style={[styles.prereqsDetailsBox, { borderColor: theme.border }]}>
-                {hasTools && (
-                  <View style={styles.prereqSection}>
-                    <Text style={[styles.prereqSubheading, { color: theme.accent }]}>
-                      TOOLS YOU'LL NEED:
-                    </Text>
-                    <View style={styles.toolsChipsContainer}>
-                      {guide.tools.map((tool, idx) => (
-                        <View key={idx} style={[styles.toolChip, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                          <Icon name="check" size={12} color={theme.accent} style={{ marginRight: 4 }} />
-                          <Text style={[styles.toolChipText, { color: theme.text }]}>{tool}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-                )}
-
-                {hasSafety && (
-                  <View style={[styles.prereqSection, { marginTop: hasTools ? 12 : 0 }]}>
-                    <Text style={[styles.prereqSubheading, { color: '#FF5A5F' }]}>
-                      SAFETY PRECAUTIONS:
-                    </Text>
-                    {guide.safetyNotes.map((note, idx) => (
-                      <View key={idx} style={styles.safetyBulletRow}>
-                        <Icon name="warning" size={13} color="#FF5A5F" style={{ marginTop: 2 }} />
-                        <Text style={[styles.safetyBulletText, { color: theme.textSecondary }]}>{note}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-            )}
-          </View>
-
-          {/* 3. STEP PROGRESS BAR */}
+          {/* Progress Bar */}
           {totalSteps > 0 && (
-            <View style={styles.stepNavigationHeader}>
-              <View style={styles.stepProgressRow}>
-                <Text style={[styles.stepCounterText, { color: theme.text }]}>
-                  Step <Text style={{ color: theme.accent }}>{currentStep + 1}</Text> of {totalSteps}
+            <View style={styles.progressWrap}>
+              <View style={styles.progressRow}>
+                <Text style={[styles.stepCounter, { color: theme.text }]}>
+                  Step {currentStep + 1} of {totalSteps}
                 </Text>
-                <Text style={[styles.progressPercentText, { color: theme.textSecondary }]}>
-                  {progressPercent}% Complete
+                <Text style={[styles.progressPct, { color: theme.muted }]}>
+                  {progressPercent}%
                 </Text>
               </View>
-
-              <View style={[styles.progressBarBg, { backgroundColor: theme.surfaceAlt, marginBottom: 0 }]}>
+              <View
+                style={[styles.progressTrack, { backgroundColor: theme.subtleFill }]}
+              >
                 <View
                   style={[
-                    styles.progressBarFill,
+                    styles.progressFill,
                     {
                       width: `${progressPercent}%`,
-                      backgroundColor: theme.accent,
+                      backgroundColor: BRAND,
                     },
                   ]}
                 />
@@ -702,195 +753,219 @@ STRICT INSTRUCTIONS FOR RESPONSE:
             </View>
           )}
 
-          {/* 4. ACTIVE STEP CARD */}
+          {/* Active Step Surface (Borderless Flat #16161B) */}
           {totalSteps > 0 ? (
-            <View style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              {/* Step Badge & Title */}
-              <View style={styles.stepHeaderRow}>
-                <View style={[styles.stepNumberBadge, { backgroundColor: theme.accentSoft }]}>
-                  <Text style={[styles.stepNumberBadgeText, { color: theme.accent }]}>
-                    STEP {String(currentStep + 1).padStart(2, '0')}
-                  </Text>
-                </View>
-
+            <View
+              style={[styles.stepSurface, { backgroundColor: theme.surface }]}
+            >
+              <View style={styles.stepTopMeta}>
+                <Text style={[styles.stepEyebrow, { color: BRAND }]}>
+                  {`STEP ${currentStep + 1} OF ${totalSteps}`}
+                </Text>
                 {isCurrentStepChecked && (
-                  <View style={[styles.stepCompletedBadge, { backgroundColor: 'rgba(50, 213, 131, 0.15)' }]}>
-                    <Icon name="check-circle" size={14} color={theme.success || '#32D583'} style={{ marginRight: 4 }} />
-                    <Text style={[styles.stepCompletedBadgeText, { color: theme.success || '#32D583' }]}>Completed</Text>
-                  </View>
+                  <Text style={[styles.stepDoneTag, { color: limeColor }]}>
+                    Done
+                  </Text>
                 )}
               </View>
 
-              <Text style={[styles.activeStepTitle, { color: theme.text }]}>
+              <Text style={[styles.stepTitle, { color: theme.text }]}>
                 {activeStepData.title || `Step ${currentStep + 1}`}
               </Text>
 
-              {/* Instructions text */}
-              <Text style={[styles.activeStepInstructions, { color: theme.textSecondary }]}>
+              <Text
+                style={[styles.stepInstructions, { color: theme.textSecondary }]}
+              >
                 {activeStepData.instructions}
               </Text>
 
-              {/* Verification checkpoint callout */}
               {activeStepData.check ? (
-                <View style={[styles.checkpointCallout, { backgroundColor: 'rgba(50, 213, 131, 0.08)', borderColor: theme.success || '#32D583' }]}>
-                  <Icon name="verified" size={18} color={theme.success || '#32D583'} style={{ marginTop: 1 }} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.checkpointTitle, { color: theme.success || '#32D583' }]}>
-                      HOW TO CHECK / VERIFY:
-                    </Text>
-                    <Text style={[styles.checkpointBody, { color: theme.text }]}>
-                      {activeStepData.check}
-                    </Text>
-                  </View>
+                <View
+                  style={[
+                    styles.calloutStrip,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(200, 245, 80, 0.08)'
+                        : 'rgba(22, 163, 74, 0.08)',
+                      borderLeftColor: limeColor,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.calloutLabel, { color: limeColor }]}>
+                    HOW TO VERIFY
+                  </Text>
+                  <Text style={[styles.calloutBody, { color: theme.text }]}>
+                    {activeStepData.check}
+                  </Text>
                 </View>
               ) : null}
 
-              {/* Warning caution callout */}
               {activeStepData.warning ? (
-                <View style={[styles.warningCallout, { backgroundColor: 'rgba(255, 90, 95, 0.08)', borderColor: '#FF5A5F' }]}>
-                  <Icon name="warning" size={18} color="#FF5A5F" style={{ marginTop: 1 }} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.warningTitle, { color: '#FF5A5F' }]}>
-                      CAUTION / AVOID:
-                    </Text>
-                    <Text style={[styles.warningBody, { color: theme.text }]}>
-                      {activeStepData.warning}
-                    </Text>
-                  </View>
+                <View
+                  style={[
+                    styles.calloutStrip,
+                    {
+                      backgroundColor: 'rgba(239, 68, 68, 0.09)',
+                      borderLeftColor: '#EF4444',
+                    },
+                  ]}
+                >
+                  <Text style={[styles.calloutLabel, { color: '#EF4444' }]}>
+                    CAUTION
+                  </Text>
+                  <Text style={[styles.calloutBody, { color: theme.text }]}>
+                    {activeStepData.warning}
+                  </Text>
                 </View>
               ) : null}
 
-              {/* ============================================================== */}
-              {/* 5. ON-SCREEN AI STEP CLARIFICATION ASSISTANT                    */}
-              {/* (Collapsed by default so the step view stays uncramped)          */}
-              {/* ============================================================== */}
-              <View style={[styles.aiClarificationContainer, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
+              {/* On-Screen Revy Step Clarification */}
+              <View
+                style={[
+                  styles.clarifyWrap,
+                  {
+                    borderTopColor: theme.border,
+                    borderBottomColor: theme.border,
+                  },
+                ]}
+              >
                 <TouchableOpacity
                   testID="step-clarification-toggle"
-                  style={[
-                    styles.aiClarificationHeaderRow,
-                    !isClarificationOpen && { marginBottom: 0 },
-                  ]}
-                  activeOpacity={0.8}
-                  onPress={() => setIsClarificationOpen(prev => !prev)}
+                  style={styles.clarifyToggle}
+                  activeOpacity={0.78}
+                  onPress={() => setIsClarificationOpen((prev) => !prev)}
                 >
-                  <View style={[styles.aiIconBubble, { backgroundColor: theme.accentSoft }]}>
-                    <Icon name="auto-awesome" size={16} color={theme.accent} />
-                  </View>
+                  <RevMascot pose="scan" size={28} animated={false} />
                   <View style={{ flex: 1 }}>
-                    <View style={styles.aiHeaderTagRow}>
-                      <Text style={[styles.aiClarificationTitle, { color: theme.text }]}>
-                        Step Clarification Assistant
-                      </Text>
-                      <Icon
-                        name={isClarificationOpen ? 'expand-less' : 'expand-more'}
-                        size={20}
-                        color={theme.accent}
-                      />
-                    </View>
-                    <Text style={[styles.aiClarificationSub, { color: theme.textSecondary }]}>
+                    <Text style={[styles.clarifyTitle, { color: theme.text }]}>
+                      Ask Revy about Step {currentStep + 1}
+                    </Text>
+                    <Text
+                      style={[styles.clarifySub, { color: theme.textSecondary }]}
+                    >
                       {isClarificationOpen
-                        ? 'Ask VehiCare AI for instant on-screen clarification about this step.'
-                        : `Unsure about Step ${currentStep + 1}? Tap to open AI clarification.`}
+                        ? 'Ask where a part is, what tool to use, or how to check'
+                        : 'Need help with this step?'}
                     </Text>
                   </View>
+                  <Icon
+                    name={isClarificationOpen ? 'expand-less' : 'expand-more'}
+                    size={20}
+                    color={theme.textSecondary}
+                  />
                 </TouchableOpacity>
 
                 {isClarificationOpen && (
-                  <>
-                    {/* AI RESPONSE BOX (IF AVAILABLE FOR THIS STEP) */}
+                  <View style={styles.clarifyBody}>
                     {currentStepClarification ? (
-                      <View style={[styles.aiAnswerCard, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
-                        <View style={styles.aiAnswerTopRow}>
-                          <View style={styles.aiAnswerUserQueryBadge}>
-                            <Icon name="help-outline" size={13} color={theme.textSecondary} style={{ marginRight: 4 }} />
-                            <Text style={[styles.aiAnswerUserQueryText, { color: theme.textSecondary }]} numberOfLines={1}>
-                              "{currentStepClarification.question}"
-                            </Text>
-                          </View>
-                          <Text style={[styles.aiAnswerTimestamp, { color: theme.textSecondary }]}>
-                            {currentStepClarification.timestamp}
-                          </Text>
-                        </View>
-
-                        <Text style={[styles.aiAnswerText, { color: theme.text }]}>
+                      <View
+                        style={[
+                          styles.clarifyAnswer,
+                          { backgroundColor: theme.background },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.clarifyQuestion,
+                            { color: theme.muted },
+                          ]}
+                          numberOfLines={2}
+                        >
+                          "{currentStepClarification.question}"
+                        </Text>
+                        <Text
+                          style={[
+                            styles.clarifyAnswerText,
+                            { color: theme.text },
+                          ]}
+                        >
                           {currentStepClarification.answer}
                         </Text>
-
-                        <View style={styles.aiAnswerFooterRow}>
-                          <TouchableOpacity
-                            style={[styles.aiAskAnotherBtn, { borderColor: theme.border }]}
-                            onPress={handleClearClarification}
+                        <TouchableOpacity
+                          onPress={handleClearClarification}
+                          style={styles.clarifyAgainBtn}
+                        >
+                          <Text
+                            style={[styles.clarifyAgainText, { color: BRAND }]}
                           >
-                            <Icon name="chat" size={13} color={theme.accent} style={{ marginRight: 4 }} />
-                            <Text style={[styles.aiAskAnotherText, { color: theme.accent }]}>Ask another question</Text>
-                          </TouchableOpacity>
-
-                          <View style={styles.aiVerifiedChip}>
-                            <Icon name="check-circle" size={13} color={theme.success || '#32D583'} style={{ marginRight: 3 }} />
-                            <Text style={[styles.aiVerifiedText, { color: theme.success || '#32D583' }]}>Clarification applied</Text>
-                          </View>
-                        </View>
+                            Ask another question
+                          </Text>
+                        </TouchableOpacity>
                       </View>
                     ) : (
-                      /* CUSTOM QUESTION INPUT ROW */
-                      <View style={[styles.customInputRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                      <View
+                        style={[
+                          styles.clarifyInputRow,
+                          { backgroundColor: theme.background },
+                        ]}
+                      >
                         <TextInput
-                          style={[styles.customTextInput, { color: theme.text }]}
-                          placeholder={`Ask a question about Step ${currentStep + 1}...`}
-                          placeholderTextColor={theme.textSecondary}
+                          style={[styles.clarifyInput, { color: theme.text }]}
+                          placeholder={`Question about Step ${currentStep + 1}...`}
+                          placeholderTextColor={theme.placeholder}
                           value={activeInputText}
                           onChangeText={setActiveInputText}
                           editable={!isAskingAI}
                           returnKeyType="send"
                           onSubmitEditing={() => handleAskClarification()}
                         />
-
                         <TouchableOpacity
                           testID="send-step-clarification-btn"
                           style={[
-                            styles.sendClarificationBtn,
+                            styles.clarifySendBtn,
                             {
-                              backgroundColor: activeInputText.trim() ? theme.accent : theme.surfaceAlt,
-                              opacity: activeInputText.trim() ? 1 : 0.5,
+                              backgroundColor: activeInputText.trim()
+                                ? BRAND
+                                : theme.subtleFill,
                             },
                           ]}
                           disabled={!activeInputText.trim() || isAskingAI}
                           onPress={() => handleAskClarification()}
                         >
-                          <Icon name="arrow-upward" size={18} color={activeInputText.trim() ? '#FFFFFF' : theme.textSecondary} />
+                          <Icon
+                            name="arrow-upward"
+                            size={17}
+                            color={
+                              activeInputText.trim()
+                                ? STUDIO_INK_DARK
+                                : theme.muted
+                            }
+                          />
                         </TouchableOpacity>
                       </View>
                     )}
 
-                    {/* LOADING STATE */}
                     {isAskingAI && (
                       <View style={styles.aiLoadingRow}>
-                        <ActivityIndicator size="small" color={theme.accent} style={{ marginRight: 8 }} />
-                        <Text style={[styles.aiLoadingText, { color: theme.textSecondary }]}>
-                          VehiCare AI is reviewing Step {currentStep + 1} for your {getVehicleDisplayName(vehicleProfile, 'vehicle')}...
+                        <ActivityIndicator size="small" color={BRAND} />
+                        <Text
+                          style={[
+                            styles.aiLoadingText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          Revy is checking Step {currentStep + 1}...
                         </Text>
                       </View>
                     )}
 
-                    {/* ERROR STATE */}
                     {aiError && (
-                      <View style={styles.aiErrorRow}>
-                        <Icon name="error-outline" size={14} color="#FF5A5F" style={{ marginRight: 6 }} />
-                        <Text style={[styles.aiErrorText, { color: '#FF5A5F' }]}>{aiError}</Text>
-                      </View>
+                      <Text style={styles.aiErrorText}>{aiError}</Text>
                     )}
-                  </>
+                  </View>
                 )}
               </View>
 
-              {/* STEP COMPLETION TOGGLE CHECKBOX */}
+              {/* Step Check Toggle */}
               <TouchableOpacity
                 style={[
-                  styles.stepCheckRow,
+                  styles.checkRow,
                   {
-                    backgroundColor: isCurrentStepChecked ? 'rgba(50, 213, 131, 0.12)' : theme.surfaceAlt,
-                    borderColor: isCurrentStepChecked ? (theme.success || '#32D583') : theme.border,
+                    backgroundColor: isCurrentStepChecked
+                      ? isDark
+                        ? 'rgba(200, 245, 80, 0.12)'
+                        : 'rgba(22, 163, 74, 0.10)'
+                      : theme.background,
                   },
                 ]}
                 activeOpacity={0.8}
@@ -900,43 +975,69 @@ STRICT INSTRUCTIONS FOR RESPONSE:
                 onPress={() => toggleStepComplete(currentStep + 1)}
               >
                 <Icon
-                  name={isCurrentStepChecked ? 'check-box' : 'check-box-outline-blank'}
-                  size={22}
-                  color={isCurrentStepChecked ? (theme.success || '#32D583') : theme.textSecondary}
+                  name={
+                    isCurrentStepChecked
+                      ? 'check-circle'
+                      : 'radio-button-unchecked'
+                  }
+                  size={21}
+                  color={isCurrentStepChecked ? limeColor : theme.muted}
                 />
                 <Text
                   style={[
-                    styles.stepCheckLabel,
-                    { color: isCurrentStepChecked ? (theme.success || '#32D583') : theme.text },
+                    styles.checkLabel,
+                    { color: isCurrentStepChecked ? limeColor : theme.text },
                   ]}
                 >
                   {isCurrentStepChecked
                     ? `Step ${currentStep + 1} completed`
-                    : `Mark Step ${currentStep + 1} as completed`}
+                    : `Mark Step ${currentStep + 1} complete`}
                 </Text>
               </TouchableOpacity>
 
-              {/* STEP NAVIGATION CONTROLS */}
-              <View style={styles.stepControlsRow}>
+              {!isCurrentStepChecked && (
+                <Text
+                  style={[
+                    styles.aiLoadingText,
+                    { color: theme.textSecondary, marginBottom: 12, marginTop: -4 },
+                  ]}
+                >
+                  Please check the box above to confirm this step before proceeding.
+                </Text>
+              )}
+
+              {/* Step Navigation */}
+              <View style={styles.controlsRow}>
                 <TouchableOpacity
                   style={[
                     styles.controlBtn,
-                    { backgroundColor: theme.surfaceAlt, opacity: isFirstStep ? 0.4 : 1, borderColor: theme.border },
+                    {
+                      backgroundColor: theme.background,
+                      opacity: isFirstStep ? 0.35 : 1,
+                    },
                   ]}
                   disabled={isFirstStep}
-                  onPress={() => setCurrentStep(prev => Math.max(0, prev - 1))}
+                  onPress={() =>
+                    setCurrentStep((prev) => Math.max(0, prev - 1))
+                  }
                 >
-                  <Icon name="arrow-back" size={18} color={theme.text} />
-                  <Text style={[styles.controlBtnText, { color: theme.text }]}>Previous</Text>
+                  <Icon name="arrow-back" size={17} color={theme.text} />
+                  <Text style={[styles.controlText, { color: theme.text }]}>
+                    Prev
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   testID={isLastStep ? 'final-verification-btn' : 'next-step-btn'}
                   style={[
                     styles.controlBtn,
+                    styles.controlBtnPrimary,
                     {
-                      backgroundColor: (isCurrentStepChecked || isLastStep) ? theme.accent : theme.surfaceAlt,
-                      opacity: (isCurrentStepChecked || isLastStep) ? 1 : 0.45,
+                      backgroundColor:
+                        isCurrentStepChecked || isLastStep
+                          ? BRAND
+                          : theme.subtleFill,
+                      opacity: isCurrentStepChecked || isLastStep ? 1 : 0.45,
                     },
                   ]}
                   disabled={!isCurrentStepChecked && !isLastStep}
@@ -944,203 +1045,226 @@ STRICT INSTRUCTIONS FOR RESPONSE:
                     if (isLastStep) {
                       handleFinalVerificationPress();
                     } else if (isCurrentStepChecked) {
-                      setCurrentStep(prev => Math.min(totalSteps - 1, prev + 1));
+                      setCurrentStep((prev) =>
+                        Math.min(totalSteps - 1, prev + 1),
+                      );
                     }
                   }}
                 >
                   <Text
                     style={[
-                      styles.controlBtnText,
-                      { color: (isCurrentStepChecked || isLastStep) ? '#FFFFFF' : theme.textSecondary },
+                      styles.controlText,
+                      {
+                        color:
+                          isCurrentStepChecked || isLastStep
+                            ? STUDIO_INK_DARK
+                            : theme.muted,
+                      },
                     ]}
                   >
-                    {isLastStep ? 'Final Verification' : 'Next Step'}
+                    {isLastStep ? 'Finish check' : 'Next Step'}
                   </Text>
                   <Icon
-                    name={isLastStep ? 'verified' : 'arrow-forward'}
-                    size={18}
-                    color={(isCurrentStepChecked || isLastStep) ? '#FFFFFF' : theme.textSecondary}
+                    name={isLastStep ? 'check' : 'arrow-forward'}
+                    size={17}
+                    color={
+                      isCurrentStepChecked || isLastStep
+                        ? STUDIO_INK_DARK
+                        : theme.muted
+                    }
                   />
                 </TouchableOpacity>
               </View>
-
-              {!isCurrentStepChecked && (
-                <View style={styles.stepNoticeRow}>
-                  <Icon name="info-outline" size={13} color={theme.accent} style={{ marginRight: 6 }} />
-                  <Text style={[styles.stepNoticeText, { color: theme.textSecondary }]}>
-                    {isLastStep
-                      ? 'Check the box above or tap Final Verification to complete and log this maintenance task.'
-                      : 'Confirm this step by checking the box above to proceed to the next step.'}
-                  </Text>
-                </View>
-              )}
             </View>
           ) : (
-            <View style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <Text style={[styles.activeStepInstructions, { color: theme.textSecondary }]}>
-                Step-by-step guidance is not available for this task. Ask VehiCare for assistance.
+            <View
+              style={[styles.stepSurface, { backgroundColor: theme.surface }]}
+            >
+              <Text
+                style={[styles.stepInstructions, { color: theme.textSecondary }]}
+              >
+                Step-by-step instructions are not available for this task. Ask Revy for guidance.
               </Text>
             </View>
           )}
 
-          {/* 6. FINAL VERIFICATION & OUTCOME SECTION (WHEN ON LAST STEP OR OPENED) */}
+          {/* Final Verification & Outcome */}
           {(isLastStep || showFinalVerification) && (
-            <View style={[styles.verificationCard, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
-              <View style={styles.verificationHeaderRow}>
-                <View style={[styles.verificationIconBox, { backgroundColor: theme.accentSoft }]}>
-                  <Icon name="verified" size={20} color={theme.accent} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.verificationTitle, { color: theme.text }]}>
-                    {completionCheck.title || 'FINAL VERIFICATION & RESULT'}
-                  </Text>
-                  <Text style={[styles.verificationSubtitle, { color: theme.textSecondary }]}>
-                    Confirm mechanical condition after completing all maintenance steps.
-                  </Text>
-                </View>
-              </View>
-
-              <Text style={[styles.verificationInstructions, { color: theme.textSecondary }]}>
+            <View
+              style={[styles.verifyBlock, { backgroundColor: theme.surface }]}
+            >
+              <Text style={[styles.stepEyebrow, { color: BRAND }]}>
+                FINAL CHECK
+              </Text>
+              <Text style={[styles.stepTitle, { color: theme.text }]}>
+                {completionCheck.title || 'Final verification'}
+              </Text>
+              <Text
+                style={[styles.stepInstructions, { color: theme.textSecondary }]}
+              >
                 {completionCheck.instructions}
               </Text>
 
-              <Text style={[styles.outcomeQuestionText, { color: theme.text }]}>
-                Did the issue improve / is the component operating normally?
+              <Text style={[styles.outcomeQ, { color: theme.text }]}>
+                Is the component operating normally now?
               </Text>
 
-              <View style={styles.outcomeBtnRow}>
+              <View style={styles.outcomeRow}>
                 <TouchableOpacity
                   style={[
-                    styles.outcomePill,
+                    styles.outcomeBtn,
                     {
-                      backgroundColor: outcomeStatus === 'success' ? 'rgba(50, 213, 131, 0.15)' : theme.surfaceAlt,
-                      borderColor: outcomeStatus === 'success' ? (theme.success || '#32D583') : theme.border,
+                      backgroundColor:
+                        outcomeStatus === 'success'
+                          ? limeColor
+                          : theme.background,
                     },
                   ]}
                   onPress={() => handleOutcomeSelect('success')}
                 >
-                  <Icon name="sentiment-very-satisfied" size={18} color={theme.success || '#32D583'} />
-                  <Text style={[styles.outcomePillText, { color: theme.text }]}>Yes, issue resolved</Text>
+                  <Text
+                    style={[
+                      styles.outcomeBtnText,
+                      {
+                        color:
+                          outcomeStatus === 'success'
+                            ? STUDIO_INK_DARK
+                            : theme.text,
+                      },
+                    ]}
+                  >
+                    Yes, issue resolved
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[
-                    styles.outcomePill,
+                    styles.outcomeBtn,
                     {
-                      backgroundColor: outcomeStatus === 'failure' ? 'rgba(255, 90, 95, 0.15)' : theme.surfaceAlt,
-                      borderColor: outcomeStatus === 'failure' ? '#FF5A5F' : theme.border,
+                      backgroundColor:
+                        outcomeStatus === 'failure'
+                          ? '#EF4444'
+                          : theme.background,
                     },
                   ]}
                   onPress={() => handleOutcomeSelect('failure')}
                 >
-                  <Icon name="sentiment-dissatisfied" size={18} color="#FF5A5F" />
-                  <Text style={[styles.outcomePillText, { color: theme.text }]}>No, issue remains</Text>
+                  <Text
+                    style={[
+                      styles.outcomeBtnText,
+                      {
+                        color:
+                          outcomeStatus === 'failure' ? '#FFFFFF' : theme.text,
+                      },
+                    ]}
+                  >
+                    Still persists
+                  </Text>
                 </TouchableOpacity>
               </View>
 
               {outcomeStatus === 'success' && (
-                <View style={styles.successCelebrationBox}>
-                  <View style={styles.successCelebrationHeader}>
-                    <Icon name="check-circle" size={22} color={theme.success || '#32D583'} />
-                    <Text style={[styles.successCelebrationTitle, { color: theme.success || '#32D583' }]}>
-                      Maintenance Verified & Logged!
-                    </Text>
-                  </View>
-                  <Text style={[styles.successCelebrationText, { color: theme.textSecondary }]}>
-                    {guide.outcomes?.success || 'Great job! This service task has been verified and permanently recorded in your vehicle maintenance history.'}
+                <View style={styles.outcomeResult}>
+                  <Text style={[styles.outcomeTitle, { color: limeColor }]}>
+                    Maintenance Verified & Completed!
+                  </Text>
+                  <Text
+                    style={[styles.outcomeSub, { color: theme.textSecondary }]}
+                  >
+                    {guide.outcomes?.success ||
+                      'Great work — this inspection has been recorded for your vehicle.'}
                   </Text>
                   <TouchableOpacity
-                    style={[styles.returnButton, { backgroundColor: theme.accent }]}
+                    style={[styles.fullPillBtn, { backgroundColor: paperBg }]}
                     onPress={() => navigation.goBack()}
                   >
-                    <Icon name="arrow-back" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.returnButtonText}>Back to Maintenance Overview</Text>
+                    <Text style={[styles.fullPillText, { color: paperInk }]}>
+                      Back to Maintenance
+                    </Text>
                   </TouchableOpacity>
                 </View>
               )}
 
               {outcomeStatus === 'failure' && (
-                <View style={styles.failureHelpBox}>
-                  <View style={styles.failureHelpHeader}>
-                    <Icon name="warning-amber" size={20} color="#FF5A5F" />
-                    <Text style={[styles.failureHelpTitle, { color: '#FF5A5F' }]}>
-                      Next Recommended Steps
-                    </Text>
-                  </View>
-                  <Text style={[styles.failureHelpText, { color: theme.textSecondary }]}>
-                    {guide.outcomes?.failure || 'Since the symptom persists, professional shop inspection is recommended to prevent secondary strain.'}
+                <View style={styles.outcomeResult}>
+                  <Text style={[styles.outcomeTitle, { color: '#EF4444' }]}>
+                    Shop inspection recommended
                   </Text>
-
-                  <View style={styles.failureActionsGroup}>
-                    <TouchableOpacity
-                      style={[styles.failureActionBtn, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-                      onPress={() => navigation.navigate('RepairShops')}
+                  <Text
+                    style={[styles.outcomeSub, { color: theme.textSecondary }]}
+                  >
+                    {guide.outcomes?.failure ||
+                      'Since the symptom persists, have a qualified mechanic inspect the component.'}
+                  </Text>
+                  <TouchableOpacity
+                    style={[styles.fullPillBtn, { backgroundColor: BRAND }]}
+                    onPress={() => navigation.navigate('RepairShops')}
+                  >
+                    <Text
+                      style={[styles.fullPillText, { color: STUDIO_INK_DARK }]}
                     >
-                      <Icon name="storefront" size={16} color={theme.text} style={{ marginRight: 6 }} />
-                      <Text style={[styles.failureActionBtnText, { color: theme.text }]}>
-                        Find Nearby Repair Shops
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[styles.markDoneSecondaryBtn, { borderColor: theme.border }]}
-                      onPress={handleMarkAsDone}
+                      Find nearby repair shops
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.textBtn}
+                    onPress={handleMarkAsDone}
+                  >
+                    <Text
+                      style={[styles.textBtnLabel, { color: theme.textSecondary }]}
                     >
-                      <Text style={[styles.markDoneSecondaryText, { color: theme.textSecondary }]}>
-                        {isDoneSaved ? 'Logged in Service History (Issue Unresolved)' : 'Log Inspection & Keep Issue Open'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+                      {isDoneSaved
+                        ? 'Inspection logged'
+                        : 'Log inspection & keep issue open'}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               )}
 
               {!outcomeStatus && (
                 <TouchableOpacity
                   style={[
-                    styles.markDoneBigBtn,
-                    { backgroundColor: isDoneSaved ? (theme.success || '#32D583') : theme.accent },
+                    styles.fullPillBtn,
+                    {
+                      backgroundColor: isDoneSaved ? limeColor : BRAND,
+                      marginTop: 14,
+                    },
                   ]}
-                  activeOpacity={0.85}
+                  activeOpacity={0.86}
                   onPress={handleMarkAsDone}
                 >
-                  <Icon name="check-circle" size={20} color="#FFFFFF" />
-                  <Text style={styles.markDoneBigBtnText}>
-                    {isDoneSaved ? 'Maintenance Logged!' : 'Mark Maintenance as Done'}
+                  <Text
+                    style={[styles.fullPillText, { color: STUDIO_INK_DARK }]}
+                  >
+                    {isDoneSaved ? 'Maintenance logged' : 'Mark task as done'}
                   </Text>
                 </TouchableOpacity>
               )}
             </View>
           )}
 
-          {/* 7. DIAGNOSTIC FINDINGS DETAILS (IF ATTACHED TO DIAGNOSIS) */}
+          {/* Linked Diagnostic Context */}
           {diagData.hasData && (
-            <View style={[styles.diagFindingCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={styles.diagFindingHeaderRow}>
-                <Icon name="medical-services" size={16} color={theme.accent} />
-                <Text style={[styles.diagFindingTitle, { color: theme.text }]}>LINKED DIAGNOSTIC EVIDENCE</Text>
-                {diagData.severity && (
-                  <View style={[styles.diagSeverityBadge, { backgroundColor: `${theme.accent}20` }]}>
-                    <Text style={[styles.diagSeverityText, { color: theme.accent }]}>
-                      {String(diagData.severity).toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {diagData.problem && (
-                <Text style={[styles.diagObservedText, { color: theme.text }]}>
-                  Reported Symptom: "{diagData.problem}"
+            <View
+              style={[styles.diagFooter, { borderTopColor: theme.border }]}
+            >
+              <Text style={[styles.subEyebrow, { color: theme.muted }]}>
+                DIAGNOSTIC FINDING & CAUSES
+              </Text>
+              {diagData.problem ? (
+                <Text style={[styles.diagProblem, { color: theme.text }]}>
+                  {diagData.problem}
                 </Text>
-              )}
-
-              {diagData.summary && (
-                <Text style={[styles.diagSummaryText, { color: theme.textSecondary }]}>
+              ) : null}
+              {diagData.summary ? (
+                <Text
+                  style={[styles.diagSummary, { color: theme.textSecondary }]}
+                >
                   {diagData.summary}
                 </Text>
-              )}
+              ) : null}
             </View>
           )}
-
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -1148,784 +1272,334 @@ STRICT INSTRUCTIONS FOR RESPONSE:
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingBottom: 60,
   },
-
-  /* 1. HEADER */
-  header: {
-    flexDirection: 'row',
+  emptyGuideState: {
+    flex: 1,
     alignItems: 'center',
-    paddingTop: 8,
-    marginBottom: 16,
+    justifyContent: 'center',
     gap: 12,
   },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
+  emptyGuideText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 15,
   },
-  headerTitleBox: {
-    flex: 1,
+  metaLine: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12.5,
+    marginBottom: 8,
   },
-  eyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 3,
-  },
-  guidePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  eyebrowText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-    letterSpacing: 0.6,
-  },
-  vehicleContextText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    flex: 1,
-  },
-  headerTitle: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 20,
-    lineHeight: 25,
-  },
-
-  /* 2. SUMMARY CARD */
-  summaryCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
+  whyText: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
     marginBottom: 16,
   },
-  summaryTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  summaryIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  summaryMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  sourceBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  sourceBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 8.5,
-    letterSpacing: 0.5,
-  },
-  metaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 3,
-  },
-  metaPillText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 10.5,
-  },
-  taskSummaryTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-    marginBottom: 6,
-  },
-  relatedProblemBox: {
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginBottom: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  relatedProblemText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11.5,
-    flex: 1,
-  },
-  whyItMattersSummary: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginBottom: 10,
-  },
-
-  /* PREREQUISITES COLLAPSIBLE BAR */
-  prereqToggleBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 4,
-  },
-  prereqToggleLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  prereqBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  prereqBadgeText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11.5,
-  },
-  prereqToggleRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  prereqToggleText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 11.5,
-  },
-  prereqsDetailsBox: {
-    marginTop: 10,
-    paddingTop: 10,
+  prereqWrap: {
     borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 20,
   },
-  prereqSection: {
-    marginBottom: 4,
-  },
-  prereqSubheading: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.6,
-    marginBottom: 6,
-  },
-  toolsChipsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  toolChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  toolChipText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11.5,
-  },
-  safetyBulletRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-    marginBottom: 4,
-  },
-  safetyBulletText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 17,
-    flex: 1,
-  },
-
-  /* 3. STEP NAVIGATION HEADER */
-  stepNavigationHeader: {
-    marginBottom: 14,
-  },
-  stepProgressRow: {
+  prereqHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    paddingVertical: 13,
   },
-  stepCounterText: {
-    fontFamily: 'Outfit-ExtraBold',
+  prereqTitle: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 14,
+  },
+  prereqBody: {
+    paddingBottom: 14,
+  },
+  subEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1,
+    marginBottom: 5,
+  },
+  prereqListText: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  prereqBullet: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 4,
   },
-  progressPercentText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11.5,
-  },
-  progressBarBg: {
-    height: 5,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginBottom: 10,
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  stepPillsScroll: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  stepIndicatorPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  stepIndicatorPillText: {
-    fontSize: 11.5,
-  },
-
-  /* 4. ACTIVE STEP CARD */
-  stepCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
+  progressWrap: {
     marginBottom: 18,
   },
-  stepHeaderRow: {
+  progressRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 8,
   },
-  stepNumberBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 6,
+  stepCounter: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
-  stepNumberBadgeText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.8,
+  progressPct: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12.5,
   },
-  stepCompletedBadge: {
+  progressTrack: {
+    height: 5,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  stepSurface: {
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 20,
+  },
+  stepTopMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    justifyContent: 'space-between',
+    marginBottom: 6,
   },
-  stepCompletedBadgeText: {
-    fontFamily: 'Inter-Bold',
+  stepEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 10.5,
+    letterSpacing: 1.1,
   },
-  activeStepTitle: {
-    fontFamily: 'Outfit-Bold',
+  stepDoneTag: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+  },
+  stepTitle: {
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 19,
-    lineHeight: 24,
-    marginBottom: 10,
+    letterSpacing: -0.4,
+    marginBottom: 8,
   },
-  activeStepInstructions: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13.5,
+  stepInstructions: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14,
     lineHeight: 21,
     marginBottom: 14,
   },
-  checkpointCallout: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
+  calloutStrip: {
+    borderLeftWidth: 3,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     marginBottom: 12,
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'flex-start',
   },
-  checkpointTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.6,
-    marginBottom: 3,
+  calloutLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1,
+    marginBottom: 4,
   },
-  checkpointBody: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12.5,
-    lineHeight: 18,
+  calloutBody: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
   },
-  warningCallout: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    marginBottom: 12,
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'flex-start',
+  clarifyWrap: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginVertical: 12,
   },
-  warningTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.6,
-    marginBottom: 3,
-  },
-  warningBody: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-
-  /* ============================================================== */
-  /* 5. ON-SCREEN AI STEP CLARIFICATION ASSISTANT                   */
-  /* ============================================================== */
-  aiClarificationContainer: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    marginTop: 6,
-    marginBottom: 14,
-  },
-  aiClarificationHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 10,
-  },
-  aiIconBubble: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  aiHeaderTagRow: {
+  clarifyToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2,
+    gap: 10,
+    paddingVertical: 12,
   },
-  aiClarificationTitle: {
-    fontFamily: 'Outfit-Bold',
+  clarifyTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 13.5,
   },
-  aiPoweredBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 5,
+  clarifySub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 1,
   },
-  aiPoweredBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 8,
-    letterSpacing: 0.5,
+  clarifyBody: {
+    paddingBottom: 14,
   },
-  aiClarificationSub: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    lineHeight: 15,
+  clarifyAnswer: {
+    borderRadius: 14,
+    padding: 13,
   },
-
-  /* QUICK PROMPTS */
-  quickPromptSectionTitle: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9.5,
-    letterSpacing: 0.5,
+  clarifyQuestion: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
     marginBottom: 6,
   },
-  quickChipsWrapper: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 10,
+  clarifyAnswerText: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
   },
-  quickPromptChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-    borderWidth: 1,
+  clarifyAgainBtn: {
+    marginTop: 10,
+    alignSelf: 'flex-start',
   },
-  quickPromptChipText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
+  clarifyAgainText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12.5,
   },
-
-  /* CUSTOM TEXT INPUT */
-  customInputRow: {
+  clarifyInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 2,
+    borderRadius: 999,
+    paddingLeft: 14,
+    paddingRight: 5,
+    paddingVertical: 5,
+    gap: 8,
   },
-  customTextInput: {
+  clarifyInput: {
     flex: 1,
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    paddingVertical: 7,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    paddingVertical: 6,
   },
-  sendClarificationBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+  clarifySendBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 6,
-  },
-
-  /* AI RESPONSE BOX */
-  aiAnswerCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-  },
-  aiAnswerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  aiAnswerUserQueryBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 6,
-  },
-  aiAnswerUserQueryText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-  },
-  aiAnswerTimestamp: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-  },
-  aiAnswerText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12.5,
-    lineHeight: 19,
-    marginBottom: 10,
-  },
-  aiAnswerFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(150, 150, 150, 0.2)',
-  },
-  aiAskAnotherBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  aiAskAnotherText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-  },
-  aiVerifiedChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  aiVerifiedText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
   },
   aiLoadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
-    paddingHorizontal: 4,
+    gap: 8,
+    marginTop: 10,
   },
   aiLoadingText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11.5,
-    flex: 1,
-  },
-  aiErrorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
   },
   aiErrorText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11.5,
-    flex: 1,
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12.5,
+    color: '#EF4444',
+    marginTop: 8,
   },
-
-  /* STEP COMPLETION ROW */
-  stepCheckRow: {
+  checkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
     gap: 10,
-    marginBottom: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 14,
+    marginBottom: 14,
   },
-  stepCheckLabel: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 13,
+  checkLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
+    flex: 1,
   },
-  stepControlsRow: {
+  controlsRow: {
     flexDirection: 'row',
     gap: 10,
   },
   controlBtn: {
     flex: 1,
+    height: 46,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'transparent',
     gap: 6,
   },
-  controlBtnText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 13,
+  controlBtnPrimary: {
+    flex: 1.4,
   },
-  stepNoticeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    paddingHorizontal: 4,
-  },
-  stepNoticeText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    flex: 1,
-  },
-
-  /* 6. VERIFICATION SECTION */
-  verificationCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 18,
-  },
-  verificationHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 8,
-  },
-  verificationIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  verificationTitle: {
-    fontFamily: 'Outfit-Bold',
+  controlText: {
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13.5,
-    letterSpacing: 0.6,
   },
-  verificationSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
+  verifyBlock: {
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 20,
   },
-  verificationInstructions: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginBottom: 12,
-  },
-  outcomeQuestionText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13.5,
-    marginBottom: 10,
-  },
-  outcomeBtnRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 12,
-  },
-  outcomePill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 6,
-  },
-  outcomePillText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11.5,
-  },
-  successCelebrationBox: {
-    marginTop: 10,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(50, 213, 131, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(50, 213, 131, 0.25)',
-  },
-  successCelebrationHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
-  },
-  successCelebrationTitle: {
-    fontFamily: 'Outfit-Bold',
+  outcomeQ: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
-  },
-  successCelebrationText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 17,
     marginBottom: 12,
   },
-  returnButton: {
+  outcomeRow: {
     flexDirection: 'row',
+    gap: 10,
+  },
+  outcomeBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-  },
-  returnButtonText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13,
-    color: '#FFFFFF',
-  },
-  failureHelpBox: {
-    marginTop: 10,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 90, 95, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 90, 95, 0.25)',
-  },
-  failureHelpHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
-  },
-  failureHelpTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13.5,
-  },
-  failureHelpText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 17,
-    marginBottom: 10,
-  },
-  failureActionsGroup: {
-    gap: 8,
-  },
-  failureActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
   },
-  failureActionBtnText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 12,
+  outcomeBtnText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
-  markDoneSecondaryBtn: {
-    paddingVertical: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
+  outcomeResult: {
+    marginTop: 16,
   },
-  markDoneSecondaryText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11.5,
-    textDecorationLine: 'underline',
+  outcomeTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15,
+    marginBottom: 5,
   },
-  markDoneBigBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 13,
-    borderRadius: 14,
-    gap: 8,
-    marginTop: 4,
-  },
-  markDoneBigBtnText: {
-    fontFamily: 'Outfit-Bold',
-    color: '#FFFFFF',
-    fontSize: 14,
-  },
-
-  /* 7. DIAGNOSTIC FINDINGS */
-  diagFindingCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
+  outcomeSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
     marginBottom: 14,
   },
-  diagFindingHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-  },
-  diagFindingTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11.5,
-    letterSpacing: 0.6,
-  },
-  diagSeverityBadge: {
-    marginLeft: 'auto',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  diagSeverityText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 9.5,
-    letterSpacing: 0.5,
-  },
-  diagObservedText: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  diagSummaryText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 17,
-  },
-
-  /* EMPTY GUIDE STATE */
-  emptyGuideState: {
-    flex: 1,
+  fullPillBtn: {
+    height: 48,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    paddingHorizontal: 18,
   },
-  emptyGuideText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
+  fullPillText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14,
+  },
+  textBtn: {
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+  },
+  textBtnLabel: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13,
+  },
+  diagFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 16,
+    marginTop: 4,
+  },
+  diagProblem: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
+    marginBottom: 5,
+  },
+  diagSummary: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
   },
 });
 

@@ -13,6 +13,10 @@ import {
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme } from '../theme/ThemeContext';
 import { useSidebar } from '../context/SidebarContext';
+import {
+  getDefaultCharacterSource,
+  resolveProfileImageSource,
+} from '../utils/profilePhoto';
 
 const UserAccountCard = ({
   username = 'Andrei Obligar',
@@ -130,42 +134,36 @@ const UserAccountCard = ({
     }
   };
 
-  const renderAvatar = (uri, name, size, textSize) => (
-    <View
-      style={[
-        styles.avatarBase,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: theme.surface,
-        },
-      ]}
-    >
-      {uri && !avatarLoadFailed ? (
+  const renderAvatar = (uri, name, size, textSize) => {
+    const resolvedSrc = avatarLoadFailed
+      ? getDefaultCharacterSource({ name, email })
+      : resolveProfileImageSource(uri || { name, email }, { fallbackToCharacter: true });
+
+    return (
+      <View
+        style={[
+          styles.avatarBase,
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: theme.accentSoft,
+          },
+        ]}
+      >
         <Image
-          source={{ uri }}
+          source={resolvedSrc}
           onError={() => setAvatarLoadFailed(true)}
           style={{
             width: size,
             height: size,
             borderRadius: size / 2,
           }}
+          resizeMode="cover"
         />
-      ) : (
-        <Text
-          style={[
-            styles.avatarText,
-            {
-              fontSize: textSize,
-            },
-          ]}
-        >
-          {name?.charAt(0)?.toUpperCase() || 'U'}
-        </Text>
-      )}
-    </View>
-  );
+      </View>
+    );
+  };
 
   return (
     <>
@@ -222,9 +220,15 @@ const UserAccountCard = ({
           onPress={closeModal}
         >
           <Pressable
-            style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            style={[styles.panel, { backgroundColor: isDark ? '#141419' : '#FFFFFF' }]}
             onPress={e => e.stopPropagation()}
           >
+            <View
+              style={[
+                styles.grabber,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(16,16,20,0.14)' },
+              ]}
+            />
             {/* =====================================================
                 HEADER
                 ===================================================== */}
@@ -304,7 +308,7 @@ const UserAccountCard = ({
               <Ionicons
                 name="chevron-forward"
                 size={18}
-                color="#F63B05"
+                color="#FF5D2E"
               />
             </TouchableOpacity>
 
@@ -339,7 +343,7 @@ const UserAccountCard = ({
               <Ionicons
                 name="chevron-forward"
                 size={18}
-                color="#F63B05"
+                color="#FF5D2E"
               />
             </TouchableOpacity>
 
@@ -374,7 +378,7 @@ const UserAccountCard = ({
               <Ionicons
                 name="chevron-forward"
                 size={18}
-                color="#F63B05"
+                color="#FF5D2E"
               />
             </TouchableOpacity>
 
@@ -406,11 +410,11 @@ const UserAccountCard = ({
                 value={isDark}
                 onValueChange={handleToggleDarkMode}
                 trackColor={{
-                  false: '#3A3A3A',
-                  true: '#F63B05',
+                  false: isDark ? '#3A3A44' : '#D1D5DB',
+                  true: '#FF5D2E',
                 }}
                 thumbColor="#FFFFFF"
-                ios_backgroundColor="#3A3A3A"
+                ios_backgroundColor={isDark ? '#3A3A44' : '#D1D5DB'}
               />
             </View>
 
@@ -504,15 +508,11 @@ const styles = StyleSheet.create({
   avatarBase: {
     alignItems: 'center',
     justifyContent: 'center',
-
-    backgroundColor: '#202020',
-
     overflow: 'hidden',
   },
 
   avatarText: {
-    color: '#FFFFFF',
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
   },
 
   userInfo: {
@@ -526,35 +526,30 @@ const styles = StyleSheet.create({
     flexShrink: 1,
 
     fontSize: 12,
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
   },
 
   email: {
     marginTop: 3,
 
     fontSize: 9,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
   },
 
   planBadge: {
     marginRight: 8,
 
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 3,
 
-    borderRadius: 5,
-
-    backgroundColor: 'rgba(246, 59, 5, 0.10)',
-
-    borderWidth: 1,
-    borderColor: 'rgba(246, 59, 5, 0.20)',
+    borderRadius: 999,
   },
 
   planText: {
-    color: '#F63B05',
+    color: '#FF5D2E',
 
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 7,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 7.5,
 
     letterSpacing: 0.5,
   },
@@ -569,20 +564,23 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
 
+  grabber: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+
   panel: {
     width: '100%',
 
     paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingTop: 12,
     paddingBottom: 34,
 
-    backgroundColor: '#151515',
-
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-
-    borderWidth: 1,
-    borderColor: '#292929',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
   },
 
   /* =============================================================
@@ -626,7 +624,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
 
-    backgroundColor: '#F63B05',
+    backgroundColor: '#FF5D2E',
   },
 
   headerHandle: {
@@ -646,7 +644,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
 
-    backgroundColor: 'rgba(246, 59, 5, 0.08)',
+    backgroundColor: 'rgba(255, 93, 46, 0.08)',
   },
 
   /* =============================================================
@@ -680,11 +678,8 @@ const styles = StyleSheet.create({
   },
 
   divider: {
-    height: 1,
-
+    height: StyleSheet.hairlineWidth,
     marginVertical: 14,
-
-    backgroundColor: '#292929',
   },
 
   /* =============================================================
@@ -711,7 +706,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
 
-    backgroundColor: 'rgba(246, 59, 5, 0.08)',
+    backgroundColor: 'rgba(255, 93, 46, 0.08)',
   },
 
   utilityTextContainer: {

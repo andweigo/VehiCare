@@ -9,11 +9,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Feather from 'react-native-vector-icons/Feather';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useLanguage } from '../context/LanguageContext';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
-import AIUsageDonut from './AIUsageDonut';
+import RevMascot from './RevMascot';
 
 const formatResetDate = (isoString) => {
   if (!isoString) return null;
@@ -21,7 +21,7 @@ const formatResetDate = (isoString) => {
     const d = new Date(isoString);
     if (isNaN(d.getTime())) return null;
     return d.toLocaleDateString('en-US', {
-      month: 'long',
+      month: 'short',
       day: 'numeric',
       year: 'numeric',
     });
@@ -47,52 +47,68 @@ const AIUsageDetailsModal = ({
   const isFree = plan === 'free';
   const isPremium = plan === 'premium';
 
-  const limit = typeof usage?.limit === 'number' ? usage.limit : (isPremium ? 100 : isGuest ? 5 : 20);
+  const limit =
+    typeof usage?.limit === 'number'
+      ? usage.limit
+      : isPremium
+      ? 100
+      : isGuest
+      ? 5
+      : 20;
   const used = typeof usage?.used === 'number' ? usage.used : 0;
-  const remaining = typeof usage?.remaining === 'number' ? usage.remaining : Math.max(0, limit - used);
+  const remaining =
+    typeof usage?.remaining === 'number'
+      ? usage.remaining
+      : Math.max(0, limit - used);
   const exhausted = Boolean(usage?.exhausted || remaining <= 0 || used >= limit);
-  const percentage = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const percentage =
+    limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
   const formattedDate = formatResetDate(usage?.reset_at);
+  const planLabel = isPremium ? 'PREMIUM' : isGuest ? 'GUEST' : 'FREE PLAN';
   const resetText = isGuest
-    ? 'Total Allowance • Does not reset monthly'
+    ? 'One-time guest allowance'
     : formattedDate
-    ? `Resets on ${formattedDate}`
+    ? `Resets ${formattedDate}`
     : 'Resets on the 1st of next month';
 
-  const contextualTip = (() => {
+  const statusNote = (() => {
     if (exhausted) {
       if (isGuest) {
-        return "You've used all 5 guest consultations. Create an account to get 20 monthly consultations.";
+        return 'Create a free account to unlock 20 monthly Revy consultations.';
       }
       if (isPremium) {
-        return `You've used all ${limit} premium consultations this period. Allowance resets on ${formattedDate || 'next billing cycle'}.`;
+        return `Monthly allowance reached. Resets ${formattedDate || 'next billing cycle'}.`;
       }
-      return `You've used all ${limit} consultations this month. Upgrade to Premium for 100 consultations or wait until ${formattedDate || 'next month'}.`;
+      return `Monthly allowance reached. Upgrade for 100/mo or wait until ${formattedDate || 'next month'}.`;
     }
-    if (percentage > 75) {
-      return "You're approaching your limit. Consider upgrading to Premium for 100 consultations/mo.";
+    if (percentage >= 80) {
+      return isPremium
+        ? 'Approaching your monthly Premium allowance.'
+        : 'Running low — upgrade to Premium for 100 monthly consultations.';
     }
-    if (percentage >= 50) {
-      return "You're halfway through your monthly allowance.";
-    }
-    return "You have plenty of consultations remaining.";
+    return resetText;
   })();
 
-  const planBadgeText = isPremium ? 'Premium Plan' : isGuest ? 'Guest Mode' : 'Free Plan';
-  const planBadgeColor = isPremium ? '#F59E0B' : (theme.accent || '#F63B05');
-  const badgeBg = isDark ? 'rgba(246, 59, 5, 0.15)' : '#FFF2EE';
+  const accent = theme.accent || BRAND;
+  const barColor = exhausted
+    ? '#EF4444'
+    : percentage >= 80
+    ? accent
+    : isDark
+    ? STUDIO_LIME
+    : '#16A34A';
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType="slide"
       statusBarTranslucent
       onRequestClose={onClose}
       testID="ai-usage-details-modal"
     >
-      <View style={styles.modalOverlay}>
+      <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
@@ -101,38 +117,34 @@ const AIUsageDetailsModal = ({
 
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardWrap}
+          style={styles.sheetWrap}
         >
           <View
             style={[
-              styles.modalCard,
+              styles.sheet,
               {
-                backgroundColor: theme?.glassSurfaceElevated || (isDark ? 'rgba(20, 21, 25, 0.94)' : '#18181B'),
-                borderColor: theme?.glassBorder || (isDark ? 'rgba(255, 255, 255, 0.14)' : '#2E2F35'),
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
               },
             ]}
           >
-            {/* TOP HEADER ROW: BADGE PILL + PLAN + CLOSE CIRCLE (X) */}
-            <View style={styles.headerRow}>
-              <View style={styles.badgeGroup}>
-                <View style={[styles.badgePill, { backgroundColor: badgeBg }]}>
-                  <Icon name="bolt" size={14} color="#F5501C" />
-                  <Text style={[styles.badgeText, { color: '#F5501C' }]}>
-                    CONSULTATION QUOTA
-                  </Text>
-                </View>
+            <View
+              style={[
+                styles.dragHandle,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(16,16,20,0.14)' },
+              ]}
+            />
 
-                <View
-                  style={[
-                    styles.planBadge,
-                    {
-                      backgroundColor: planBadgeColor + (isDark ? '20' : '15'),
-                      borderColor: planBadgeColor + (isDark ? '40' : '30'),
-                    },
-                  ]}
-                >
-                  <Text style={[styles.planBadgeText, { color: planBadgeColor }]}>
-                    {planBadgeText}
+            {/* Header — single eyebrow + title, no badge clutter */}
+            <View style={styles.headerRow}>
+              <View style={styles.headerLeft}>
+                <RevMascot pose={exhausted ? 'alert' : 'clear'} size={42} animated={false} />
+                <View style={styles.headerTextCol}>
+                  <Text style={[styles.eyebrow, { color: theme.muted }]}>
+                    REVY · {planLabel}
+                  </Text>
+                  <Text style={[styles.title, { color: theme.text }]}>
+                    Consultations
                   </Text>
                 </View>
               </View>
@@ -140,211 +152,153 @@ const AIUsageDetailsModal = ({
               <Pressable
                 onPress={onClose}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                style={[
-                  styles.closeCircleBtn,
-                  { backgroundColor: '#222226' },
-                ]}
+                style={[styles.closeBtn, { backgroundColor: theme.subtleFill }]}
                 testID="modal-close-button"
                 accessibilityLabel="Close dialog"
               >
-                <Icon name="close" size={16} color="#A1A1AA" />
+                <Icon name="close" size={18} color={theme.textSecondary} />
               </Pressable>
             </View>
 
-            {/* TITLE & RESET PERIOD */}
-            <View style={styles.titleContainer}>
-              <Text style={[styles.modalTitle, { color: '#FFFFFF' }]}>
-                AI Consultation Quota
-              </Text>
-              <Text style={[styles.modalSubtitle, { color: '#8E8E93' }]}>
-                {resetText}
+            {/* Hero remaining figure */}
+            <View style={styles.heroRow}>
+              <View style={styles.heroValueWrap}>
+                <Text
+                  style={[
+                    styles.heroNumber,
+                    { color: exhausted ? '#EF4444' : theme.text },
+                  ]}
+                >
+                  {remaining}
+                </Text>
+                <Text style={[styles.heroSuffix, { color: theme.textSecondary }]}>
+                  left of {limit}
+                </Text>
+              </View>
+              <Text style={[styles.heroPercent, { color: theme.muted }]}>
+                {percentage}% used
               </Text>
             </View>
 
-            {/* HAIRLINE DIVIDER */}
+            {/* Slim studio progress bar */}
             <View
-              style={[
-                styles.divider,
-                { backgroundColor: 'rgba(255, 255, 255, 0.08)' },
-              ]}
-            />
-
-            {/* HERO DONUT CHART */}
-            <View style={styles.donutHeroWrap}>
-              <AIUsageDonut
-                used={used}
-                limit={limit}
-                size={104}
-                strokeWidth={9}
-                isExhausted={exhausted}
-                activeColor="#F5501C"
-                trackColor="rgba(255, 255, 255, 0.12)"
-                textColor="#FFFFFF"
-                testID="modal-donut-chart"
+              style={[styles.progressTrack, { backgroundColor: theme.subtleFill }]}
+              testID="modal-progress-bar-container"
+            >
+              <View
+                testID="modal-progress-fill"
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${Math.min(100, Math.max(used > 0 ? 4 : 0, percentage))}%`,
+                    backgroundColor: barColor,
+                  },
+                ]}
               />
             </View>
 
-            {/* FULL-WIDTH 3-METRIC GRID */}
-            <View style={styles.metricsRow}>
-              <View
-                style={[
-                  styles.metricCard,
-                  {
-                    backgroundColor: '#1C1C1F',
-                    borderColor: 'rgba(255, 255, 255, 0.08)',
-                  },
-                ]}
-              >
-                <Text style={[styles.metricLabel, { color: '#8E8E93' }]}>Used</Text>
-                <Text style={[styles.metricValue, { color: '#FFFFFF' }]}>{used}</Text>
+            {/* Open hairline 3-column metrics strip (no boxed cards) */}
+            <View
+              style={[
+                styles.statsStrip,
+                {
+                  borderTopColor: theme.border,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+            >
+              <View style={styles.statCell}>
+                <Text style={[styles.statLabel, { color: theme.muted }]}>USED</Text>
+                <Text style={[styles.statValue, { color: theme.text }]}>{used}</Text>
               </View>
-
-              <View
-                style={[
-                  styles.metricCard,
-                  {
-                    backgroundColor: '#1C1C1F',
-                    borderColor: 'rgba(255, 255, 255, 0.08)',
-                  },
-                ]}
-              >
-                <Text style={[styles.metricLabel, { color: '#8E8E93' }]}>Remaining</Text>
+              <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+              <View style={styles.statCell}>
+                <Text style={[styles.statLabel, { color: theme.muted }]}>REMAINING</Text>
                 <Text
                   style={[
-                    styles.metricValue,
-                    { color: exhausted ? '#EF4444' : '#10B981' },
+                    styles.statValue,
+                    { color: exhausted ? '#EF4444' : isDark ? STUDIO_LIME : '#16A34A' },
                   ]}
                 >
                   {remaining}
                 </Text>
               </View>
-
-              <View
-                style={[
-                  styles.metricCard,
-                  {
-                    backgroundColor: '#1C1C1F',
-                    borderColor: 'rgba(255, 255, 255, 0.08)',
-                  },
-                ]}
-              >
-                <Text style={[styles.metricLabel, { color: '#8E8E93' }]}>Allowance</Text>
-                <Text style={[styles.metricValue, { color: '#FFFFFF' }]}>{limit}</Text>
+              <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+              <View style={styles.statCell}>
+                <Text style={[styles.statLabel, { color: theme.muted }]}>LIMIT</Text>
+                <Text style={[styles.statValue, { color: theme.text }]}>{limit}</Text>
               </View>
             </View>
 
-            {/* VISUALLY HIDDEN PROGRESS BAR PRESERVING TEST SUITE SELECTORS */}
-            <View style={styles.hiddenTestContainer} testID="modal-progress-bar-container">
-              <View
-                testID="modal-progress-fill"
-                style={[
-                  styles.modalProgressFill,
-                  {
-                    width: `${Math.min(100, Math.max(used > 0 ? 3 : 0, percentage))}%`,
-                  },
-                ]}
-              />
-            </View>
+            {/* Single quiet status / reset line */}
+            <Text style={[styles.statusNote, { color: theme.textSecondary }]}>
+              {statusNote}
+            </Text>
 
-            {/* CONTEXTUAL INSIGHT BANNER */}
-            <View
-              style={[
-                styles.tipCard,
-                {
-                  backgroundColor: exhausted ? 'rgba(239, 68, 68, 0.12)' : 'rgba(246, 59, 5, 0.10)',
-                  borderColor: exhausted ? 'rgba(239, 68, 68, 0.3)' : 'rgba(246, 59, 5, 0.25)',
-                },
-              ]}
-            >
-              <Feather
-                name={exhausted ? 'alert-triangle' : 'info'}
-                size={16}
-                color={exhausted ? '#EF4444' : '#F5501C'}
-                style={styles.tipIcon}
-              />
-              <Text style={[styles.tipText, { color: '#FFFFFF' }]}>
-                {contextualTip}
-              </Text>
-            </View>
-
-            {/* CTA ACTION BUTTONS */}
-            <View style={styles.actionsContainer}>
+            {/* Actions */}
+            <View style={styles.actionsWrap}>
               {isGuest ? (
                 <>
                   <TouchableOpacity
-                    style={[styles.primaryButton, { backgroundColor: '#F5501C' }]}
-                    activeOpacity={0.85}
+                    style={[styles.primaryBtn, { backgroundColor: accent }]}
+                    activeOpacity={0.86}
                     onPress={() => {
                       onClose?.();
                       onCreateAccount?.();
                     }}
                     testID="create-account-button"
                   >
-                    <Feather name="user-plus" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.primaryButtonText}>
+                    <Text style={styles.primaryBtnText}>
                       {t('createFreeAccount', 'Create Free Account (20/mo)')}
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[
-                      styles.secondaryButton,
-                      {
-                        backgroundColor: '#1C1C1F',
-                        borderColor: '#2B2B30',
-                      },
-                    ]}
-                    activeOpacity={0.85}
+                    style={[styles.ghostBtn, { backgroundColor: theme.subtleFill }]}
+                    activeOpacity={0.82}
                     onPress={() => {
                       onClose?.();
                       onSignIn?.();
                     }}
                   >
-                    <Text style={[styles.secondaryButtonText, { color: '#FFFFFF' }]}>
-                      {t('signIn', 'Sign In to Existing Account')}
+                    <Text style={[styles.ghostBtnText, { color: theme.text }]}>
+                      {t('signIn', 'Sign In')}
                     </Text>
                   </TouchableOpacity>
                 </>
               ) : isFree ? (
                 <>
                   <TouchableOpacity
-                    style={[styles.primaryButton, { backgroundColor: '#F5501C' }]}
-                    activeOpacity={0.85}
+                    style={[styles.primaryBtn, { backgroundColor: accent }]}
+                    activeOpacity={0.86}
                     onPress={() => {
                       onClose?.();
                       onUpgrade?.();
                     }}
                     testID="upgrade-premium-button"
                   >
-                    <Icon name="star" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.primaryButtonText}>
-                      {t('upgradeToPremium', 'Upgrade to Premium (100/mo)')}
+                    <Text style={styles.primaryBtnText}>
+                      {t('upgradeToPremium', 'Upgrade to Premium · 100/mo')}
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[
-                      styles.secondaryButton,
-                      {
-                        backgroundColor: '#1C1C1F',
-                        borderColor: '#2B2B30',
-                      },
-                    ]}
-                    activeOpacity={0.85}
+                    style={styles.textDismissBtn}
+                    activeOpacity={0.75}
                     onPress={onClose}
                   >
-                    <Text style={[styles.secondaryButtonText, { color: '#8E8E93' }]}>
+                    <Text style={[styles.textDismissLabel, { color: theme.textSecondary }]}>
                       {t('close', 'Done')}
                     </Text>
                   </TouchableOpacity>
                 </>
               ) : (
                 <TouchableOpacity
-                  style={[styles.primaryButton, { backgroundColor: '#F5501C' }]}
-                  activeOpacity={0.85}
+                  style={[styles.primaryBtn, { backgroundColor: accent }]}
+                  activeOpacity={0.86}
                   onPress={onClose}
                 >
-                  <Text style={styles.primaryButtonText}>{t('close', 'Done')}</Text>
+                  <Text style={styles.primaryBtnText}>{t('close', 'Done')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -356,176 +310,166 @@ const AIUsageDetailsModal = ({
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.68)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'flex-end',
   },
-  keyboardWrap: {
+  sheetWrap: {
     width: '100%',
-    maxWidth: 460,
-    alignItems: 'center',
   },
-  modalCard: {
+  sheet: {
     width: '100%',
-    borderRadius: 24,
-    borderWidth: 1,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 22,
-    paddingVertical: 22,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.28,
-    shadowRadius: 24,
-    elevation: 12,
+    paddingTop: 12,
+    paddingBottom: 30,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 18,
   },
   headerRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 22,
   },
-  badgeGroup: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
+    gap: 12,
+    flex: 1,
   },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 4.5,
-    borderRadius: 999,
-    gap: 5,
+  headerTextCol: {
+    flex: 1,
   },
-  badgeText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.8,
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 2,
   },
-  planBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 8,
-    borderWidth: 1,
+  title: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 22,
+    letterSpacing: -0.5,
   },
-  planBadgeText: {
-    fontSize: 10.5,
-    fontFamily: 'Inter-SemiBold',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  closeCircleBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  titleContainer: {
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     marginBottom: 12,
   },
-  modalTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 19,
-    letterSpacing: -0.3,
-    marginBottom: 3,
-  },
-  modalSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-  },
-  divider: {
-    height: 1,
-    marginBottom: 16,
-  },
-  donutHeroWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    marginBottom: 16,
-  },
-  metricsRow: {
+  heroValueWrap: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 18,
-    width: '100%',
+    alignItems: 'baseline',
+    gap: 8,
   },
-  metricCard: {
-    flex: 1,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+  heroNumber: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 42,
+    letterSpacing: -1.6,
+    lineHeight: 46,
   },
-  metricLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 10.5,
-    marginBottom: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+  heroSuffix: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 15,
   },
-  metricValue: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-  },
-  hiddenTestContainer: {
-    height: 0,
-    opacity: 0,
-    overflow: 'hidden',
-  },
-  modalProgressFill: {
-    height: '100%',
-  },
-  tipCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 18,
-    gap: 10,
-  },
-  tipIcon: {
-    marginTop: 1,
-  },
-  tipText: {
-    flex: 1,
-    fontFamily: 'Inter-Medium',
+  heroPercent: {
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 12.5,
-    lineHeight: 18,
   },
-  actionsContainer: {
+  progressTrack: {
+    height: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+    width: '100%',
+    marginBottom: 22,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  statsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+    marginBottom: 16,
+  },
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 28,
+  },
+  statLabel: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 10,
+    letterSpacing: 0.9,
+    marginBottom: 4,
+  },
+  statValue: {
+    fontFamily: 'Inter_24pt-SemiBold',
+    fontSize: 18,
+    letterSpacing: -0.3,
+  },
+  statusNote: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 22,
+  },
+  actionsWrap: {
     gap: 10,
   },
-  primaryButton: {
-    height: 48,
-    borderRadius: 14,
-    flexDirection: 'row',
-    justifyContent: 'center',
+  primaryBtn: {
+    height: 52,
+    borderRadius: 999,
     alignItems: 'center',
-    paddingHorizontal: 16,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
   },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontFamily: 'Outfit-Bold',
+  primaryBtnText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
+    color: STUDIO_INK_DARK,
+    letterSpacing: -0.2,
+  },
+  ghostBtn: {
+    height: 48,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  ghostBtnText: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
   },
-  secondaryButton: {
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1,
-    justifyContent: 'center',
+  textDismissBtn: {
+    height: 40,
     alignItems: 'center',
-    paddingHorizontal: 16,
+    justifyContent: 'center',
   },
-  secondaryButtonText: {
-    fontFamily: 'Outfit-Bold',
+  textDismissLabel: {
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 13.5,
   },
 });

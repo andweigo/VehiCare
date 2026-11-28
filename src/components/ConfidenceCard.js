@@ -1,20 +1,29 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialIcons';
+import { BRAND, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const ConfidenceCard = ({ confidence }) => {
+const ConfidenceCard = React.memo(({ confidence }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
 
   if (!confidence) return null;
 
-  const score = typeof confidence === 'object' && confidence.score !== undefined
-    ? Math.max(0, Math.min(100, Number(confidence.score) || 0))
-    : (typeof confidence === 'string'
-      ? (confidence.toUpperCase() === 'HIGH' ? 85 : confidence.toUpperCase() === 'MEDIUM' ? 65 : 40)
-      : 75);
+  const score =
+    typeof confidence === 'object' && confidence.score !== undefined
+      ? Math.max(0, Math.min(100, Number(confidence.score) || 0))
+      : typeof confidence === 'string'
+      ? confidence.toUpperCase() === 'HIGH'
+        ? 85
+        : confidence.toUpperCase() === 'MEDIUM'
+        ? 65
+        : 40
+      : 75;
 
-  const rawLevel = typeof confidence === 'object' ? (confidence.level || 'MEDIUM') : String(confidence);
+  const rawLevel =
+    typeof confidence === 'object'
+      ? confidence.level || 'MEDIUM'
+      : String(confidence);
   const levelStr = String(rawLevel).toUpperCase();
 
   const level =
@@ -22,105 +31,93 @@ const ConfidenceCard = ({ confidence }) => {
       ? 'Very High'
       : levelStr === 'HIGH'
       ? 'High'
-      : (levelStr === 'MEDIUM' || levelStr === 'MODERATE')
+      : levelStr === 'MEDIUM' || levelStr === 'MODERATE'
       ? 'Moderate'
       : levelStr === 'LOW'
       ? 'Low'
       : 'Limited';
 
-  const reason = typeof confidence === 'object' && confidence.reason
-    ? confidence.reason
-    : 'Confidence is based on the information provided by the user.';
+  const reason =
+    typeof confidence === 'object' && confidence.reason
+      ? confidence.reason
+      : 'Based on the symptoms and vehicle details shared with Revy.';
+
+  const barColor =
+    score >= 75 ? (isDark ? STUDIO_LIME : '#16A34A') : theme.accent || BRAND;
 
   return (
-    <View style={[styles.confidenceCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-      <View style={styles.confidenceHeader}>
-        <View>
-          <Text style={[styles.sectionEyebrow, { color: theme.accent }]}>AI ASSESSMENT</Text>
-          <Text style={[styles.confidenceTitle, { color: theme.text }]}>{level} confidence</Text>
+    <View style={[styles.block, { backgroundColor: theme.surface }]}>
+      <View style={styles.headerRow}>
+        <View style={styles.leftCol}>
+          <Text style={[styles.eyebrow, { color: theme.muted }]}>
+            REVY CONFIDENCE
+          </Text>
+          <Text style={[styles.title, { color: theme.text }]}>
+            {level} certainty
+          </Text>
         </View>
-
-        <View style={[styles.confidenceScore, { backgroundColor: theme.accentSoft }]}>
-          <Text style={[styles.confidenceScoreText, { color: theme.accent }]}>{score}%</Text>
-        </View>
+        <Text style={[styles.score, { color: barColor }]}>{score}%</Text>
       </View>
 
-      <View style={[styles.confidenceTrack, { backgroundColor: theme.surfaceAlt }]}>
-        <View style={[styles.confidenceFill, { width: `${score}%`, backgroundColor: theme.accent }]} />
+      <View style={[styles.track, { backgroundColor: theme.subtleFill }]}>
+        <View
+          style={[styles.fill, { width: `${score}%`, backgroundColor: barColor }]}
+        />
       </View>
 
-      <Text style={[styles.confidenceReason, { color: theme.textSecondary }]}>{reason}</Text>
-
-      <View style={styles.confidenceDisclaimer}>
-        <Icon name="info-outline" size={14} color={theme.textSecondary} />
-        <Text style={[styles.confidenceDisclaimerText, { color: theme.textSecondary }]}>
-          This reflects AI assessment confidence, not a guaranteed diagnosis.
-        </Text>
-      </View>
+      <Text style={[styles.reason, { color: theme.textSecondary }]}>
+        {reason}
+      </Text>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
-  confidenceCard: {
-    borderWidth: 1,
-    borderRadius: 20,
+  block: {
+    borderRadius: 18,
     padding: 16,
-    marginBottom: 18,
+    marginBottom: 20,
   },
-  confidenceHeader: {
+  headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
+    gap: 12,
   },
-  sectionEyebrow: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 8,
-    letterSpacing: 1.4,
-  },
-  confidenceTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 17,
-    marginTop: 4,
-  },
-  confidenceScore: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  confidenceScoreText: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 17,
-  },
-  confidenceTrack: {
-    height: 7,
-    borderRadius: 7,
-    overflow: 'hidden',
-    marginTop: 14,
-  },
-  confidenceFill: {
-    height: '100%',
-    borderRadius: 7,
-  },
-  confidenceReason: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    lineHeight: 17,
-    marginTop: 11,
-  },
-  confidenceDisclaimer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginTop: 12,
-    gap: 6,
-  },
-  confidenceDisclaimerText: {
+  leftCol: {
     flex: 1,
-    fontFamily: 'Inter-Regular',
-    fontSize: 8,
-    lineHeight: 13,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 3,
+  },
+  title: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 16,
+    letterSpacing: -0.25,
+  },
+  score: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 24,
+    letterSpacing: -0.8,
+  },
+  track: {
+    height: 5,
+    borderRadius: 999,
+    overflow: 'hidden',
+    marginTop: 12,
+  },
+  fill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  reason: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: 10,
   },
 });
 

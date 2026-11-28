@@ -42,8 +42,11 @@ import CustomToast from '../components/CustomToast';
 import DiagnosisLimitModal from '../components/DiagnosisLimitModal';
 import DiagnosticResultModal from '../components/DiagnosticResultModal';
 import NearbyShopsModal from '../components/NearbyShopsModal';
+import RevMascot from '../components/RevMascot';
+import RevyPromptBar from '../components/RevyPromptBar';
 import VideoPlayerModal from '../components/VideoPlayerModal';
 import VoiceMessagePlayer from '../components/VoiceMessagePlayer';
+import { STUDIO_INK_DARK, STUDIO_PAPER } from '../theme/colors';
 import { vehicleApi } from '../api/vehicleApi';
 import { fetchAIUsageStats } from '../services/aiUsageService';
 import activityService from '../services/activity.service';
@@ -559,6 +562,12 @@ export default function AskVehiCareScreen({
     closeDetailsModal: closeUsageDetailsModal,
     feedbackNotice,
   } = useAIUsage();
+  const isPremium = Boolean(
+    usage?.plan === 'premium' ||
+    user?.subscription === 'premium' ||
+    user?.is_premium ||
+    user?.plan === 'premium'
+  );
 
   /*
   |--------------------------------------------------------------------------
@@ -622,6 +631,7 @@ export default function AskVehiCareScreen({
   */
 
   const [isSendingLocally, setIsSendingLocally] = useState(false);
+  const [promptEffort, setPromptEffort] = useState('Balanced');
   const [isRecording, setIsRecording] = useState(false);
   const [guestUsageCount, setGuestUsageCount] = useState(0);
   const [showSignInLimitModal, setShowSignInLimitModal] = useState(false);
@@ -1244,13 +1254,6 @@ export default function AskVehiCareScreen({
       return;
     }
 
-    const isPremium = Boolean(
-      usage?.plan === 'premium' ||
-      user?.subscription === 'premium' ||
-      user?.is_premium ||
-      user?.plan === 'premium'
-    );
-
     if (!isPremium && selectableVehicles.length >= 1) {
       setVehicleLimitToast({
         visible: true,
@@ -1624,12 +1627,22 @@ export default function AskVehiCareScreen({
       minute: '2-digit',
     });
 
+    const rawRequestedEffort = String(promptEffort || '').toLowerCase();
+    const normalizedEffort = !isAuthenticated
+      ? 'quick'
+      : rawRequestedEffort === 'deep' && !isPremium
+      ? 'balanced'
+      : ['quick', 'balanced', 'deep'].includes(rawRequestedEffort)
+      ? rawRequestedEffort
+      : 'balanced';
+
     const userMessage = {
       id: `user-${Date.now()}`,
       role: 'user',
       sender: 'user',
       text: trimmed,
       message: trimmed,
+      analysisDepth: normalizedEffort,
       audioUri: currentAudio?.uri || null,
       imageUri: currentImage?.uri || null,
       videoUri: currentVideo?.uri || null,
@@ -1792,6 +1805,7 @@ export default function AskVehiCareScreen({
         symptoms: activeSymptoms,
         root_symptom: rootComplaint,
         language: language || 'en',
+        analysis_depth: normalizedEffort,
         input_type: currentAudio ? 'audio' : currentVideo ? 'video' : currentImage ? 'image' : 'text',
         video_duration: currentVideo?.durationSec || 0,
         audio_duration: currentAudio?.durationSec || 0,
@@ -2302,140 +2316,64 @@ export default function AskVehiCareScreen({
         style={[
           styles.header,
           {
-            borderBottomColor:
-              theme.border,
+            borderBottomColor: theme.border,
           },
         ]}
       >
         <Pressable
-          style={[
-            styles.backButton,
-            {
-              backgroundColor:
-                theme.surfaceAlt,
-            },
-          ]}
-          onPress={() =>
-            navigation?.goBack()
-          }
+          style={styles.backButton}
+          onPress={() => navigation?.goBack()}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Ionicons
-            name="chevron-back"
-            size={22}
-            color={theme.text}
-          />
+          <Ionicons name="chevron-back" size={23} color={theme.text} />
         </Pressable>
 
-        <View
-          style={styles.headerCenter}
-        >
-          <View
-            style={
-              styles.headerTitleRow
-            }
-          >
-            <Text
-              style={[
-                styles.headerTitle,
-                {
-                  color: theme.text,
-                },
-              ]}
-            >
-              VehiCare
-            </Text>
-
-            <View
-              style={[
-                styles.aiBadge,
-                {
-                  backgroundColor:
-                    theme.surfaceAlt,
-                  borderColor:
-                    theme.border,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.aiBadgeDot,
-                  {
-                    backgroundColor:
-                      theme.accent,
-                  },
-                ]}
-              />
-
-              <Text
-                style={[
-                  styles.aiBadgeText,
-                  {
-                    color:
-                      theme.accent,
-                  },
-                ]}
-              >
-                AI
-              </Text>
-            </View>
-          </View>
-
-          <Text
-            style={[
-              styles.headerSubtitle,
-              {
-                color:
-                  theme.textSecondary,
-              },
-            ]}
-            numberOfLines={1}
-          >
-            {t('askVehiCareSubtitle', 'Your intelligent vehicle assistant')}
+        <Pressable style={styles.headerCenter} onPress={handleVehicleToggle}>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>
+            Revy
           </Text>
-        </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }}>
+            <Text
+              style={[styles.headerSubtitle, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              {vehicleName}
+            </Text>
+            <Ionicons
+              name={showVehicleDropdown ? 'chevron-up' : 'chevron-down'}
+              size={13}
+              color={theme.textSecondary}
+            />
+          </View>
+        </Pressable>
 
-        {/* TOP RIGHT ACTION ROW: NEW CHAT (PEN ICON) + SIDEBAR TOGGLE */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Pressable
             style={({ pressed }) => [
               styles.headerIconButton,
-              {
-                backgroundColor: theme.surfaceAlt,
-                borderColor: theme.border,
-              },
+              { backgroundColor: 'transparent', borderColor: 'transparent' },
               pressed && styles.headerButtonPressed,
             ]}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             onPress={handleNewChatPress}
             accessibilityRole="button"
             accessibilityLabel="Start New Chat"
           >
-            <Ionicons
-              name="create-outline"
-              size={20}
-              color={theme.accent || '#F63B05'}
-            />
+            <Ionicons name="create-outline" size={20} color={theme.textSecondary} />
           </Pressable>
 
           <Pressable
             style={({ pressed }) => [
               styles.headerMenuButton,
-              {
-                backgroundColor: theme.surfaceAlt,
-                borderColor: theme.border,
-              },
+              { backgroundColor: 'transparent', borderColor: 'transparent' },
               pressed && styles.headerButtonPressed,
             ]}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             onPress={() => openSidebar()}
             accessibilityRole="button"
             accessibilityLabel="Open Sidebar Menu"
           >
-            <MaterialIcons
-              name="menu"
-              size={22}
-              color={theme.text}
-            />
+            <MaterialIcons name="menu" size={21} color={theme.text} />
           </Pressable>
         </View>
       </View>
@@ -2447,99 +2385,66 @@ export default function AskVehiCareScreen({
           style={[
             styles.feedbackBanner,
             {
-              backgroundColor: isDark ? 'rgba(246, 59, 5, 0.12)' : '#FFF2EE',
-              borderColor: isDark ? 'rgba(246, 59, 5, 0.35)' : '#FDD8D0',
+              backgroundColor: isDark ? 'rgba(255, 93, 46, 0.12)' : '#FFF2EE',
+              borderColor: isDark ? 'rgba(255, 93, 46, 0.35)' : '#FDD8D0',
             },
           ]}
         >
-          <Feather name="check-circle" size={14} color={theme.accent || '#F63B05'} />
-          <Text style={[styles.feedbackBannerText, { color: theme.accent || '#F63B05' }]}>
+          <Feather name="check-circle" size={14} color={theme.accent || '#FF5D2E'} />
+          <Text style={[styles.feedbackBannerText, { color: theme.accent || '#FF5D2E' }]}>
             {feedbackNotice}
           </Text>
         </View>
       )}
 
-      {/* ==================================================
-          VEHICLE SELECTOR BAR (TIER 2)
-      ================================================== */}
-
-      <View
-        style={[
-          styles.vehicleSubBarContainer,
-          {
-            backgroundColor: theme.background,
-            borderBottomColor: theme.border,
-          },
-        ]}
-      >
-        <Pressable
-          style={[
-            styles.vehicleSubBar,
-            {
-              backgroundColor: theme.surfaceAlt,
-              borderColor: theme.border,
-            },
-          ]}
-          onPress={handleVehicleToggle}
-        >
-          <View style={styles.vehicleSubBarLeft}>
-            <MaterialIcons
-              name={getVehicleIconConfig(vehicleProfile).name}
-              size={17}
-              color={theme.accent}
-            />
-            <Text style={[styles.vehicleSubBarLabel, { color: theme.textSecondary }]}>
-              Active Vehicle:
-            </Text>
-            <Text style={[styles.vehicleSubBarTitle, { color: theme.text }]} numberOfLines={1}>
-              {vehicleName}
-            </Text>
-          </View>
-
-          <Ionicons
-            name={showVehicleDropdown ? 'chevron-up' : 'chevron-down'}
-            size={16}
-            color={theme.textSecondary}
-          />
-        </Pressable>
-
-      </View>
-
-      {/* VEHICLE SELECTION MODAL DROPDOWN */}
+      {/* VEHICLE SELECTION BOTTOM SHEET */}
       <Modal
         visible={showVehicleDropdown}
         transparent
-        animationType="fade"
+        animationType="slide"
+        statusBarTranslucent
         onRequestClose={() => setShowVehicleDropdown(false)}
       >
-        <TouchableOpacity
-          style={styles.dropdownModalBackdrop}
-          activeOpacity={1}
-          onPress={() => setShowVehicleDropdown(false)}
-        >
+        <View style={styles.studioSheetOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowVehicleDropdown(false)}
+          />
           <View
             style={[
-              styles.vehicleDropdownModal,
+              styles.studioSheet,
               {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                top: insets.top + (Platform.OS === 'ios' ? 104 : 96),
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
               },
             ]}
-            onStartShouldSetResponder={() => true}
           >
-            <Text
+            <View
               style={[
-                styles.dropdownLabel,
-                { color: theme.textSecondary },
+                styles.studioDragHandle,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(16,16,20,0.14)' },
               ]}
-            >
-              DIAGNOSTIC VEHICLE
-            </Text>
+            />
+            <View style={styles.studioSheetHeader}>
+              <View>
+                <Text style={[styles.studioSheetEyebrow, { color: theme.muted }]}>
+                  ACTIVE GARAGE
+                </Text>
+                <Text style={[styles.studioSheetTitle, { color: theme.text }]}>
+                  Switch vehicle
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setShowVehicleDropdown(false)}
+                style={[styles.studioSheetCloseBtn, { backgroundColor: theme.subtleFill }]}
+              >
+                <Ionicons name="close" size={18} color={theme.textSecondary} />
+              </Pressable>
+            </View>
 
             {isAuthenticated && selectableVehicles.length > 0 ? (
               <ScrollView
-                style={styles.vehicleList}
+                style={styles.studioSheetList}
                 nestedScrollEnabled
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
@@ -2552,193 +2457,105 @@ export default function AskVehiCareScreen({
                   return (
                     <TouchableOpacity
                       key={vehicle.id}
-                      activeOpacity={0.75}
+                      activeOpacity={0.78}
                       style={[
-                        styles.vehicleOption,
-                        {
-                          backgroundColor: isActive ? theme.surfaceAlt : 'transparent',
-                          borderColor: isActive ? theme.border : 'transparent',
-                        },
+                        styles.studioVehicleRow,
+                        { borderBottomColor: theme.border },
                       ]}
                       onPress={() => handleVehicleSelect(vehicle)}
                     >
                       <View
                         style={[
-                          styles.vehicleOptionIcon,
+                          styles.studioVehicleIcon,
                           {
                             backgroundColor: isActive
-                              ? theme.accent + '18'
-                              : theme.surfaceAlt,
+                              ? theme.accent + '1A'
+                              : theme.surface,
                           },
                         ]}
                       >
                         <MaterialIcons
                           name={getVehicleIconConfig(vehicle).name}
-                          size={18}
+                          size={20}
                           color={isActive ? theme.accent : theme.textSecondary}
                         />
                       </View>
 
                       <View style={styles.vehicleOptionInfo}>
                         <Text
-                          style={[
-                            styles.vehicleOptionName,
-                            { color: theme.text },
-                          ]}
+                          style={[styles.studioVehicleName, { color: theme.text }]}
                           numberOfLines={1}
                         >
                           {getVehicleDisplayName(vehicle, 'Vehicle')}
                         </Text>
-
                         <Text
-                          style={[
-                            styles.vehicleOptionDetails,
-                            { color: theme.textSecondary },
-                          ]}
+                          style={[styles.studioVehicleSub, { color: theme.textSecondary }]}
                           numberOfLines={1}
                         >
-                          {getVehicleDisplayDetails(
-                            vehicle,
-                            'Vehicle details unavailable',
-                          )}
+                          {getVehicleDisplayDetails(vehicle, 'Vehicle details')}
                         </Text>
                       </View>
 
-                      {isActive && (
-                        <View
-                          style={[
-                            styles.activeBadge,
-                            { backgroundColor: theme.accent + '18' },
-                          ]}
-                        >
-                          <View
-                            style={[
-                              styles.activeDot,
-                              { backgroundColor: theme.accent },
-                            ]}
-                          />
-                          <Text
-                            style={[
-                              styles.activeBadgeText,
-                              { color: theme.accent },
-                            ]}
-                          >
-                            ACTIVE
+                      {isActive ? (
+                        <View style={styles.studioActiveDotWrap}>
+                          <View style={[styles.studioActiveDot, { backgroundColor: isDark ? '#C8F550' : '#16A34A' }]} />
+                          <Text style={[styles.studioActiveText, { color: isDark ? '#C8F550' : '#16A34A' }]}>
+                            Active
                           </Text>
                         </View>
+                      ) : (
+                        <Ionicons name="chevron-forward" size={16} color={theme.muted} />
                       )}
                     </TouchableOpacity>
                   );
                 })}
               </ScrollView>
             ) : (
-              <View style={styles.emptyVehicleState}>
-                <Ionicons
-                  name="car-outline"
-                  size={22}
-                  color={theme.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.emptyVehicleText,
-                    { color: theme.textSecondary },
-                  ]}
-                >
-                  {isAuthenticated
-                    ? 'No vehicles found'
-                    : 'Guest vehicle'}
-                </Text>
-              </View>
-            )}
-
-            {/* CURRENT VEHICLE */}
-            <View
-              style={[
-                styles.currentVehicleBox,
-                { borderTopColor: theme.border },
-              ]}
-            >
-              <View style={styles.currentVehicleHeader}>
-                <Text
-                  style={[
-                    styles.currentVehicleLabel,
-                    { color: theme.textSecondary },
-                  ]}
-                >
-                  CURRENTLY ANALYZING
-                </Text>
-
-                <View
-                  style={[
-                    styles.currentActiveBadge,
-                    { backgroundColor: theme.accent + '18' },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.activeDot,
-                      { backgroundColor: theme.accent },
-                    ]}
+              <View style={[styles.studioVehicleRow, { borderBottomColor: theme.border }]}>
+                <View style={[styles.studioVehicleIcon, { backgroundColor: theme.surface }]}>
+                  <MaterialIcons
+                    name={getVehicleIconConfig(vehicleProfile).name}
+                    size={20}
+                    color={theme.accent}
                   />
-                  <Text
-                    style={[
-                      styles.activeBadgeText,
-                      { color: theme.accent },
-                    ]}
-                  >
-                    ACTIVE
+                </View>
+                <View style={styles.vehicleOptionInfo}>
+                  <Text style={[styles.studioVehicleName, { color: theme.text }]} numberOfLines={1}>
+                    {vehicleName}
+                  </Text>
+                  <Text style={[styles.studioVehicleSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                    {vehicleDetails || 'Guest vehicle'}
                   </Text>
                 </View>
               </View>
+            )}
 
-              <Text
-                style={[
-                  styles.currentVehicleName,
-                  { color: theme.text },
-                ]}
-                numberOfLines={1}
-              >
-                {vehicleName}
-              </Text>
-
-              <Text
-                style={[
-                  styles.currentVehicleDetails,
-                  { color: theme.textSecondary },
-                ]}
-                numberOfLines={2}
-              >
-                {vehicleDetails}
-              </Text>
-            </View>
-
-            {/* ADD VEHICLE */}
             <TouchableOpacity
-              activeOpacity={0.8}
+              activeOpacity={0.86}
               style={[
-                styles.dropdownAction,
-                { backgroundColor: theme.accent },
-                !isAuthenticated && styles.dropdownActionDisabled,
+                styles.studioSheetPrimaryBtn,
+                {
+                  backgroundColor: isAuthenticated ? theme.accent : theme.subtleFill,
+                },
               ]}
               onPress={handleAddVehicle}
             >
               <Ionicons
                 name={isAuthenticated ? 'add' : 'lock-closed-outline'}
-                size={16}
-                color={isAuthenticated ? theme.surface : theme.textSecondary}
-                style={{ marginRight: 6 }}
+                size={17}
+                color={isAuthenticated ? STUDIO_INK_DARK : theme.textSecondary}
               />
               <Text
                 style={[
-                  styles.dropdownActionText,
-                  { color: isAuthenticated ? theme.surface : theme.textSecondary },
+                  styles.studioSheetPrimaryText,
+                  { color: isAuthenticated ? STUDIO_INK_DARK : theme.textSecondary },
                 ]}
               >
-                {isAuthenticated ? 'Add New Vehicle' : 'Sign in to unlock'}
+                {isAuthenticated ? 'Add vehicle' : 'Sign in to add vehicles'}
               </Text>
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       {/* ==================================================
@@ -2775,28 +2592,12 @@ export default function AskVehiCareScreen({
                     styles.assistantContainer
                   }
                 >
-                  <View
-                    style={[
-                      styles.aiAvatar,
-                      {
-                        borderColor:
-                          theme.border,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={
-                        styles.aiAvatarInner
-                      }
-                    >
-                      <Image
-                        source={require('../assets/logo.png')}
-                        style={
-                          styles.aiIcon
-                        }
-                        resizeMode="contain"
-                      />
-                    </View>
+                  <View style={{ marginRight: 10, marginTop: 2 }}>
+                    <RevMascot
+                      pose="scan"
+                      size={28}
+                      animated={false}
+                    />
                   </View>
 
                   <View
@@ -2808,10 +2609,11 @@ export default function AskVehiCareScreen({
                       style={[
                         styles.assistantBubble,
                         {
-                          backgroundColor:
-                            theme.surfaceAlt,
-                          borderColor:
-                            theme.border,
+                          backgroundColor: 'transparent',
+                          borderColor: 'transparent',
+                          borderWidth: 0,
+                          paddingHorizontal: 0,
+                          paddingVertical: 2,
                         },
                       ]}
                     >
@@ -2953,7 +2755,7 @@ export default function AskVehiCareScreen({
                                     paddingVertical: 9,
                                     paddingHorizontal: 14,
                                     borderRadius: 10,
-                                    backgroundColor: theme.accent || '#F63B05',
+                                    backgroundColor: theme.accent || '#FF5D2E',
                                   }}
                                   activeOpacity={0.85}
                                   onPress={() => handleNavigateToMaintenanceRecord(maintTarget)}
@@ -2984,8 +2786,8 @@ export default function AskVehiCareScreen({
                           return (
                             <View style={{ marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
                               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                <Ionicons name="flash" size={16} color={theme.accent || '#F63B05'} />
-                                <Text style={{ fontFamily: 'Inter-Bold', fontSize: 11, color: theme.accent || '#F63B05', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                                <Ionicons name="flash" size={16} color={theme.accent || '#FF5D2E'} />
+                                <Text style={{ fontFamily: 'Inter-Bold', fontSize: 11, color: theme.accent || '#FF5D2E', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                                   Action Confirmation
                                 </Text>
                               </View>
@@ -2994,7 +2796,7 @@ export default function AskVehiCareScreen({
                               </Text>
                               <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
                                 <TouchableOpacity
-                                  style={{ flex: 1, paddingVertical: 9, borderRadius: 8, backgroundColor: theme.accent || '#F63B05', alignItems: 'center', justifyContent: 'center' }}
+                                  style={{ flex: 1, paddingVertical: 9, borderRadius: 8, backgroundColor: theme.accent || '#FF5D2E', alignItems: 'center', justifyContent: 'center' }}
                                   disabled={isExecutingAction}
                                   onPress={() => handleConfirmAIAction(item.id, diagData.action, diagData.parameters)}
                                 >
@@ -3042,7 +2844,7 @@ export default function AskVehiCareScreen({
                             paddingVertical: 9,
                             paddingHorizontal: 14,
                             borderRadius: 10,
-                            backgroundColor: theme.accent || '#F63B05',
+                            backgroundColor: theme.accent || '#FF5D2E',
                           }}
                           activeOpacity={0.85}
                           onPress={() => navigation.navigate('ManagePlan')}
@@ -3067,7 +2869,7 @@ export default function AskVehiCareScreen({
                             paddingVertical: 9,
                             paddingHorizontal: 14,
                             borderRadius: 10,
-                            backgroundColor: theme.accent || '#F63B05',
+                            backgroundColor: theme.accent || '#FF5D2E',
                           }}
                           activeOpacity={0.85}
                           onPress={() => handleNavigateToMaintenanceRecord(item.maintenanceActionTarget)}
@@ -3093,12 +2895,12 @@ export default function AskVehiCareScreen({
                               flexDirection: 'row',
                               alignItems: 'center',
                               gap: 6,
-                              backgroundColor: isDark ? 'rgba(246, 59, 5, 0.15)' : '#FFF2EE',
+                              backgroundColor: isDark ? 'rgba(255, 93, 46, 0.15)' : '#FFF2EE',
                               paddingHorizontal: 12,
                               paddingVertical: 8,
                               borderRadius: 10,
                               borderWidth: 1,
-                              borderColor: theme.accent || '#F63B05',
+                              borderColor: theme.accent || '#FF5D2E',
                             }}
                             onPress={() => {
                               setSelectedDiagnosis(item.diagnosisData);
@@ -3106,8 +2908,8 @@ export default function AskVehiCareScreen({
                             }}
                             activeOpacity={0.8}
                           >
-                            <Feather name="bar-chart-2" size={14} color={theme.accent || '#F63B05'} />
-                            <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 11, color: theme.accent || '#F63B05' }}>
+                            <Feather name="bar-chart-2" size={14} color={theme.accent || '#FF5D2E'} />
+                            <Text style={{ fontFamily: 'Inter_18pt-Bold', fontSize: 11, color: theme.accent || '#FF5D2E' }}>
                               View Detailed Assessment →
                             </Text>
                           </TouchableOpacity>
@@ -3129,7 +2931,7 @@ export default function AskVehiCareScreen({
                             activeOpacity={0.8}
                           >
                             <Feather name="plus-circle" size={13} color={theme.textSecondary} />
-                            <Text style={{ fontFamily: 'Outfit-Medium', fontSize: 11, color: theme.text }}>
+                            <Text style={{ fontFamily: 'Inter_18pt-Medium', fontSize: 11, color: theme.text }}>
                               Start New Chat
                             </Text>
                           </TouchableOpacity>
@@ -3149,14 +2951,14 @@ export default function AskVehiCareScreen({
                                 borderRadius: 10,
                                 borderWidth: 1,
                                 borderColor: theme.accent,
-                                backgroundColor: theme.accentSoft || 'rgba(246, 59, 5, 0.08)',
+                                backgroundColor: theme.accentSoft || 'rgba(255, 93, 46, 0.08)',
                               }}
                               disabled={isSendingLocally}
                               onPress={() => handleRetryDiagnostic(item.requestErrorFor)}
                               activeOpacity={0.8}
                             >
                               <Feather name="rotate-ccw" size={13} color={theme.accent} />
-                              <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 11, color: theme.accent }}>
+                              <Text style={{ fontFamily: 'Inter_18pt-Bold', fontSize: 11, color: theme.accent }}>
                                 Try Again
                               </Text>
                             </TouchableOpacity>
@@ -3178,7 +2980,7 @@ export default function AskVehiCareScreen({
                             activeOpacity={0.8}
                           >
                             <Feather name="paperclip" size={13} color={theme.textSecondary} />
-                            <Text style={{ fontFamily: 'Outfit-Medium', fontSize: 11, color: theme.text }}>
+                            <Text style={{ fontFamily: 'Inter_18pt-Medium', fontSize: 11, color: theme.text }}>
                               Upload Another File
                             </Text>
                           </TouchableOpacity>
@@ -3201,7 +3003,7 @@ export default function AskVehiCareScreen({
                             activeOpacity={0.8}
                           >
                             <Feather name="edit-3" size={13} color={theme.textSecondary} />
-                            <Text style={{ fontFamily: 'Outfit-Medium', fontSize: 11, color: theme.text }}>
+                            <Text style={{ fontFamily: 'Inter_18pt-Medium', fontSize: 11, color: theme.text }}>
                               Describe in Words
                             </Text>
                           </TouchableOpacity>
@@ -3214,15 +3016,15 @@ export default function AskVehiCareScreen({
                               paddingVertical: 8,
                               borderRadius: 10,
                               borderWidth: 1,
-                              borderColor: isDark ? 'rgba(246, 59, 5, 0.35)' : '#FDD8D0',
-                              backgroundColor: isDark ? 'rgba(246, 59, 5, 0.12)' : '#FFF2EE',
+                              borderColor: isDark ? 'rgba(255, 93, 46, 0.35)' : '#FDD8D0',
+                              backgroundColor: isDark ? 'rgba(255, 93, 46, 0.12)' : '#FFF2EE',
                             }}
                             disabled={isSendingLocally}
                             onPress={handleNewChatPress}
                             activeOpacity={0.8}
                           >
-                            <Feather name="plus-circle" size={13} color={theme.accent || '#F63B05'} />
-                            <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 11, color: theme.accent || '#F63B05' }}>
+                            <Feather name="plus-circle" size={13} color={theme.accent || '#FF5D2E'} />
+                            <Text style={{ fontFamily: 'Inter_18pt-Bold', fontSize: 11, color: theme.accent || '#FF5D2E' }}>
                               Start New Chat
                             </Text>
                           </TouchableOpacity>
@@ -3302,8 +3104,11 @@ export default function AskVehiCareScreen({
                     style={[
                       styles.userBubble,
                       {
-                        backgroundColor: theme.accent,
-                        padding: item.imageUri ? 4 : 12,
+                        backgroundColor: isDark ? STUDIO_PAPER : '#101014',
+                        paddingHorizontal: item.imageUri ? 4 : 16,
+                        paddingVertical: item.imageUri ? 4 : 11,
+                        borderRadius: 22,
+                        borderTopRightRadius: 6,
                         overflow: 'hidden',
                       },
                     ]}
@@ -3315,20 +3120,20 @@ export default function AskVehiCareScreen({
                         style={{ width: 220, padding: 6 }}
                       >
                         <View style={{ width: '100%', height: 120, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
-                          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(246, 59, 5, 0.9)', alignItems: 'center', justifyContent: 'center' }}>
+                          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255, 93, 46, 0.9)', alignItems: 'center', justifyContent: 'center' }}>
                             <Ionicons name="play" size={24} color="#FFFFFF" style={{ marginLeft: 3 }} />
                           </View>
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Text style={{ fontFamily: 'Inter-Bold', fontSize: 11.5, color: theme.surface }}>
-                            ▶ Play Video ({item.videoSizeMb || 'Media'} MB)
+                          <Text style={{ fontFamily: 'Inter_18pt-SemiBold', fontSize: 12, color: isDark ? STUDIO_INK_DARK : '#FFFFFF' }}>
+                            Play video ({item.videoSizeMb || 'Clip'} MB)
                           </Text>
-                          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 10, color: 'rgba(255, 255, 255, 0.85)' }}>
+                          <Text style={{ fontFamily: 'Inter_18pt-Medium', fontSize: 10.5, color: isDark ? 'rgba(16,16,20,0.65)' : 'rgba(255, 255, 255, 0.78)' }}>
                             {item.videoDuration ? `${item.videoDuration}s` : ''}
                           </Text>
                         </View>
                         {item.text ? (
-                          <Text style={[styles.userMessageText, { color: theme.surface, marginTop: 4 }]}>
+                          <Text style={[styles.userMessageText, { color: isDark ? STUDIO_INK_DARK : '#FFFFFF', marginTop: 4 }]}>
                             {item.text}
                           </Text>
                         ) : null}
@@ -3346,7 +3151,7 @@ export default function AskVehiCareScreen({
                             style={[
                               styles.userMessageText,
                               {
-                                color: theme.surface,
+                                color: isDark ? STUDIO_INK_DARK : '#FFFFFF',
                                 marginTop: 6,
                               },
                             ]}
@@ -3370,10 +3175,10 @@ export default function AskVehiCareScreen({
                             style={[
                               styles.userMessageText,
                               {
-                                color: theme.surface,
-                                paddingHorizontal: 8,
-                                paddingTop: 6,
-                                paddingBottom: 4,
+                                color: isDark ? STUDIO_INK_DARK : '#FFFFFF',
+                                paddingHorizontal: 10,
+                                paddingTop: 7,
+                                paddingBottom: 5,
                               },
                             ]}
                           >
@@ -3387,7 +3192,7 @@ export default function AskVehiCareScreen({
                         style={[
                           styles.userMessageText,
                           {
-                            color: theme.surface,
+                            color: isDark ? STUDIO_INK_DARK : '#FFFFFF',
                           },
                         ]}
                       >
@@ -3460,177 +3265,102 @@ export default function AskVehiCareScreen({
           {isSending && <AiThinkingBubble />}
         </ScrollView>
 
-        {/* DRAFT ATTACHED IMAGE OR VIDEO PREVIEW */}
+        {/* DRAFT ATTACHED PHOTO PREVIEW */}
         {attachedImage && (
-          <View
-            style={[
-              styles.draftMediaCard,
-              {
-                backgroundColor: isDark ? '#141416' : '#FFFFFF',
-                borderColor: isDark ? '#262629' : '#E2E8F0',
-              },
-            ]}
-          >
+          <View style={[styles.studioDraftStrip, { backgroundColor: theme.surface }]}>
             <TouchableOpacity
-              style={styles.draftMediaContainer}
+              style={styles.studioDraftThumbWrap}
               activeOpacity={0.85}
               onPress={() => setFullScreenImage(attachedImage.uri)}
             >
-              <Image source={{ uri: attachedImage.uri }} style={styles.draftMediaThumbnail} />
-              <View style={styles.draftMediaOverlayBadge}>
-                <Ionicons name="expand" size={11} color="#FFFFFF" />
-              </View>
+              <Image source={{ uri: attachedImage.uri }} style={styles.studioDraftThumb} />
             </TouchableOpacity>
 
-            <View style={styles.draftMediaTextInfo}>
-              <View style={styles.draftMediaTagRow}>
-                <View
-                  style={[
-                    styles.draftMediaTag,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(16, 185, 129, 0.15)'
-                        : '#DCFCE7',
-                    },
-                  ]}
-                >
-                  <Ionicons name="image" size={11} color="#10B981" />
-                  <Text style={[styles.draftMediaTagText, { color: '#10B981' }]}>
-                    PHOTO READY
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.draftMediaTitle, { color: theme.text }]} numberOfLines={1}>
-                {attachedImage.fileName || 'Attached Photo'}
+            <View style={styles.studioDraftInfo}>
+              <Text style={[styles.studioDraftTitle, { color: theme.text }]} numberOfLines={1}>
+                {attachedImage.fileName || 'Attached photo'}
               </Text>
-              <Text style={[styles.draftMediaSubtitle, { color: theme.textSecondary }]} numberOfLines={1}>
-                Tap thumbnail to view • Ready for diagnosis
+              <Text style={[styles.studioDraftSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                Photo · Tap thumbnail to preview
               </Text>
             </View>
 
             <TouchableOpacity
-              style={[
-                styles.removeDraftMediaBtn,
-                { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-              ]}
+              style={[styles.studioDraftRemoveBtn, { backgroundColor: theme.subtleFill }]}
               onPress={() => setAttachedImage(null)}
               activeOpacity={0.75}
               accessibilityLabel="Remove photo"
             >
-              <Ionicons name="trash-outline" size={15} color="#EF4444" />
+              <Ionicons name="close" size={16} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
         )}
 
+        {/* DRAFT ATTACHED VIDEO PREVIEW */}
         {attachedVideo && (
-          <View
-            style={[
-              styles.draftMediaCard,
-              {
-                backgroundColor: isDark ? '#141416' : '#FFFFFF',
-                borderColor: isDark ? '#262629' : '#E2E8F0',
-              },
-            ]}
-          >
+          <View style={[styles.studioDraftStrip, { backgroundColor: theme.surface }]}>
             <TouchableOpacity
-              style={styles.draftMediaContainer}
+              style={[styles.studioDraftThumbWrap, styles.studioDraftVideoThumb, { backgroundColor: theme.subtleFill }]}
               activeOpacity={0.85}
               onPress={() => setActivePlaybackVideo(attachedVideo.uri)}
             >
-              <View
-                style={[
-                  styles.draftMediaThumbnail,
-                  {
-                    backgroundColor: isDark ? '#1C1C1F' : '#F1F5F9',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  },
-                ]}
-              >
-                <Ionicons name="videocam" size={24} color={theme.accent} />
-                <View style={styles.videoPlayCircle}>
-                  <Ionicons name="play" size={12} color="#FFFFFF" />
-                </View>
-              </View>
+              <Ionicons name="play" size={18} color={theme.accent} style={{ marginLeft: 2 }} />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.draftMediaTextInfo}
+              style={styles.studioDraftInfo}
               activeOpacity={0.85}
               onPress={() => setActivePlaybackVideo(attachedVideo.uri)}
             >
-              <View style={styles.draftMediaTagRow}>
-                <View
-                  style={[
-                    styles.draftMediaTag,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(246, 59, 5, 0.15)'
-                        : '#FFF2EE',
-                    },
-                  ]}
-                >
-                  <Ionicons name="videocam" size={11} color={theme.accent} />
-                  <Text style={[styles.draftMediaTagText, { color: theme.accent }]}>
-                    VIDEO ({attachedVideo.fileSizeMb} MB)
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.draftMediaTitle, { color: theme.text }]} numberOfLines={1}>
-                {attachedVideo.fileName || 'Attached Video'}
+              <Text style={[styles.studioDraftTitle, { color: theme.text }]} numberOfLines={1}>
+                {attachedVideo.fileName || 'Attached video'}
               </Text>
-              <Text style={[styles.draftMediaSubtitle, { color: theme.textSecondary }]} numberOfLines={1}>
-                Duration: {attachedVideo.durationSec}s • Tap to play preview
+              <Text style={[styles.studioDraftSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                Video · {attachedVideo.durationSec}s · {attachedVideo.fileSizeMb} MB
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[
-                styles.removeDraftMediaBtn,
-                { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-              ]}
+              style={[styles.studioDraftRemoveBtn, { backgroundColor: theme.subtleFill }]}
               onPress={() => setAttachedVideo(null)}
               activeOpacity={0.75}
               accessibilityLabel="Remove video"
             >
-              <Ionicons name="trash-outline" size={15} color="#EF4444" />
+              <Ionicons name="close" size={16} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
         )}
 
         {/* LIVE RECORDING BAR */}
         {isRecording && (
-          <View style={[styles.draftImageBar, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
+          <View style={[styles.studioDraftStrip, { backgroundColor: theme.surface }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 10 }}>
               <View style={[styles.recordingDot, { backgroundColor: '#EF4444' }]} />
-              <Text style={[styles.draftImageTitle, { color: theme.text }]}>
-                Recording... {formatRecordingTime(recordingSeconds)}
+              <Text style={[styles.studioDraftTitle, { color: theme.text }]}>
+                Listening... {formatRecordingTime(recordingSeconds)}
               </Text>
             </View>
             <TouchableOpacity
-              style={[styles.removeDraftImageBtn, { position: 'relative', top: 0, right: 0, backgroundColor: '#EF4444' }]}
+              style={[styles.studioDraftRemoveBtn, { backgroundColor: 'rgba(239, 68, 68, 0.16)' }]}
               onPress={cancelRecording}
               activeOpacity={0.8}
             >
-              <Ionicons name="trash-outline" size={12} color="#FFFFFF" />
+              <Ionicons name="trash-outline" size={15} color="#EF4444" />
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.removeDraftImageBtn, { position: 'relative', top: 0, right: 0, backgroundColor: theme.accent }]}
+              style={[styles.studioDraftRemoveBtn, { backgroundColor: theme.accent }]}
               onPress={stopRecording}
               activeOpacity={0.8}
             >
-              <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+              <Ionicons name="checkmark" size={16} color={STUDIO_INK_DARK} />
             </TouchableOpacity>
           </View>
         )}
 
         {/* DRAFT ATTACHED AUDIO PREVIEW */}
         {attachedAudio && !isRecording && (
-          <View style={[styles.draftImageBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.studioDraftStrip, { backgroundColor: theme.surface }]}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.textSecondary, fontSize: 11, marginBottom: 4 }}>
-                Vehicle sound clip · Record a mechanical noise, not a spoken question
-              </Text>
               <VoiceMessagePlayer
                 audioUri={attachedAudio.uri}
                 isPlaying={playingAudioId === 'draft-audio'}
@@ -3639,7 +3369,7 @@ export default function AskVehiCareScreen({
               />
             </View>
             <TouchableOpacity
-              style={[styles.removeDraftImageBtn, { position: 'relative', top: 0, right: 0, backgroundColor: '#EF4444' }]}
+              style={[styles.studioDraftRemoveBtn, { backgroundColor: theme.subtleFill }]}
               onPress={() => {
                 if (playingAudioId === 'draft-audio') {
                   handlePlayAudio('draft-audio', attachedAudio.uri);
@@ -3648,20 +3378,14 @@ export default function AskVehiCareScreen({
               }}
               activeOpacity={0.8}
             >
-              <Ionicons name="trash-outline" size={12} color="#FFFFFF" />
+              <Ionicons name="close" size={16} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
         )}
 
-        {/* FLOATING QUICK-REPLY ANSWER PILLS ABOVE INPUT */}
+        {/* QUICK-REPLY ANSWER PILLS ABOVE COMPOSER */}
         {activeClarificationOptions.length > 0 && (
-          <View style={[styles.quickReplyBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={styles.quickReplyHeaderRow}>
-              <Ionicons name="sparkles" size={13} color={theme.accent} />
-              <Text style={[styles.quickReplyTitle, { color: theme.textSecondary }]}>
-                Tap an answer to clarify:
-              </Text>
-            </View>
+          <View style={[styles.quickReplyBar, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -3670,12 +3394,12 @@ export default function AskVehiCareScreen({
               {activeClarificationOptions.map((optText, optIdx) => (
                 <TouchableOpacity
                   key={`quick-pill-${optIdx}`}
-                  style={[styles.quickReplyPill, { backgroundColor: theme.surfaceAlt, borderColor: theme.accent }]}
+                  style={[styles.quickReplyPill, { backgroundColor: theme.surface, borderColor: 'transparent' }]}
                   disabled={isSending}
-                  activeOpacity={0.75}
+                  activeOpacity={0.78}
                   onPress={() => sendMessage(optText)}
                 >
-                  <Text style={[styles.quickReplyPillText, { color: theme.accent }]}>
+                  <Text style={[styles.quickReplyPillText, { color: theme.text }]}>
                     {optText}
                   </Text>
                 </TouchableOpacity>
@@ -3685,147 +3409,118 @@ export default function AskVehiCareScreen({
         )}
 
         {/* ==================================================
-            INPUT
+            COMPOSER INPUT (REVY PROMPT BAR — REACT BITS ADAPTATION)
         ================================================== */}
 
-        <View
-          style={[
-            styles.inputArea,
-            {
-              backgroundColor:
-                theme.background,
-              borderTopColor:
-                theme.border,
-            },
+        <RevyPromptBar
+          inputRef={textInputRef}
+          value={message}
+          onChangeText={setMessage}
+          placeholder={t('askVehiCareInput', 'Ask Revy about sounds or symptoms...')}
+          busy={isSending}
+          onSend={() => sendMessage()}
+          onStop={() => setIsSendingLocally(false)}
+          effort={
+            !isAuthenticated
+              ? 'Quick'
+              : promptEffort === 'Deep' && !isPremium
+              ? 'Balanced'
+              : promptEffort
+          }
+          onEffortChange={setPromptEffort}
+          planTier={!isAuthenticated ? 'guest' : isPremium ? 'premium' : 'free'}
+          onLockedEffortPress={lockedLvl => {
+            if (!isAuthenticated) {
+              Alert.alert(
+                `${lockedLvl} Mode`,
+                lockedLvl === 'Deep'
+                  ? 'Sign in and upgrade to VehiCare Premium to unlock Deep master-technician diagnostics.'
+                  : 'Sign in with a free VehiCare account to unlock Balanced diagnostics.',
+                [
+                  { text: 'Not Now', style: 'cancel' },
+                  { text: 'Sign In', onPress: () => navigation.navigate('Login') },
+                ],
+              );
+              return;
+            }
+            Alert.alert(
+              'Premium Feature',
+              'Deep analysis unlocks master-technician root-cause breakdowns, step-by-step repair guidance, and itemized PHP cost estimates with VehiCare Premium.',
+              [
+                { text: 'Stay on Free', style: 'cancel' },
+                { text: 'Upgrade Plan', onPress: () => navigation.navigate('ManagePlan') },
+              ],
+            );
+          }}
+          attachments={[
+            ...(attachedImage
+              ? [
+                  {
+                    id: 'draft-img',
+                    type: 'image',
+                    name: attachedImage.fileName || 'Photo',
+                    uri: attachedImage.uri,
+                  },
+                ]
+              : []),
+            ...(attachedVideo
+              ? [
+                  {
+                    id: 'draft-vid',
+                    type: 'video',
+                    name: `${attachedVideo.fileName || 'Video'} (${attachedVideo.durationSec || 0}s)`,
+                    uri: attachedVideo.uri,
+                  },
+                ]
+              : []),
+            ...(attachedAudio && !isRecording
+              ? [
+                  {
+                    id: 'draft-aud',
+                    type: 'audio',
+                    name: `Sound (${attachedAudio.durationSec || 0}s)`,
+                    uri: attachedAudio.uri,
+                  },
+                ]
+              : []),
           ]}
-        >
-          <View
-            style={[
-              styles.inputContainer,
-              {
-                backgroundColor:
-                  theme.surfaceAlt,
-                borderColor:
-                  theme.border,
-              },
-            ]}
-          >
-            <Pressable
-              style={[
-                styles.addButton,
-                {
-                  backgroundColor:
-                    theme.surfaceAlt,
-                },
-              ]}
-              onPress={() => setShowMediaPickerModal(true)}
-            >
-              <Ionicons
-                name="add"
-                size={22}
-                color={
-                  theme.textSecondary
-                }
-              />
-            </Pressable>
-
-            <TextInput
-              ref={textInputRef}
-              value={message}
-              onChangeText={
-                setMessage
+          onPreviewAttachment={att => {
+            if (att.type === 'image') setFullScreenImage(att.uri);
+            else if (att.type === 'video') setActivePlaybackVideo(att.uri);
+            else if (att.type === 'audio') handlePlayAudio('draft-audio', att.uri);
+          }}
+          onRemoveAttachment={att => {
+            if (att.type === 'image') setAttachedImage(null);
+            else if (att.type === 'video') setAttachedVideo(null);
+            else if (att.type === 'audio') {
+              if (playingAudioId === 'draft-audio') {
+                handlePlayAudio('draft-audio', att.uri);
               }
-              placeholder={t('askVehiCareInput', 'Ask VehiCare')}
-              placeholderTextColor={
-                theme.placeholder
-              }
-              style={[
-                styles.textInput,
-                {
-                  color:
-                    theme.text,
-                },
-              ]}
-              multiline
-              maxLength={1000}
-              returnKeyType="send"
-              onSubmitEditing={
-                sendMessage
-              }
-            />
-
-            <Pressable
-              style={[
-                styles.inputAction,
-                {
-                  backgroundColor:
-                    theme.surfaceAlt,
-                },
-              ]}
-              onPress={
-                toggleRecording
-              }
-              accessibilityRole="button"
-              accessibilityLabel={isRecording ? 'Stop vehicle sound recording' : 'Record a vehicle sound for diagnosis'}
-            >
-              <Feather
-                name={
-                  isRecording
-                    ? 'stop-circle'
-                    : 'mic'
-                }
-                size={19}
-                color={
-                  isRecording
-                    ? theme.accent
-                    : theme.textSecondary
-                }
-              />
-            </Pressable>
-          </View>
-
-          <Pressable
-            style={[
-              styles.sendButton,
-              {
-                backgroundColor:
-                  theme.surfaceAlt,
-                borderColor:
-                  theme.border,
-              },
-              (message.trim().length > 0 || Boolean(attachedImage) || Boolean(attachedVideo) || Boolean(attachedAudio)) && {
-                backgroundColor:
-                  theme.accent,
-                borderColor:
-                  theme.accent,
-              },
-            ]}
-            onPress={sendMessage}
-          >
-            <Ionicons
-              name="arrow-up"
-              size={21}
-              color={
-                (message.trim().length > 0 || Boolean(attachedImage) || Boolean(attachedVideo) || Boolean(attachedAudio))
-                  ? theme.surface
-                  : theme.textSecondary
-              }
-            />
-          </Pressable>
-        </View>
+              setAttachedAudio(null);
+            }
+          }}
+          isRecording={isRecording}
+          recordingLabel={formatRecordingTime(recordingSeconds)}
+          onToggleRecord={toggleRecording}
+          onCancelRecord={cancelRecording}
+          onConfirmRecord={stopRecording}
+          onCapturePhoto={capturePhoto}
+          onPickPhoto={selectPhoto}
+          onRecordVideo={captureVideo}
+          onPickVideo={selectVideo}
+          onRecordSound={toggleRecording}
+        />
 
         <Text
           style={[
             styles.disclaimer,
             {
-              color:
-                theme.textSecondary,
-              backgroundColor:
-                theme.background,
+              color: theme.muted,
+              backgroundColor: theme.background,
             },
           ]}
         >
-          VehiCare AI provides assistance and does not replace professional mechanical inspection.
+          Revy provides mechanical guidance and does not replace certified inspection.
         </Text>
       </KeyboardAvoidingView>
 
@@ -3890,13 +3585,11 @@ export default function AskVehiCareScreen({
         }}
       />
 
-      {/* MEDIA ATTACHMENT MODAL */}
-      {/* ATTACH MEDIA BOTTOM SHEET MODAL */}
-      {/* ATTACH MEDIA MODAL */}
+      {/* ATTACH MEDIA BOTTOM SHEET (DARK MINIMALIST STUDIO) */}
       <Modal
         visible={showMediaPickerModal}
         transparent
-        animationType="fade"
+        animationType="slide"
         statusBarTranslucent
         onDismiss={() => {
           if (pendingMediaActionRef.current) {
@@ -3907,222 +3600,136 @@ export default function AskVehiCareScreen({
         }}
         onRequestClose={() => setShowMediaPickerModal(false)}
       >
-        <View style={styles.mediaModalOverlay}>
+        <View style={styles.studioSheetOverlay}>
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setShowMediaPickerModal(false)}
           />
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.keyboardWrap}
+          <View
+            style={[
+              styles.studioSheet,
+              {
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
+              },
+            ]}
           >
             <View
               style={[
-                styles.mediaModalCard,
-                {
-                  backgroundColor: isDark ? '#141416' : '#FFFFFF',
-                  borderColor: isDark ? '#262629' : '#E2E8F0',
-                },
+                styles.studioDragHandle,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(16,16,20,0.14)' },
               ]}
-            >
-              {/* Header Row: Badge Pill + Circular X Close Button */}
-              <View style={styles.mediaModalHeaderRow}>
-                <View
-                  style={[
-                    styles.mediaModalBadgePill,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(246, 59, 5, 0.15)'
-                        : '#FFF2EE',
-                    },
-                  ]}
-                >
-                  <Ionicons name="attach" size={13} color={theme.accent} />
-                  <Text style={[styles.mediaModalBadgeText, { color: theme.accent }]}>
-                    ATTACH MEDIA
-                  </Text>
-                </View>
+            />
 
-                <Pressable
-                  onPress={() => setShowMediaPickerModal(false)}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                  style={[
-                    styles.closeCircleBtn,
-                    { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-                  ]}
-                  accessibilityLabel="Close dialog"
-                >
-                  <Ionicons name="close" size={16} color={isDark ? '#A1A1AA' : '#64748B'} />
-                </Pressable>
-              </View>
-
-              {/* Title & Subtitle */}
-              <Text style={[styles.mediaModalTitle, { color: theme.text }]}>
-                Upload Diagnostic Media
-              </Text>
-              <Text style={[styles.mediaModalSubtitle, { color: theme.textSecondary }]}>
-                Attach photos or video of symptoms, dash indicators, or parts.
-              </Text>
-
-              <View
-                style={[
-                  styles.mediaModalDivider,
-                  { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-                ]}
-              />
-
-              {/* 2x2 Option Grid */}
-              <View style={styles.mediaOptionGrid}>
-                {/* 1. Take Photo */}
-                <TouchableOpacity
-                  style={[
-                    styles.mediaGridCard,
-                    {
-                      backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                      borderColor: isDark ? '#262629' : '#E2E8F0',
-                    },
-                  ]}
-                  activeOpacity={0.75}
-                  onPress={() => handleMediaOption(capturePhoto)}
-                >
-                  <View
-                    style={[
-                      styles.mediaGridIconBox,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(246, 59, 5, 0.15)'
-                          : '#FFF2EE',
-                      },
-                    ]}
-                  >
-                    <Ionicons name="camera" size={20} color={theme.accent} />
-                  </View>
-                  <Text style={[styles.mediaGridTitle, { color: theme.text }]}>
-                    Take Photo
-                  </Text>
-                  <Text style={[styles.mediaGridSubtitle, { color: theme.textSecondary }]}>
-                    Camera snap
-                  </Text>
-                </TouchableOpacity>
-
-                {/* 2. Choose Photo */}
-                <TouchableOpacity
-                  style={[
-                    styles.mediaGridCard,
-                    {
-                      backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                      borderColor: isDark ? '#262629' : '#E2E8F0',
-                    },
-                  ]}
-                  activeOpacity={0.75}
-                  onPress={() => handleMediaOption(selectPhoto)}
-                >
-                  <View
-                    style={[
-                      styles.mediaGridIconBox,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(245, 158, 11, 0.15)'
-                          : '#FEF3C7',
-                      },
-                    ]}
-                  >
-                    <Ionicons name="images" size={20} color="#F59E0B" />
-                  </View>
-                  <Text style={[styles.mediaGridTitle, { color: theme.text }]}>
-                    Photo Gallery
-                  </Text>
-                  <Text style={[styles.mediaGridSubtitle, { color: theme.textSecondary }]}>
-                    Select from library
-                  </Text>
-                </TouchableOpacity>
-
-                {/* 3. Record Video */}
-                <TouchableOpacity
-                  style={[
-                    styles.mediaGridCard,
-                    {
-                      backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                      borderColor: isDark ? '#262629' : '#E2E8F0',
-                    },
-                  ]}
-                  activeOpacity={0.75}
-                  onPress={() => handleMediaOption(captureVideo)}
-                >
-                  <View
-                    style={[
-                      styles.mediaGridIconBox,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(140, 123, 255, 0.15)'
-                          : '#F3E8FF',
-                      },
-                    ]}
-                  >
-                    <Ionicons name="videocam" size={20} color="#8C7BFF" />
-                  </View>
-                  <Text style={[styles.mediaGridTitle, { color: theme.text }]}>
-                    Record Video
-                  </Text>
-                  <Text style={[styles.mediaGridSubtitle, { color: theme.textSecondary }]}>
-                    Max {usageStats?.video?.max_duration_seconds || 30}s
-                  </Text>
-                </TouchableOpacity>
-
-                {/* 4. Choose Video */}
-                <TouchableOpacity
-                  style={[
-                    styles.mediaGridCard,
-                    {
-                      backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                      borderColor: isDark ? '#262629' : '#E2E8F0',
-                    },
-                  ]}
-                  activeOpacity={0.75}
-                  onPress={() => handleMediaOption(selectVideo)}
-                >
-                  <View
-                    style={[
-                      styles.mediaGridIconBox,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(16, 185, 129, 0.15)'
-                          : '#DCFCE7',
-                      },
-                    ]}
-                  >
-                    <Ionicons name="film" size={20} color="#10B981" />
-                  </View>
-                  <Text style={[styles.mediaGridTitle, { color: theme.text }]}>
-                    Video Gallery
-                  </Text>
-                  <Text style={[styles.mediaGridSubtitle, { color: theme.textSecondary }]}>
-                    Max {usageStats?.video?.max_size_mb || 15} MB
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Footer Note */}
-              <View
-                style={[
-                  styles.mediaModalTipRow,
-                  {
-                    backgroundColor: isDark ? '#1C1C1F' : '#F1F5F9',
-                  },
-                ]}
-              >
-                <Ionicons name="shield-checkmark" size={13} color={theme.accent} />
-                <Text
-                  style={[
-                    styles.mediaModalTipText,
-                    { color: theme.textSecondary },
-                  ]}
-                >
-                  Media is securely inspected by VehiCare AI diagnostic models.
+            <View style={styles.studioSheetHeader}>
+              <View>
+                <Text style={[styles.studioSheetEyebrow, { color: theme.muted }]}>
+                  REVY MULTIMODAL INPUT
+                </Text>
+                <Text style={[styles.studioSheetTitle, { color: theme.text }]}>
+                  Attach media
                 </Text>
               </View>
+
+              <Pressable
+                onPress={() => setShowMediaPickerModal(false)}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                style={[styles.studioSheetCloseBtn, { backgroundColor: theme.subtleFill }]}
+                accessibilityLabel="Close dialog"
+              >
+                <Ionicons name="close" size={18} color={theme.textSecondary} />
+              </Pressable>
             </View>
-          </KeyboardAvoidingView>
+
+            <View style={styles.studioMediaGrid}>
+              <TouchableOpacity
+                style={[styles.studioMediaTile, { backgroundColor: theme.surface }]}
+                activeOpacity={0.8}
+                onPress={() => handleMediaOption(capturePhoto)}
+              >
+                <View style={[styles.studioMediaIconCircle, { backgroundColor: 'rgba(255, 93, 46, 0.14)' }]}>
+                  <Ionicons name="camera-outline" size={20} color={theme.accent} />
+                </View>
+                <Text style={[styles.studioMediaTileTitle, { color: theme.text }]}>
+                  Take photo
+                </Text>
+                <Text style={[styles.studioMediaTileSub, { color: theme.textSecondary }]}>
+                  Dash light or part
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.studioMediaTile, { backgroundColor: theme.surface }]}
+                activeOpacity={0.8}
+                onPress={() => handleMediaOption(selectPhoto)}
+              >
+                <View style={[styles.studioMediaIconCircle, { backgroundColor: 'rgba(200, 245, 80, 0.14)' }]}>
+                  <Ionicons name="images-outline" size={20} color={isDark ? '#C8F550' : '#4D7C0F'} />
+                </View>
+                <Text style={[styles.studioMediaTileTitle, { color: theme.text }]}>
+                  Photo gallery
+                </Text>
+                <Text style={[styles.studioMediaTileSub, { color: theme.textSecondary }]}>
+                  Choose saved photo
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.studioMediaTile, { backgroundColor: theme.surface }]}
+                activeOpacity={0.8}
+                onPress={() => handleMediaOption(captureVideo)}
+              >
+                <View style={[styles.studioMediaIconCircle, { backgroundColor: 'rgba(103, 213, 232, 0.14)' }]}>
+                  <Ionicons name="videocam-outline" size={20} color={isDark ? '#67D5E8' : '#0284C7'} />
+                </View>
+                <Text style={[styles.studioMediaTileTitle, { color: theme.text }]}>
+                  Record video
+                </Text>
+                <Text style={[styles.studioMediaTileSub, { color: theme.textSecondary }]}>
+                  Up to {usageStats?.video?.max_duration_seconds || 30}s clip
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.studioMediaTile, { backgroundColor: theme.surface }]}
+                activeOpacity={0.8}
+                onPress={() => handleMediaOption(selectVideo)}
+              >
+                <View style={[styles.studioMediaIconCircle, { backgroundColor: theme.subtleFill }]}>
+                  <Ionicons name="film-outline" size={20} color={theme.text} />
+                </View>
+                <Text style={[styles.studioMediaTileTitle, { color: theme.text }]}>
+                  Video gallery
+                </Text>
+                <Text style={[styles.studioMediaTileSub, { color: theme.textSecondary }]}>
+                  Max {usageStats?.video?.max_size_mb || 15} MB
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Quick hairline sound-clip row */}
+            <TouchableOpacity
+              style={[
+                styles.studioSoundRow,
+                { borderTopColor: theme.border },
+              ]}
+              activeOpacity={0.78}
+              onPress={() => handleMediaOption(toggleRecording)}
+            >
+              <View style={styles.studioSoundLeft}>
+                <Feather name="mic" size={18} color={theme.accent} />
+                <View>
+                  <Text style={[styles.studioSoundTitle, { color: theme.text }]}>
+                    Record vehicle sound
+                  </Text>
+                  <Text style={[styles.studioSoundSub, { color: theme.textSecondary }]}>
+                    Capture engine knock, squeal, or rattle
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={17} color={theme.muted} />
+            </TouchableOpacity>
+          </View>
         </View>
       </Modal>
 
@@ -4289,7 +3896,7 @@ const styles = StyleSheet.create({
   },
   newChatPillText: {
     fontSize: 13,
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     letterSpacing: 0.2,
   },
   headerIconButton: {
@@ -4334,7 +3941,7 @@ const styles = StyleSheet.create({
   },
 
   headerTitle: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 18,
   },
 
@@ -4404,7 +4011,7 @@ const styles = StyleSheet.create({
   },
 
   vehicleSubBarTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 12.5,
     flex: 1,
   },
@@ -4487,7 +4094,7 @@ const styles = StyleSheet.create({
   },
 
   vehicleOptionName: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 13,
     marginBottom: 3,
   },
@@ -4548,7 +4155,7 @@ const styles = StyleSheet.create({
   },
 
   currentVehicleName: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
     marginBottom: 3,
   },
@@ -4581,11 +4188,11 @@ const styles = StyleSheet.create({
   },
 
   dropdownActionDisabled: {
-    backgroundColor: '#2A2A2A',
+    opacity: 0.45,
   },
 
   dropdownActionText: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
   },
 
@@ -4839,7 +4446,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   draftMediaTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13,
     lineHeight: 17,
   },
@@ -4965,7 +4572,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   mediaModalTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 18,
     lineHeight: 23,
     marginBottom: 3,
@@ -5004,7 +4611,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   mediaGridTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13,
     textAlign: 'center',
   },
@@ -5091,9 +4698,243 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   lockedBadgeText: {
-    fontFamily: 'Inter-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 8,
     color: '#10B981',
     letterSpacing: 0.5,
+  },
+
+  /* STUDIO COMPOSER, DRAFTS & BOTTOM SHEETS */
+  studioComposerWrap: {
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 6,
+  },
+  studioComposerPill: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    borderRadius: 28,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 6,
+  },
+  studioComposerIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioComposerInput: {
+    flex: 1,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14.5,
+    lineHeight: 20,
+    maxHeight: 110,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  studioSendBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioDraftStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 14,
+    marginBottom: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 18,
+    gap: 12,
+  },
+  studioDraftThumbWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  studioDraftThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  studioDraftVideoThumb: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioDraftInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  studioDraftTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
+  },
+  studioDraftSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  studioDraftRemoveBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioSheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'flex-end',
+  },
+  studioSheet: {
+    width: '100%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 30,
+  },
+  studioDragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  studioSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+  studioSheetEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 2,
+  },
+  studioSheetTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    letterSpacing: -0.4,
+  },
+  studioSheetCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioSheetList: {
+    maxHeight: 280,
+    marginBottom: 16,
+  },
+  studioVehicleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  studioVehicleIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioVehicleName: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
+  },
+  studioVehicleSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  studioActiveDotWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  studioActiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  studioActiveText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+  },
+  studioSheetPrimaryBtn: {
+    height: 50,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 6,
+  },
+  studioSheetPrimaryText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
+  },
+  studioMediaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 14,
+  },
+  studioMediaTile: {
+    width: '48.2%',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 4,
+  },
+  studioMediaIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  studioMediaTileTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+  },
+  studioMediaTileSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+  },
+  studioSoundRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 14,
+    paddingBottom: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  studioSoundLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  studioSoundTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
+  },
+  studioSoundSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 1,
   },
 });

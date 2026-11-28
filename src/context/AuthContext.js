@@ -61,6 +61,7 @@ import {
 } from '../services/storageService';
 
 import {
+  isCharacterAvatarUri,
   isDataImageUri,
   isDisplayablePhotoUri,
   isPersistablePhotoUri,
@@ -169,13 +170,13 @@ export const buildAuthUser = (
       backendUser?.displayName ||
       null,
 
-    // Device-local picker paths (file://, content://) die with the install
-    // that created them, so only remote/data URIs are considered.
+    // Prefer VehiCare character avatar / user-chosen photo over Firebase fallback
+    // so Google Sign-In never overwrites the user's selected character avatar.
     photoURL: pickPhoto(
-      firebaseProfile?.photoURL,
       backendUser?.photoURL,
-      backendUser?.photo_url,
       backendUser?.avatar,
+      backendUser?.photo_url,
+      firebaseProfile?.photoURL,
     ),
 
     phoneNumber:
@@ -252,6 +253,7 @@ export const AuthProvider = ({
     useState(false);
 
   const refreshUserRef = useRef(null);
+  const isLoggingOutRef = useRef(false);
 
   /*
    * Onboarding stage setter. Besides updating state it persists the
@@ -369,40 +371,49 @@ export const AuthProvider = ({
   */
 
   const resetLocalSession = async () => {
-    // 1. Anything still in flight belongs to the old session: invalidate it.
-    bumpSessionEpoch();
-    setAuthToken(null);
-
-    // 2. Third-party session + persisted account data.
+    isLoggingOutRef.current = true;
     try {
-      await logoutFirebase();
-    } catch (error) {
-      console.warn(
-        'Firebase sign-out during session reset failed:',
-        error?.message || error,
-      );
-    }
+      // 1. Anything still in flight belongs to the old session: invalidate it.
+      bumpSessionEpoch();
+      setAuthToken(null);
 
-    try {
-      await clearSessionData();
-    } catch (error) {
-      // Fall back to the minimum: never leave credentials behind.
+      // 2. Flip React auth state IMMEDIATELY so AppNavigator switches cleanly
+      //    to the signed-out flow without waiting on storage/Firebase teardown
+      //    or flashing Dashboard underneath.
+      setToken(null);
+      setUser(null);
+      setIsGuest(false);
+      setIsNewRegistrationState(false);
+      setLogoutSignal(current => current + 1);
+
+      // 3. Clear persisted account data BEFORE signing out of Firebase so
+      //    onAuthStateChanged never sees a stale persisted token.
       try {
-        await clearAuthData();
-      } catch (innerError) {
-        console.error(
-          'Auth storage cleanup failed:',
-          innerError?.message || innerError,
+        await clearSessionData();
+      } catch (error) {
+        // Fall back to the minimum: never leave credentials behind.
+        try {
+          await clearAuthData();
+        } catch (innerError) {
+          console.error(
+            'Auth storage cleanup failed:',
+            innerError?.message || innerError,
+          );
+        }
+      }
+
+      // 4. Third-party Firebase/Google sign-out.
+      try {
+        await logoutFirebase();
+      } catch (error) {
+        console.warn(
+          'Firebase sign-out during session reset failed:',
+          error?.message || error,
         );
       }
+    } finally {
+      isLoggingOutRef.current = false;
     }
-
-    // 3. React state; contexts keyed on logoutSignal reset themselves.
-    setToken(null);
-    setUser(null);
-    setIsGuest(false);
-    setIsNewRegistrationState(false);
-    setLogoutSignal(current => current + 1);
   };
 
   /*
@@ -509,7 +520,7 @@ export const AuthProvider = ({
       onAuthStateChanged(
         async firebaseUser => {
           try {
-            if (!isMounted) {
+            if (!isMounted || isLoggingOutRef.current) {
               return;
             }
 
@@ -1198,6 +1209,11 @@ export const AuthProvider = ({
               ).trim()
             : null;
 
+      const resolvedNextPhoto =
+        'photoURL' in changes || 'avatar' in changes
+          ? changes.photoURL ?? changes.avatar ?? null
+          : user.photoURL ?? user.avatar ?? null;
+
       const updatedProfile = {
         ...user,
         ...changes,
@@ -1210,11 +1226,9 @@ export const AuthProvider = ({
           trimmedName ||
           user.name,
 
-        photoURL:
-          changes.photoURL ??
-          changes.avatar ??
-          user.photoURL ??
-          null,
+        photoURL: resolvedNextPhoto,
+        photo_url: resolvedNextPhoto,
+        avatar: resolvedNextPhoto,
 
         phoneNumber:
           changes.phoneNumber ??
@@ -1242,15 +1256,16 @@ export const AuthProvider = ({
           backendUpdates.avatar = null;
         } else if (
           typeof photoCandidate === 'string' &&
-          /^https?:\/\//i.test(photoCandidate.trim()) &&
-          photoCandidate.trim().length <= 2048
+          (isCharacterAvatarUri(photoCandidate) ||
+            (/^https?:\/\//i.test(photoCandidate.trim()) &&
+              photoCandidate.trim().length <= 2048))
         ) {
           backendUpdates.avatar = photoCandidate.trim();
         }
         // Notice: Do NOT pass long base64 data URIs or local file URIs to Laravel's
         // backendUpdates.avatar. Laravel's avatar column is VARCHAR(255) with
-        // validation max:2048. Passing base64 strings causes HTTP 422 Unprocessable Content.
-        // Base64 photos are safely stored in AsyncStorage (@vehicare_user) on the device.
+        // validation max:2048. Character avatar IDs (e.g. "avatar:male_1") fit cleanly!
+        // Base64 gallery photos are safely stored in AsyncStorage (@vehicare_user).
       }
 
       if (
@@ -1281,11 +1296,11 @@ export const AuthProvider = ({
           displayName:
             updatedProfile.displayName,
 
-          // Firebase only accepts short URLs. Inline photos live in Laravel,
-          // so clear Firebase's copy instead of leaving a stale photo that
-          // would override the new one on the next session restore.
+          // Firebase only accepts short HTTP(S) URLs. Character avatars and
+          // inline gallery photos live in Laravel/AsyncStorage.
           photoURL:
-            isDataImageUri(updatedProfile.photoURL)
+            isDataImageUri(updatedProfile.photoURL) ||
+            isCharacterAvatarUri(updatedProfile.photoURL)
               ? null
               : updatedProfile.photoURL,
         });
@@ -1359,29 +1374,28 @@ export const AuthProvider = ({
         (tokenRef.current && String(tokenRef.current).trim()) ||
         (await getToken().catch(() => null));
 
-      /*
-       * Attempt to revoke the Sanctum token on the server BEFORE wiping it.
-       * The result is reported honestly: `remoteRevoked` is true only when
-       * the server confirmed the revocation.
-       */
+      // Immediately clear local session state so the UI transitions directly
+      // to Login without hanging on Dashboard/Profile waiting for the network.
+      await resetLocalSession();
+
+      // Revoke the Sanctum token on the server using the captured snapshot.
       let remoteRevoked = false;
       let remoteError = null;
 
       if (tokenSnapshot) {
         try {
           await Promise.race([
-            logoutWithBackend(),
+            logoutWithBackend(tokenSnapshot),
             new Promise((_, reject) =>
               setTimeout(
                 () => reject(new Error('Logout request timed out.')),
-                8000,
+                5000,
               ),
             ),
           ]);
           remoteRevoked = true;
         } catch (error) {
           if (error?.response?.status === 401) {
-            // Token was already invalid/revoked server-side: nothing to revoke.
             remoteRevoked = true;
           } else {
             remoteError = error;
@@ -1393,12 +1407,8 @@ export const AuthProvider = ({
         }
       }
 
-      // Local cleanup always runs, even when the network is unavailable.
-      await resetLocalSession();
-
       return {
         remoteRevoked,
-        // true when the user had a token but the server did not confirm.
         revocationUnconfirmed: Boolean(tokenSnapshot) && !remoteRevoked,
         error: remoteError,
       };

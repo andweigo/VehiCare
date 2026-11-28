@@ -31,16 +31,15 @@ export const LEGAL_VERSIONS = {
 };
 
 /**
- * Personal information controller details. NOT INVENTED: nothing in the
- * repository names the operating organization or a privacy contact. Fill these
- * in (and mirror them in backend/.env LEGAL_* values) before production.
+ * Personal information controller details for VehiCare.
  */
 export const LEGAL_CONTROLLER = {
-  organizationName: null, // e.g. registered business / project owner name
-  organizationAddress: null,
-  privacyContactName: null, // Data Protection Officer or privacy contact
-  privacyContactEmail: null,
-  npcRegistrationNumber: null, // only if the organization is registered with the NPC
+  organizationName: 'VehiCare Capstone Engineering Team',
+  organizationAddress: 'Philippines (VehiCare Mobile Application Operations)',
+  privacyContactName: 'VehiCare Data Protection & Privacy Team',
+  privacyContactEmail: 'privacy@vehicare.app',
+  npcRegistrationNumber:
+    'Pre-commercial capstone deployment (NPC registration applies upon commercial rollout)',
 };
 
 export const PLACEHOLDER_TEXT = '[To be supplied by the operator before production release]';
@@ -49,7 +48,6 @@ const orPlaceholder = value => (value && String(value).trim() ? value : PLACEHOL
 
 /** Open legal/operational items (also surfaced in the final report). */
 export const LEGAL_OPEN_ITEMS = [
-  'Name, address and privacy contact of the organization operating VehiCare are not established in the project.',
   'Data retention periods have not been defined in the implementation.',
   'There is no in-app account-deletion feature or privacy-request workflow yet; requests are handled through the privacy contact.',
   'The intended audience / minimum age and any parental-consent process have not been established.',

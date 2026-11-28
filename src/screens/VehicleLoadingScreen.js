@@ -14,6 +14,8 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
+import RevMascot from '../components/RevMascot';
+import { BRAND } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const CHECKLIST_STEPS = [
@@ -37,7 +39,7 @@ const VehicleLoadingScreen = ({ navigation, route }) => {
   const { isAuthenticated, setIsNewRegistration } = useAuth();
   const { activeVehicle, setActiveVehicle, refreshActiveVehicle } = useVehicle();
 
-  const accent = theme.accent || '#F63B05';
+  const accent = theme.accent || '#FF5D2E';
 
   const progress = useRef(
     new Animated.Value(0),
@@ -257,14 +259,12 @@ const VehicleLoadingScreen = ({ navigation, route }) => {
     >
       <View style={styles.content}>
 
-        {/* VEHICLE ANIMATION */}
+        {/* REV MASCOT SETUP ANIMATION */}
 
-        <View style={styles.animationWrap}>
-          <LottieView
-            source={require('../assets/animations/loadingwheel.json')}
-            autoPlay
-            loop
-            style={styles.lottie}
+        <View style={[styles.animationWrap, { marginBottom: 22 }]}>
+          <RevMascot
+            pose={isComplete ? 'clear' : 'scan'}
+            size={118}
           />
         </View>
 
@@ -451,7 +451,6 @@ const styles = StyleSheet.create({
   progressTrack: {
     width: '100%',
     height: 7,
-    backgroundColor: '#242424',
     borderRadius: 999,
     overflow: 'hidden',
   },

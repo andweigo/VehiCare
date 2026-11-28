@@ -20,6 +20,7 @@ const mockVehicleWithStaleScore = {
   model: 'Vios',
   year: '2020',
   health: {
+    score: 100, // Stale backend profile score
     healthScore: 100, // Stale backend static field
     status: 'Healthy',
   },
@@ -119,5 +120,37 @@ describe('Task 2: Vehicle Health Synchronization and Flicker Prevention', () => 
     expect(hook.unifiedHealth.healthStatus.label).toBe('Needs Immediate Attention');
 
     hook.unmount();
+  });
+
+  it('does not expose a stale profile score while active vehicle diagnostics are loading', async () => {
+    let firstHealthPercentage;
+    let latestHealthPercentage;
+
+    function Consumer() {
+      const health = useVehicleHealth();
+      if (firstHealthPercentage === undefined) {
+        firstHealthPercentage = health.healthPercentage;
+      }
+      latestHealthPercentage = health.healthPercentage;
+      return null;
+    }
+
+    let comp;
+    act(() => {
+      comp = renderer.create(
+        <VehicleHealthProvider>
+          <Consumer />
+        </VehicleHealthProvider>,
+      );
+    });
+
+    expect(firstHealthPercentage).toBeNull();
+
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    });
+
+    expect(latestHealthPercentage).toBeLessThan(100);
+    act(() => comp.unmount());
   });
 });

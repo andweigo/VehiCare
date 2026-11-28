@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Sidebar from '../components/Sidebar';
+import { useTheme } from '../theme/ThemeContext';
 
 const SidebarContext = createContext(null);
 
@@ -28,16 +29,20 @@ export const SidebarProvider = ({ children }) => {
     }
   }, []);
 
+  const contextValue = useMemo(
+    () => ({
+      isOpen,
+      openSidebar,
+      closeSidebar,
+      toggleSidebar,
+      activeScreen,
+      updateActiveScreen,
+    }),
+    [isOpen, openSidebar, closeSidebar, toggleSidebar, activeScreen, updateActiveScreen],
+  );
+
   return (
-    <SidebarContext.Provider
-      value={{
-        isOpen,
-        openSidebar,
-        closeSidebar,
-        toggleSidebar,
-        activeScreen,
-        updateActiveScreen,
-      }}>
+    <SidebarContext.Provider value={contextValue}>
       {children}
     </SidebarContext.Provider>
   );
@@ -45,6 +50,7 @@ export const SidebarProvider = ({ children }) => {
 
 export const SidebarDrawerOverlay = ({ navigationRef }) => {
   const { isOpen, closeSidebar, activeScreen } = useSidebar();
+  const { theme } = useTheme();
   const sidebarX = useRef(new Animated.Value(-300)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const insets = useSafeAreaInsets();
@@ -97,15 +103,18 @@ export const SidebarDrawerOverlay = ({ navigationRef }) => {
           style={[
             styles.sidebarWrapper,
             {
+              backgroundColor: theme?.drawerBackground || theme?.surface || '#101014',
               transform: [{ translateX: sidebarX }],
             },
           ]}>
-          <Sidebar
-            navigation={navigationRef}
-            activeScreen={activeScreen}
-            onClose={closeSidebar}
-            topInset={insets.top}
-          />
+          {isOpen ? (
+            <Sidebar
+              navigation={navigationRef}
+              activeScreen={activeScreen}
+              onClose={closeSidebar}
+              topInset={insets.top}
+            />
+          ) : null}
         </Animated.View>
 
         {/* OUTSIDE CONTAINER TAP TARGET ON RIGHT - Tapping anywhere outside the 300px sidebar closes it */}
@@ -139,7 +148,6 @@ const styles = StyleSheet.create({
     width: 300,
     maxWidth: '82%',
     height: '100%',
-    backgroundColor: '#0A0A0A',
     elevation: 32,
     zIndex: 2,
   },

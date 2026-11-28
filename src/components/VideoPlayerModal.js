@@ -11,10 +11,8 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Video from 'react-native-video';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useTheme } from '../theme/ThemeContext';
 
-const VideoPlayerModal = ({ visible, videoUri, onClose, title = 'Video Playback' }) => {
-  const { theme } = useTheme();
+const VideoPlayerModal = ({ visible, videoUri, onClose, title = 'Video clip' }) => {
   const insets = useSafeAreaInsets();
   const [paused, setPaused] = useState(false);
 
@@ -28,10 +26,14 @@ const VideoPlayerModal = ({ visible, videoUri, onClose, title = 'Video Playback'
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#000000" />
-      <View style={[styles.backdrop, { paddingTop: Platform.OS === 'android' ? insets.top : 0 }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#0D0D10" />
+      <View
+        style={[
+          styles.backdrop,
+          { paddingTop: Platform.OS === 'android' ? insets.top : 0 },
+        ]}
+      >
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-          {/* TOP CONTROL BAR */}
           <View style={styles.header}>
             <Text style={styles.title} numberOfLines={1}>
               {title}
@@ -41,11 +43,10 @@ const VideoPlayerModal = ({ visible, videoUri, onClose, title = 'Video Playback'
               onPress={onClose}
               activeOpacity={0.8}
             >
-              <Ionicons name="close" size={24} color="#FFFFFF" />
+              <Ionicons name="close" size={20} color="#F5F5F7" />
             </TouchableOpacity>
           </View>
 
-          {/* VIDEO PLAYER VIEW */}
           <View style={styles.videoContainer}>
             <Video
               source={{ uri: videoUri }}
@@ -66,11 +67,11 @@ const VideoPlayerModal = ({ visible, videoUri, onClose, title = 'Video Playback'
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0D0D10',
   },
   safeArea: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0D0D10',
   },
   header: {
     height: 56,
@@ -78,20 +79,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    zIndex: 10,
-    backgroundColor: 'rgba(0,0,0,0.85)',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   title: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 16,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15.5,
+    color: '#F5F5F7',
     flex: 1,
   },
   closeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 12,
@@ -100,7 +101,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#000000',
+    backgroundColor: '#0D0D10',
   },
   video: {
     width: '100%',

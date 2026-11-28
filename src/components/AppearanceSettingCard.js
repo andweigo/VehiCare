@@ -1,26 +1,28 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import {
-    Modal,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const themeOptions = [
+const THEME_OPTIONS = [
   {
     id: 'dark',
     label: 'Dark mode',
-    description: 'Use the dark VehiCare appearance',
+    description: 'Deep studio canvas with high-contrast accents',
     icon: 'dark-mode',
   },
   {
     id: 'light',
     label: 'Light mode',
-    description: 'Use the light VehiCare appearance',
+    description: 'Crisp warm paper canvas for bright daylight',
     icon: 'light-mode',
   },
 ];
@@ -31,7 +33,11 @@ const AppearanceSettingCard = ({
   subtitle = 'Customize the app theme',
 }) => {
   const { theme, themeName, setThemeName } = useTheme();
+  const isDark = themeName === 'dark';
   const [visible, setVisible] = useState(false);
+
+  const sheetBg = isDark ? '#141419' : '#FFFFFF';
+  const surfaceBg = isDark ? '#1E1E25' : '#F3F4F6';
 
   const handleSelectTheme = async selectedTheme => {
     if (selectedTheme === themeName) {
@@ -45,218 +51,146 @@ const AppearanceSettingCard = ({
 
   return (
     <>
-      {/* SETTING ITEM */}
       <TouchableOpacity
         activeOpacity={0.75}
         onPress={() => setVisible(true)}
-        style={[
-          styles.settingItem,
-          {
-            backgroundColor: theme.surface,
-          },
-        ]}
+        style={[styles.settingItem, { borderBottomColor: theme.border }]}
       >
-        <View
-          style={[
-            styles.settingIcon,
-            {
-              backgroundColor: theme.accentSoft || theme.surfaceAlt,
-            },
-          ]}
-        >
-          <Icon
-            name={icon}
-            size={19}
-            color={theme.accent}
-          />
+        <View style={[styles.settingIcon, { backgroundColor: surfaceBg }]}>
+          <Icon name={icon} size={18} color={BRAND} />
         </View>
 
         <View style={styles.settingContent}>
-          <Text
-            style={[
-              styles.settingTitle,
-              {
-                color: theme.text,
-              },
-            ]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.settingTitle, { color: theme.text }]} numberOfLines={1}>
             {title}
           </Text>
-
           <Text
-            style={[
-              styles.settingSubtitle,
-              {
-                color: theme.textSecondary,
-              },
-            ]}
-            numberOfLines={2}
+            style={[styles.settingSubtitle, { color: theme.textSecondary }]}
+            numberOfLines={1}
           >
             {subtitle}
           </Text>
         </View>
 
-        <View style={styles.chevronContainer}>
-          <Icon
-            name="chevron-right"
-            size={20}
-            color={theme.textSecondary}
-          />
-        </View>
+        <Text style={[styles.valueText, { color: theme.textSecondary }]}>
+          {isDark ? 'Dark' : 'Light'}
+        </Text>
+        <Icon name="chevron-right" size={18} color={theme.muted} />
       </TouchableOpacity>
 
-      {/* THEME MODAL */}
+      {/* DARK MINIMALIST BOTTOM SHEET APPEARANCE MODAL */}
       <Modal
         visible={visible}
         transparent
-        animationType="fade"
+        animationType="slide"
         statusBarTranslucent
         onRequestClose={() => setVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          {/* BACKDROP */}
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={() => setVisible(false)}
-          />
+        <View
+          style={[
+            styles.modalOverlay,
+            { backgroundColor: theme.modalOverlay || 'rgba(0, 0, 0, 0.72)' },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setVisible(false)} />
 
-          {/* MODAL CARD */}
           <View
             style={[
-              styles.modalCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
+              styles.sheet,
+              { backgroundColor: sheetBg, borderTopColor: theme.border },
             ]}
           >
-            {/* Header Row: Badge Pill + Circular X Close Button */}
-            <View style={styles.headerRow}>
-              <View
-                style={[
-                  styles.badgePill,
-                  { backgroundColor: theme.accentSoft || 'rgba(246, 59, 5, 0.15)' },
-                ]}
-              >
-                <Icon name="palette" size={14} color={theme.accent || '#F63B05'} />
-                <Text style={[styles.badgeText, { color: theme.accent || '#F63B05' }]}>
-                  APPEARANCE
+            <View
+              style={[
+                styles.grabber,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.18)'
+                    : 'rgba(16,16,20,0.14)',
+                },
+              ]}
+            />
+
+            <View style={[styles.headerRow, { borderBottomColor: theme.border }]}>
+              <View>
+                <Text style={[styles.eyebrow, { color: BRAND }]}>APPEARANCE</Text>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>
+                  Theme preference
                 </Text>
               </View>
 
               <TouchableOpacity
                 onPress={() => setVisible(false)}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                activeOpacity={0.7}
-                style={[
-                  styles.closeCircleBtn,
-                  { backgroundColor: theme.surfaceAlt },
-                ]}
+                activeOpacity={0.75}
+                style={[styles.closeCircleBtn, { backgroundColor: surfaceBg }]}
                 accessibilityLabel="Close appearance dialog"
               >
-                <Icon name="close" size={16} color={theme.textSecondary} />
+                <Icon name="close" size={18} color={theme.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            {/* Title & Subtitle */}
-            <Text style={[styles.modalTitle, { color: theme.text }]}>
-              Theme preference
-            </Text>
-            <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
-              Choose how VehiCare should look on your device.
-            </Text>
-
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: theme.border },
-              ]}
-            />
-
-            {/* THEME OPTIONS */}
             <View style={styles.optionsContainer}>
-              {themeOptions.map(option => {
+              {THEME_OPTIONS.map(option => {
                 const selected = themeName === option.id;
-
                 return (
                   <TouchableOpacity
                     key={option.id}
-                    activeOpacity={0.8}
+                    activeOpacity={0.82}
                     onPress={() => handleSelectTheme(option.id)}
                     style={[
                       styles.themeOption,
                       {
-                        borderColor: selected ? theme.accent : theme.border,
                         backgroundColor: selected
-                          ? theme.accentSoft || theme.surfaceAlt
-                          : theme.surfaceAlt,
+                          ? isDark
+                            ? 'rgba(255, 93, 46, 0.14)'
+                            : 'rgba(255, 93, 46, 0.10)'
+                          : surfaceBg,
                       },
                     ]}
                   >
-                    {/* OPTION ICON */}
                     <View
                       style={[
                         styles.themeOptionIcon,
                         {
-                          backgroundColor: selected ? theme.accent : theme.surface,
+                          backgroundColor: selected
+                            ? BRAND
+                            : isDark
+                            ? '#262630'
+                            : '#FFFFFF',
                         },
                       ]}
                     >
                       <Icon
                         name={option.icon}
-                        size={18}
-                        color={selected ? '#FFFFFF' : theme.textSecondary}
+                        size={19}
+                        color={selected ? STUDIO_INK_DARK : theme.textSecondary}
                       />
                     </View>
 
-                    {/* OPTION TEXT */}
                     <View style={styles.themeOptionText}>
-                      <Text
-                        style={[
-                          styles.themeOptionLabel,
-                          {
-                            color: theme.text,
-                            fontFamily: selected ? 'Outfit-Bold' : 'Inter-SemiBold',
-                          },
-                        ]}
-                      >
+                      <Text style={[styles.themeOptionLabel, { color: theme.text }]}>
                         {option.label}
                       </Text>
-
                       <Text
                         style={[
                           styles.themeOptionDescription,
-                          {
-                            color: theme.textSecondary,
-                          },
+                          { color: theme.textSecondary },
                         ]}
                       >
                         {option.description}
                       </Text>
                     </View>
 
-                    {/* SELECTED INDICATOR */}
-                    <View
-                      style={[
-                        styles.radioOuter,
-                        {
-                          borderColor: selected ? theme.accent : theme.border,
-                        },
-                      ]}
-                    >
-                      {selected && (
-                        <View
-                          style={[
-                            styles.radioInner,
-                            {
-                              backgroundColor: theme.accent,
-                            },
-                          ]}
-                        />
-                      )}
-                    </View>
+                    {selected ? (
+                      <Icon name="check-circle" size={20} color={BRAND} />
+                    ) : (
+                      <Icon
+                        name="radio-button-unchecked"
+                        size={20}
+                        color={theme.muted}
+                      />
+                    )}
                   </TouchableOpacity>
                 );
               })}
@@ -269,178 +203,117 @@ const AppearanceSettingCard = ({
 };
 
 const styles = StyleSheet.create({
-  /* SETTING ITEM */
-
   settingItem: {
-    minHeight: 66,
+    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
   },
-
   settingIcon: {
-    width: 39,
-    height: 39,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 11,
-  },
-
-  settingContent: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  settingTitle: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 12,
-  },
-
-  settingSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 9,
-    marginTop: 3,
-  },
-
-  settingMeta: {
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-
-  /* MODAL */
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-
-  modalCard: {
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-    elevation: 14,
-  },
-
-  /* HEADER ROW */
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 4.5,
-    borderRadius: 16,
-    gap: 5,
-  },
-
-  badgeText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.6,
-  },
-
-  closeCircleBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  modalTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 17,
-    lineHeight: 22,
-    marginBottom: 4,
-  },
-
-  modalSubtitle: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11.5,
-    lineHeight: 16,
-    marginBottom: 10,
-  },
-
-  divider: {
-    height: 1,
-    marginBottom: 14,
-  },
-
-  /* OPTIONS */
-
-  optionsContainer: {
-    gap: 10,
-  },
-
-  themeOption: {
-    width: '100%',
-    minHeight: 64,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  themeOptionIcon: {
     width: 38,
     height: 38,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
   },
-
-  themeOptionText: {
+  settingContent: {
     flex: 1,
     minWidth: 0,
-    paddingRight: 10,
   },
-
-  themeOptionLabel: {
-    fontSize: 13.5,
+  settingTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
-
-  themeOptionDescription: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    lineHeight: 15,
+  settingSubtitle: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
     marginTop: 2,
   },
-
-  /* RADIO */
-
-  radioOuter: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
+  valueText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    width: '100%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 34 : 22,
+  },
+  grabber: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 16,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 10,
+    letterSpacing: 1.5,
+    marginBottom: 2,
+  },
+  modalTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 20,
+    letterSpacing: -0.3,
+  },
+  closeCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  optionsContainer: {
+    gap: 10,
+  },
+  themeOption: {
+    width: '100%',
+    minHeight: 68,
+    borderRadius: 18,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  themeOptionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeOptionText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  themeOptionLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15,
+  },
+  themeOptionDescription: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
   },
 });
 
-export default AppearanceSettingCard;
+export default React.memo(AppearanceSettingCard);

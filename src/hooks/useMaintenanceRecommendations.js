@@ -120,23 +120,28 @@ export const useMaintenanceRecommendationsInternal = () => {
     return (typeof scoreVal === 'number' && !isNaN(scoreVal)) ? scoreVal : null;
   }, [vehicleProfile]);
 
-  // In-memory / storage cached health score to prevent initial flash to 100
-  const [cachedHealthScore, setCachedHealthScore] = useState(() => {
+  // In-memory / storage cached health score strictly keyed by vehicleId to prevent
+  // cross-vehicle stale flashes or brief 94%/100% flashes before diagnostics load.
+  const [cachedHealthEntry, setCachedHealthEntry] = useState(() => {
     if (activeVehicleId && healthScoreMemoryCache.has(activeVehicleId)) {
-      return healthScoreMemoryCache.get(activeVehicleId);
+      return { vehicleId: activeVehicleId, score: healthScoreMemoryCache.get(activeVehicleId) };
     }
-    if (typeof vehicleInitialScore === 'number') {
-      return vehicleInitialScore;
+    if (activeVehicleId && typeof vehicleInitialScore === 'number') {
+      return { vehicleId: activeVehicleId, score: vehicleInitialScore };
     }
-    return null;
+    return { vehicleId: null, score: null };
   });
+  const cachedHealthScore =
+    activeVehicleId && cachedHealthEntry.vehicleId === activeVehicleId
+      ? cachedHealthEntry.score
+      : null;
 
   useEffect(() => {
     let isCancelled = false;
     autoSyncedTitlesRef.current = new Set();
 
     if (!activeVehicleId) {
-      setCachedHealthScore(null);
+      setCachedHealthEntry({ vehicleId: null, score: null });
       setLoadedVehicleId(null);
       return;
     }
@@ -161,16 +166,22 @@ export const useMaintenanceRecommendationsInternal = () => {
     }
 
     if (healthScoreMemoryCache.has(activeVehicleId)) {
-      setCachedHealthScore(healthScoreMemoryCache.get(activeVehicleId));
+      setCachedHealthEntry({
+        vehicleId: activeVehicleId,
+        score: healthScoreMemoryCache.get(activeVehicleId),
+      });
     } else {
-      setCachedHealthScore(typeof vehicleInitialScore === 'number' ? vehicleInitialScore : null);
+      setCachedHealthEntry({
+        vehicleId: activeVehicleId,
+        score: typeof vehicleInitialScore === 'number' ? vehicleInitialScore : null,
+      });
       AsyncStorage.getItem(`@vehicare_cached_health_${activeVehicleId}`)
         .then(val => {
           if (!isCancelled && val !== null) {
             const num = Number(val);
             if (!isNaN(num)) {
               healthScoreMemoryCache.set(activeVehicleId, num);
-              setCachedHealthScore(num);
+              setCachedHealthEntry({ vehicleId: activeVehicleId, score: num });
             }
           }
         })
@@ -1127,7 +1138,14 @@ export const useMaintenanceRecommendationsInternal = () => {
   }, [activeUnresolvedDiags, overdueMaintenanceTasks, calculatedScore]);
 
   const maintenanceHealth = useMemo(() => {
-    if (isCurrentVehicleLoaded && (initialDiagnosticsLoaded || !loadingDiagnostics)) {
+    if (
+      activeVehicleId &&
+      (!isCurrentVehicleLoaded || !initialDiagnosticsLoaded || loadingDiagnostics)
+    ) {
+      return null;
+    }
+
+    if (isCurrentVehicleLoaded && initialDiagnosticsLoaded && !loadingDiagnostics) {
       return calculatedScore;
     }
     if (activeVehicleId && healthScoreMemoryCache.has(activeVehicleId)) {
@@ -1142,7 +1160,10 @@ export const useMaintenanceRecommendationsInternal = () => {
     if (typeof vehicleInitialScore === 'number') {
       return vehicleInitialScore;
     }
-    return calculatedScore;
+    // Never return an unhydrated calculatedScore (e.g. 100%) while the active
+    // vehicle's diagnostics are still loading — return null so the gauge stays
+    // cleanly at "--" until the real score resolves.
+    return activeVehicleId ? null : calculatedScore;
   }, [
     isCurrentVehicleLoaded,
     initialDiagnosticsLoaded,

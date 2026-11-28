@@ -36,7 +36,8 @@ class AIServiceClient
         array $entitlements = [],
         array $historicalContext = [],
         array $diagnosticState = [],
-        ?string $rootSymptom = null
+        ?string $rootSymptom = null,
+        ?string $analysisDepth = 'balanced'
     ): array {
         if ($this->secret === '') {
             throw new AIServiceException(
@@ -73,6 +74,9 @@ class AIServiceClient
             'diagnosis' => [
                 'symptoms' => $symptoms,
                 'root_symptom' => $rootSymptom ?: ($vehicleInfo['root_symptom'] ?? $symptoms),
+                'analysis_depth' => in_array(strtolower((string) $analysisDepth), ['quick', 'balanced', 'deep'], true)
+                    ? strtolower((string) $analysisDepth)
+                    : 'balanced',
                 'input_type' => $inputType,
                 'media_base64' => $mediaBase64,
                 'media_mime' => $mediaMime ?: 'image/jpeg',

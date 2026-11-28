@@ -18,6 +18,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
 import { useVehicle } from '../context/VehicleContext';
 import { getGuestVehicle, saveGuestVehicle, saveVehiclePhoto } from '../services/storageService';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { toPersistablePhoto } from '../utils/profilePhoto';
 import {
@@ -412,6 +413,13 @@ const DashboardVehicleProfileModal = ({
     }
   };
 
+  const sheetBg = isDark ? '#141419' : '#FFFFFF';
+  const cardBg = isDark ? '#1B1B21' : '#F4F5F7';
+  const subSurfaceBg = isDark ? '#23232B' : '#E9EBF0';
+  const primaryText = isDark ? '#F5F5F7' : '#101014';
+  const secondaryText = isDark ? '#8E8E98' : '#646470';
+  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(16, 16, 20, 0.08)';
+
   return (
     <Modal
       visible={visible}
@@ -431,20 +439,22 @@ const DashboardVehicleProfileModal = ({
         <View
           style={[
             styles.sheetContainer,
-            {
-              backgroundColor: theme?.glassSurfaceElevated || (isDark ? '#141417' : '#18181B'),
-              borderColor: theme?.glassBorder || (isDark ? 'rgba(255, 255, 255, 0.12)' : '#2E2F35'),
-            },
+            { backgroundColor: sheetBg },
           ]}
         >
           {/* Top Sheet Drag Indicator Pill */}
-          <View style={styles.grabberPill} />
+          <View
+            style={[
+              styles.grabberPill,
+              { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(16, 16, 20, 0.14)' },
+            ]}
+          />
 
           {/* Sheet Header: Title & Close Button */}
           <View style={styles.sheetHeader}>
             <View>
-              <Text style={styles.sheetTitle}>Your Vehicles</Text>
-              <Text style={styles.sheetSubtitle}>
+              <Text style={[styles.sheetTitle, { color: primaryText }]}>Your Vehicles</Text>
+              <Text style={[styles.sheetSubtitle, { color: secondaryText }]}>
                 Active profile & garage management
               </Text>
             </View>
@@ -452,11 +462,11 @@ const DashboardVehicleProfileModal = ({
             <Pressable
               onPress={onClose}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              style={styles.closeBtn}
+              style={[styles.closeBtn, { backgroundColor: subSurfaceBg }]}
               accessibilityLabel="Close sheet"
               testID="modal-close-button"
             >
-              <Icon name="close" size={17} color="#A1A1AA" />
+              <Icon name="close" size={17} color={secondaryText} />
             </Pressable>
           </View>
 
@@ -467,11 +477,9 @@ const DashboardVehicleProfileModal = ({
           >
             {displayVehicles.length === 0 ? (
               <View style={styles.emptyCard}>
-                <View style={styles.emptyIconCircle}>
-                  <Icon name="directions-car" size={30} color="#F5501C" />
-                </View>
-                <Text style={styles.emptyTitle}>No Vehicle Found</Text>
-                <Text style={styles.emptySubtitle}>
+                <Icon name="directions-car" size={34} color={BRAND} style={{ marginBottom: 12 }} />
+                <Text style={[styles.emptyTitle, { color: primaryText }]}>No Vehicle Found</Text>
+                <Text style={[styles.emptySubtitle, { color: secondaryText }]}>
                   Add your vehicle profile to get tailored diagnostics, maintenance intervals, and health score tracking.
                 </Text>
               </View>
@@ -537,16 +545,12 @@ const DashboardVehicleProfileModal = ({
                     key={vehicle.id || `vehicle-item-${index}`}
                     style={styles.vehicleSection}
                   >
-                    {/* 1. Full Image Overview (Separate from info card) */}
+                    {/* 1. Full Image Overview (Separate from info block) */}
                     {photoUri ? (
                       <View
                         style={[
                           styles.imageOverviewCard,
-                          {
-                            borderColor: isActive
-                              ? 'rgba(245, 80, 28, 0.45)'
-                              : 'rgba(255, 255, 255, 0.08)',
-                          },
+                          { backgroundColor: cardBg },
                         ]}
                       >
                         <Image
@@ -575,11 +579,7 @@ const DashboardVehicleProfileModal = ({
                       <TouchableOpacity
                         style={[
                           styles.overviewUploadCard,
-                          {
-                            borderColor: isActive
-                              ? 'rgba(245, 80, 28, 0.40)'
-                              : 'rgba(255, 255, 255, 0.16)',
-                          },
+                          { backgroundColor: cardBg },
                         ]}
                         activeOpacity={0.82}
                         onPress={() => handlePickVehiclePhoto(vehicle)}
@@ -587,45 +587,39 @@ const DashboardVehicleProfileModal = ({
                       >
                         {isUploading ? (
                           <View style={styles.uploadingBox}>
-                            <ActivityIndicator size="small" color="#F5501C" />
-                            <Text style={styles.uploadingText}>
+                            <ActivityIndicator size="small" color={BRAND} />
+                            <Text style={[styles.uploadingText, { color: secondaryText }]}>
                               Saving vehicle photo...
                             </Text>
                           </View>
                         ) : (
                           <>
-                            <View style={styles.cameraIconWrap}>
-                              <Icon name="add-a-photo" size={22} color="#F5501C" />
-                            </View>
-                            <Text style={styles.uploadTitle}>
-                              Upload Vehicle Photo
+                            <Icon name={icon} size={36} color={BRAND} style={{ marginBottom: 8 }} />
+                            <Text style={[styles.uploadTitle, { color: primaryText }]}>
+                              Add vehicle photo
                             </Text>
-                            <Text style={styles.uploadSubtitle}>
-                              Tap to select an image from your device gallery
+                            <Text style={[styles.uploadSubtitle, { color: secondaryText }]}>
+                              Tap to pick from gallery (optional)
                             </Text>
                           </>
                         )}
                       </TouchableOpacity>
                     )}
 
-                    {/* 2. Vehicle Info Card (Directly below image overview) */}
+                    {/* 2. Vehicle Info Block (Borderless tonal surface) */}
                     <View
                       style={[
                         styles.vehicleInfoCard,
-                        {
-                          borderColor: isActive
-                            ? 'rgba(245, 80, 28, 0.40)'
-                            : 'rgba(255, 255, 255, 0.08)',
-                        },
+                        { backgroundColor: cardBg },
                       ]}
                     >
-                      {/* Header: Name/Year on Left, Active Badge or "Set Active" on Right */}
+                      {/* Header: Name/Year on Left, Active Status or "Set Active" on Right */}
                       <View style={styles.cardHeader}>
                         <View style={styles.titleColumn}>
-                          <Text style={styles.vehicleName} numberOfLines={1}>
+                          <Text style={[styles.vehicleName, { color: primaryText }]} numberOfLines={1}>
                             {name}
                           </Text>
-                          <Text style={styles.vehicleYear}>{year}</Text>
+                          <Text style={[styles.vehicleYear, { color: secondaryText }]}>{year}</Text>
                         </View>
 
                         {isActive ? (
@@ -635,47 +629,47 @@ const DashboardVehicleProfileModal = ({
                           </View>
                         ) : (
                           <TouchableOpacity
-                            style={styles.setActiveBtn}
+                            style={[styles.setActiveBtn, { backgroundColor: subSurfaceBg }]}
                             activeOpacity={0.8}
                             onPress={() => handleSetActive(vehicle)}
                           >
-                            <Text style={styles.setActiveText}>Set as Active</Text>
+                            <Text style={[styles.setActiveText, { color: primaryText }]}>Set as Active</Text>
                           </TouchableOpacity>
                         )}
                       </View>
 
                       {/* 4-Column Spec Strip (TYPE | YEAR | BRAND | MODEL) */}
-                      <View style={styles.specStrip}>
+                      <View style={[styles.specStrip, { backgroundColor: subSurfaceBg }]}>
                         <View style={styles.specColumn}>
-                          <Text style={styles.specLabel}>TYPE</Text>
-                          <Text style={styles.specValue} numberOfLines={1}>
+                          <Text style={[styles.specLabel, { color: secondaryText }]}>TYPE</Text>
+                          <Text style={[styles.specValue, { color: primaryText }]} numberOfLines={1}>
                             {typeLabel}
                           </Text>
                         </View>
 
-                        <View style={styles.specDivider} />
+                        <View style={[styles.specDivider, { backgroundColor: dividerColor }]} />
 
                         <View style={styles.specColumn}>
-                          <Text style={styles.specLabel}>YEAR</Text>
-                          <Text style={styles.specValue} numberOfLines={1}>
+                          <Text style={[styles.specLabel, { color: secondaryText }]}>YEAR</Text>
+                          <Text style={[styles.specValue, { color: primaryText }]} numberOfLines={1}>
                             {year}
                           </Text>
                         </View>
 
-                        <View style={styles.specDivider} />
+                        <View style={[styles.specDivider, { backgroundColor: dividerColor }]} />
 
                         <View style={styles.specColumn}>
-                          <Text style={styles.specLabel}>BRAND</Text>
-                          <Text style={styles.specValue} numberOfLines={1}>
+                          <Text style={[styles.specLabel, { color: secondaryText }]}>BRAND</Text>
+                          <Text style={[styles.specValue, { color: primaryText }]} numberOfLines={1}>
                             {brand}
                           </Text>
                         </View>
 
-                        <View style={styles.specDivider} />
+                        <View style={[styles.specDivider, { backgroundColor: dividerColor }]} />
 
                         <View style={styles.specColumn}>
-                          <Text style={styles.specLabel}>MODEL</Text>
-                          <Text style={styles.specValue} numberOfLines={1}>
+                          <Text style={[styles.specLabel, { color: secondaryText }]}>MODEL</Text>
+                          <Text style={[styles.specValue, { color: primaryText }]} numberOfLines={1}>
                             {model}
                           </Text>
                         </View>
@@ -690,16 +684,17 @@ const DashboardVehicleProfileModal = ({
           {/* Bottom Sheet Footer Button: Manage Garage */}
           <View style={styles.sheetFooter}>
             <TouchableOpacity
-              style={styles.manageBtn}
-              activeOpacity={0.85}
+              style={[styles.manageBtn, { backgroundColor: BRAND, borderRadius: 999 }]}
+              activeOpacity={0.86}
               onPress={() => {
                 onClose?.();
                 onManageVehicles?.();
               }}
             >
-              <Icon name="directions-car" size={18} color="#FFFFFF" />
-              <Text style={styles.manageBtnText}>Manage Garage</Text>
-              <Icon name="chevron-right" size={20} color="#FFFFFF" />
+              <Text style={[styles.manageBtnText, { color: STUDIO_INK_DARK }]}>
+                Manage Garage
+              </Text>
+              <Icon name="arrow-forward" size={18} color={STUDIO_INK_DARK} />
             </TouchableOpacity>
           </View>
         </View>
@@ -720,25 +715,21 @@ const styles = StyleSheet.create({
   sheetContainer: {
     width: '100%',
     maxHeight: '88%',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingBottom: Platform.OS === 'ios' ? 36 : 22,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.38,
+    shadowOpacity: 0.28,
     shadowRadius: 20,
     elevation: 20,
   },
   grabberPill: {
     width: 38,
-    height: 4.5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    height: 4,
+    borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 14,
   },
@@ -749,54 +740,41 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   sheetTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 22,
-    fontWeight: '700',
-    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   sheetSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    color: '#8E8E93',
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
     marginTop: 2,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#232328',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   scrollList: {
     paddingBottom: 8,
   },
 
-  // Vehicle Section (groups full image overview + info card)
+  // Vehicle Section (groups full image overview + info block)
   vehicleSection: {
-    marginBottom: 20,
+    marginBottom: 18,
   },
 
-  // 1. Separate Full Image Overview Card
+  // 1. Separate Full Image Overview Block (Borderless)
   imageOverviewCard: {
-    height: 180,
+    height: 176,
     width: '100%',
     borderRadius: 22,
-    backgroundColor: '#16161A',
-    borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
   },
   imageOverviewPhoto: {
     width: '100%',
@@ -808,63 +786,35 @@ const styles = StyleSheet.create({
     right: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(18, 18, 22, 0.88)',
+    backgroundColor: 'rgba(18, 18, 22, 0.86)',
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.20)',
+    borderRadius: 999,
     gap: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
-    shadowRadius: 4,
-    elevation: 3,
   },
   changePhotoPillText: {
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 11,
     color: '#FFFFFF',
-    fontWeight: '600',
   },
 
-  // Overview Upload Placeholder Card (Full overview style)
+  // Overview Upload Placeholder (Borderless tonal block)
   overviewUploadCard: {
-    height: 160,
+    height: 152,
     width: '100%',
     borderRadius: 22,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    backgroundColor: '#16161A',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  cameraIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(245, 80, 28, 0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
   },
   uploadTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
     marginBottom: 3,
   },
   uploadSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: '#8E8E93',
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
     textAlign: 'center',
     maxWidth: 240,
   },
@@ -874,91 +824,73 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   uploadingText: {
-    fontFamily: 'Inter-Medium',
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 12,
-    color: '#8E8E93',
   },
 
-  // 2. Separate Vehicle Info Card (Directly below image overview)
+  // 2. Separate Vehicle Info Block (Borderless tonal surface)
   vehicleInfoCard: {
-    backgroundColor: '#1C1C20',
     borderRadius: 22,
-    borderWidth: 1,
     padding: 16,
     marginTop: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   titleColumn: {
     flex: 1,
     paddingRight: 10,
   },
   vehicleName: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 17.5,
     letterSpacing: -0.2,
   },
   vehicleYear: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    color: '#8E8E93',
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
     marginTop: 2,
   },
   activeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(245, 80, 28, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 80, 28, 0.35)',
+    backgroundColor: 'rgba(255, 93, 46, 0.14)',
     gap: 5,
   },
   activeDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F5501C',
+    backgroundColor: BRAND,
   },
   activeBadgeText: {
-    fontFamily: 'Inter-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 10,
-    color: '#F5501C',
+    color: BRAND,
     letterSpacing: 0.6,
   },
   setActiveBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
   setActiveText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 11.5,
   },
 
   // 4-Column Spec Strip
   specStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.22)',
-    borderRadius: 12,
-    paddingVertical: 10,
+    borderRadius: 14,
+    paddingVertical: 11,
     paddingHorizontal: 4,
     marginTop: 4,
   },
@@ -969,57 +901,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   specDivider: {
-    width: 1,
+    width: StyleSheet.hairlineWidth,
     height: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   specLabel: {
-    fontFamily: 'Inter-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 9,
-    color: '#8E8E93',
     letterSpacing: 0.6,
     marginBottom: 2,
     textTransform: 'uppercase',
   },
   specValue: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 12,
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
 
-  // Empty State
+  // Empty State (Open — zero card box or border)
   emptyCard: {
-    backgroundColor: '#1E1E23',
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 24,
+    paddingVertical: 32,
+    paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 12,
-  },
-  emptyIconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
   },
   emptyTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 17,
-    color: '#FFFFFF',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   emptySubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    color: '#8E8E93',
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
   },
 
   // Footer
@@ -1027,21 +940,21 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   manageBtn: {
-    backgroundColor: '#F5501C',
+    backgroundColor: '#FF5D2E',
     height: 48,
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#F5501C',
+    shadowColor: '#FF5D2E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
     elevation: 4,
   },
   manageBtnText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',

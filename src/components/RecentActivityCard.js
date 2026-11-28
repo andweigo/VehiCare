@@ -13,7 +13,7 @@ const RecentActivityCard = ({ activities = [], onViewAll, onItemPress }) => {
       style={[
         styles.card,
         {
-          backgroundColor: isDark ? '#141416' : '#FFFFFF',
+          backgroundColor: isDark ? '#16161B' : '#FFFFFF',
           borderColor: isDark ? '#232326' : '#E8EDF2',
         },
       ]}
@@ -25,11 +25,11 @@ const RecentActivityCard = ({ activities = [], onViewAll, onItemPress }) => {
             style={[
               styles.headerIconCircle,
               {
-                backgroundColor: isDark ? 'rgba(246, 59, 5, 0.14)' : '#FFF2EE',
+                backgroundColor: isDark ? 'rgba(255, 93, 46, 0.14)' : '#FFF2EE',
               },
             ]}
           >
-            <Icon name="history" size={18} color={theme.accent || '#F63B05'} />
+            <Icon name="history" size={18} color={theme.accent || '#FF5D2E'} />
           </View>
           <View>
             <Text style={[styles.title, { color: theme.text }]}>Recent Activity</Text>
@@ -51,10 +51,10 @@ const RecentActivityCard = ({ activities = [], onViewAll, onItemPress }) => {
             },
           ]}
         >
-          <Text style={[styles.seeAllText, { color: theme.accent || '#F63B05' }]}>
+          <Text style={[styles.seeAllText, { color: theme.accent || '#FF5D2E' }]}>
             See All
           </Text>
-          <Icon name="chevron-right" size={16} color={theme.accent || '#F63B05'} />
+          <Icon name="chevron-right" size={16} color={theme.accent || '#FF5D2E'} />
         </TouchableOpacity>
       </View>
 
@@ -73,11 +73,11 @@ const RecentActivityCard = ({ activities = [], onViewAll, onItemPress }) => {
             style={[
               styles.emptyIconCircle,
               {
-                backgroundColor: isDark ? 'rgba(246, 59, 5, 0.1)' : '#FFF2EE',
+                backgroundColor: isDark ? 'rgba(255, 93, 46, 0.1)' : '#FFF2EE',
               },
             ]}
           >
-            <Icon name="history" size={24} color={theme.accent || '#F63B05'} />
+            <Icon name="history" size={24} color={theme.accent || '#FF5D2E'} />
           </View>
           <Text style={[styles.emptyTitle, { color: theme.text }]}>No recent activity</Text>
           <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
     letterSpacing: -0.2,
   },
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   seeAllText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 12,
   },
   headerDivider: {
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   emptyTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     marginBottom: 4,
   },
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   activityTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13.5,
     flex: 1,
   },

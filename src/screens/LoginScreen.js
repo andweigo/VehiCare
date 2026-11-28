@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -12,12 +12,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import CustomToast from '../components/CustomToast';
+import RevMascot from '../components/RevMascot';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
 import useToast from '../hooks/useToast';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const LoginScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { toast, showToast, hideToast } = useToast();
   const { redirectTo } = route.params || {};
 
@@ -28,9 +32,9 @@ const LoginScreen = ({ navigation, route }) => {
   const [googleLoading, setGoogleLoading] = useState(false);
 
   const { login, loginGoogle } = useAuth();
-  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  const getLoginErrorPayload = err => {
+  const getLoginErrorPayload = (err) => {
     const status = err?.response?.status;
     const apiMessage = String(
       err?.response?.data?.message || err?.message || '',
@@ -45,8 +49,7 @@ const LoginScreen = ({ navigation, route }) => {
       return {
         type: 'error',
         title: 'Service Unavailable',
-        message:
-          'Authentication service is unavailable. Please restart the app.',
+        message: 'Authentication service is unavailable. Please restart the app.',
       };
     }
 
@@ -54,8 +57,7 @@ const LoginScreen = ({ navigation, route }) => {
       return {
         type: 'warning',
         title: 'Account Not Found',
-        message:
-          'No account found with this email. Please register or check the email.',
+        message: 'No account found with this email. Please register or check the email.',
       };
     }
 
@@ -79,29 +81,26 @@ const LoginScreen = ({ navigation, route }) => {
       return {
         type: 'error',
         title: 'Too Many Attempts',
-        message:
-          'Too many sign-in attempts. Please wait and try again later.',
+        message: 'Too many sign-in attempts. Please wait and try again later.',
       };
     }
 
     return {
       type: 'error',
       title: 'Sign In Failed',
-      message:
-        'Please check your email and password and try again.',
+      message: 'Please check your email and password and try again.',
     };
   };
 
-  const getGoogleSignInPayload = (
-    err,
-    accountExistsMessage,
-  ) => {
+  const getGoogleSignInPayload = (err, accountExistsMessage) => {
     const rawCode = String(err?.code || '').toLowerCase();
     const rawMessage = String(
       err?.message || err?.response?.data?.message || '',
     ).toLowerCase();
     const rawErrors = String(
-      err?.response?.data?.errors?.id_token?.[0] || err?.response?.data?.errors?.email?.[0] || '',
+      err?.response?.data?.errors?.id_token?.[0] ||
+        err?.response?.data?.errors?.email?.[0] ||
+        '',
     ).toLowerCase();
     const combined = `${rawCode} ${rawMessage} ${rawErrors}`;
 
@@ -109,7 +108,7 @@ const LoginScreen = ({ navigation, route }) => {
       'no vehicare account is linked',
       'please create an account first',
       'no account found',
-    ].some(keyword => combined.includes(keyword));
+    ].some((keyword) => combined.includes(keyword));
 
     if (accountNotFound) {
       return {
@@ -129,7 +128,7 @@ const LoginScreen = ({ navigation, route }) => {
       'account already exists',
       'different credential',
       'credential already in use',
-    ].some(keyword => combined.includes(keyword));
+    ].some((keyword) => combined.includes(keyword));
 
     if (accountConflict) {
       return {
@@ -147,8 +146,7 @@ const LoginScreen = ({ navigation, route }) => {
       return {
         type: 'error',
         title: 'Google Play Services',
-        message:
-          'Google Play Services is not available on this device.',
+        message: 'Google Play Services is not available on this device.',
       };
     }
 
@@ -156,8 +154,7 @@ const LoginScreen = ({ navigation, route }) => {
       return {
         type: 'error',
         title: 'Network Error',
-        message:
-          'Please check your internet connection and try again.',
+        message: 'Please check your internet connection and try again.',
       };
     }
 
@@ -170,43 +167,35 @@ const LoginScreen = ({ navigation, route }) => {
   };
 
   const handleLogin = async () => {
-    if (loading || googleLoading) {
-      return;
-    }
+    if (loading || googleLoading) return;
 
     if (!email.trim() || !password) {
       showToast({
         type: 'warning',
         title: 'Missing Information',
-        message:
-          'Please enter both email and password.',
+        message: 'Please enter both email and password.',
       });
       return;
     }
 
     if (typeof login !== 'function') {
-      console.error('Login handler unavailable:', typeof login);
       showToast({
         type: 'error',
         title: 'Service Unavailable',
-        message:
-          'Authentication service is unavailable. Please restart the app.',
+        message: 'Authentication service is unavailable. Please restart the app.',
       });
       return;
     }
 
     setLoading(true);
-
     try {
       const result = await login(email.trim(), password);
 
       if (result?.requiresOtp) {
-        // Server refused a session: this account never completed email
-        // verification. Continue at OTP verification (a new code was sent).
         showToast({
           type: 'info',
           title: 'Verify Your Email',
-          message: 'Please enter the verification code we just sent to your email.',
+          message: 'Enter the verification code sent to your email.',
           duration: 2500,
         });
         navigation.replace('OtpVerification', {
@@ -223,10 +212,10 @@ const LoginScreen = ({ navigation, route }) => {
         type: 'success',
         title: 'Signed In',
         message: 'Welcome back!',
-        duration: 1500,
+        duration: 1400,
       });
 
-      await delay(1500);
+      await delay(1400);
 
       if (navigation.isFocused && navigation.isFocused()) {
         if (redirectTo?.name && redirectTo.name !== 'VehicleDetails') {
@@ -242,31 +231,19 @@ const LoginScreen = ({ navigation, route }) => {
     }
   };
 
-  const handleForgotPassword = () => {
-    navigation.navigate('ForgotPassword');
-  };
-
   const handleGoogleSignIn = async () => {
-    if (loading || googleLoading) {
-      return;
-    }
+    if (loading || googleLoading) return;
 
     if (typeof loginGoogle !== 'function') {
-      console.error(
-        'Google sign-in handler unavailable:',
-        typeof loginGoogle,
-      );
       showToast({
         type: 'error',
         title: 'Google Sign-In Unavailable',
-        message:
-          'Google Sign-In is not available. Please restart the app.',
+        message: 'Google Sign-In is not available. Please restart the app.',
       });
       return;
     }
 
     setGoogleLoading(true);
-
     try {
       const result = await loginGoogle();
 
@@ -274,9 +251,9 @@ const LoginScreen = ({ navigation, route }) => {
         type: 'success',
         title: 'Signed In',
         message: 'Welcome back!',
-        duration: 1500,
+        duration: 1400,
       });
-      await delay(1500);
+      await delay(1400);
 
       if (navigation.isFocused && navigation.isFocused()) {
         if (result?.requiresOtp) {
@@ -287,7 +264,6 @@ const LoginScreen = ({ navigation, route }) => {
           });
           return;
         }
-
         if (redirectTo?.name && redirectTo.name !== 'VehicleDetails') {
           navigation.replace(redirectTo.name, redirectTo.params);
         } else {
@@ -296,8 +272,8 @@ const LoginScreen = ({ navigation, route }) => {
       }
     } catch (err) {
       const rawMessage = String(err?.message || '').toLowerCase();
-      const isCancelled = rawMessage.includes('cancel') || rawMessage.includes('cancelled');
-
+      const isCancelled =
+        rawMessage.includes('cancel') || rawMessage.includes('cancelled');
       if (!isCancelled) {
         showToast(
           getGoogleSignInPayload(
@@ -319,9 +295,7 @@ const LoginScreen = ({ navigation, route }) => {
       edges={['top', 'bottom']}
     >
       <StatusBar
-        barStyle={
-          theme.name === 'dark' ? 'light-content' : 'dark-content'
-        }
+        barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={theme.background}
       />
 
@@ -333,36 +307,32 @@ const LoginScreen = ({ navigation, route }) => {
         onHide={hideToast}
       />
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-        activeOpacity={0.7}
-      >
-        <Ionicons
-          name="arrow-back"
-          size={21}
-          color={theme.text}
-        />
-      </TouchableOpacity>
-
-      <Text style={[styles.logo, { color: theme.text }]}>VehiCare</Text>
-
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.text }]}>Welcome back</Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Continue taking care of your vehicle.</Text>
-        </View>
+        <SplitScreenHeader
+          onBack={() =>
+            navigation.canGoBack()
+              ? navigation.goBack()
+              : navigation.navigate('Welcome')
+          }
+          topLabel="Welcome"
+          bottomLabel="back"
+          rightContent={<RevMascot pose="wave" size={44} animated={false} />}
+        />
+
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+          Sign in to sync your garage, maintenance logs, and Revy consultations.
+        </Text>
 
         <View style={styles.inputGroup}>
-          <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Email</Text>
-          <View style={[styles.inputWrapper, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>            
+          <Text style={[styles.inputLabel, { color: theme.muted }]}>EMAIL</Text>
+          <View style={[styles.inputWrapper, { backgroundColor: theme.surface }]}>
             <Ionicons
               name="mail-outline"
-              size={19}
+              size={18}
               color={theme.textSecondary}
               style={styles.inputIcon}
             />
@@ -370,7 +340,7 @@ const LoginScreen = ({ navigation, route }) => {
               style={[styles.input, { color: theme.text }]}
               value={email}
               onChangeText={setEmail}
-              placeholder="Enter your email"
+              placeholder="name@example.com"
               placeholderTextColor={theme.placeholder}
               autoCapitalize="none"
               autoCorrect={false}
@@ -381,11 +351,13 @@ const LoginScreen = ({ navigation, route }) => {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Password</Text>
-          <View style={[styles.inputWrapper, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>            
+          <Text style={[styles.inputLabel, { color: theme.muted }]}>
+            PASSWORD
+          </Text>
+          <View style={[styles.inputWrapper, { backgroundColor: theme.surface }]}>
             <Ionicons
               name="lock-closed-outline"
-              size={19}
+              size={18}
               color={theme.textSecondary}
               style={styles.inputIcon}
             />
@@ -402,13 +374,13 @@ const LoginScreen = ({ navigation, route }) => {
             />
             <TouchableOpacity
               style={styles.eyeButton}
-              onPress={() => setShowPassword(previous => !previous)}
+              onPress={() => setShowPassword((prev) => !prev)}
               activeOpacity={0.7}
               disabled={isLoading}
             >
               <Ionicons
                 name={showPassword ? 'eye-outline' : 'eye-off-outline'}
-                size={20}
+                size={19}
                 color={theme.textSecondary}
               />
             </TouchableOpacity>
@@ -416,35 +388,45 @@ const LoginScreen = ({ navigation, route }) => {
         </View>
 
         <TouchableOpacity
-          onPress={handleForgotPassword}
+          onPress={() => navigation.navigate('ForgotPassword')}
           activeOpacity={0.7}
           style={styles.forgotButton}
         >
-          <Text style={[styles.forgot, { color: theme.accent }]}>Forgot password?</Text>
+          <Text style={[styles.forgot, { color: BRAND }]}>
+            Forgot password?
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.button, { backgroundColor: theme.accent }, isLoading && styles.buttonDisabled]}
-          activeOpacity={0.85}
+          style={[
+            styles.primaryBtn,
+            { backgroundColor: BRAND },
+            isLoading && styles.buttonDisabled,
+          ]}
+          activeOpacity={0.86}
           onPress={handleLogin}
           disabled={isLoading}
         >
           {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={STUDIO_INK_DARK} />
           ) : (
-            <Text style={styles.buttonText}>Sign In</Text>
+            <Text style={styles.primaryBtnText}>Sign In</Text>
           )}
         </TouchableOpacity>
 
-        <View style={styles.dividerContainer}>
+        <View style={styles.dividerRow}>
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
-          <Text style={[styles.dividerText, { color: theme.textSecondary }]}>OR</Text>
+          <Text style={[styles.dividerText, { color: theme.muted }]}>OR</Text>
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
         </View>
 
         <TouchableOpacity
-          style={[styles.googleButton, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }, isLoading && styles.buttonDisabled]}
-          activeOpacity={0.85}
+          style={[
+            styles.googleButton,
+            { backgroundColor: theme.surface },
+            isLoading && styles.buttonDisabled,
+          ]}
+          activeOpacity={0.84}
           onPress={handleGoogleSignIn}
           disabled={isLoading}
         >
@@ -452,19 +434,25 @@ const LoginScreen = ({ navigation, route }) => {
             <ActivityIndicator color={theme.text} />
           ) : (
             <View style={styles.googleButtonContent}>
-              <Ionicons name="logo-google" color={theme.text} size={19} />
-              <Text style={[styles.googleButtonText, { color: theme.text }]}>Continue with Google</Text>
+              <Ionicons name="logo-google" color={theme.text} size={18} />
+              <Text style={[styles.googleButtonText, { color: theme.text }]}>
+                Continue with Google
+              </Text>
             </View>
           )}
         </TouchableOpacity>
 
         <View style={styles.footerContainer}>
-          <Text style={[styles.footer, { color: theme.textSecondary }]}>Don't have an account? </Text>
+          <Text style={[styles.footer, { color: theme.textSecondary }]}>
+            New to VehiCare?{' '}
+          </Text>
           <TouchableOpacity
             onPress={() => navigation.replace('Register', { redirectTo })}
             activeOpacity={0.7}
           >
-            <Text style={[styles.orange, { color: theme.accent }]}>Sign up</Text>
+            <Text style={[styles.orangeLink, { color: BRAND }]}>
+              Create account
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -473,61 +461,33 @@ const LoginScreen = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    marginLeft: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logo: {
-    alignSelf: 'center',
-    marginTop: -38,
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 18,
-    letterSpacing: -0.3,
-  },
+  container: { flex: 1 },
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 48,
-    paddingBottom: 28,
-  },
-  header: {
-    marginBottom: 30,
-  },
-  title: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -0.8,
+    paddingHorizontal: 22,
+    paddingBottom: 30,
   },
   subtitle: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 14,
     lineHeight: 21,
-    marginTop: 8,
+    marginBottom: 28,
   },
   inputGroup: {
-    marginBottom: 17,
+    marginBottom: 16,
   },
   inputLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1,
     marginBottom: 8,
-    letterSpacing: 0.2,
   },
   inputWrapper: {
-    height: 56,
-    borderRadius: 15,
-    borderWidth: 1,
+    height: 54,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 15,
+    paddingLeft: 16,
   },
   inputIcon: {
     marginRight: 10,
@@ -535,75 +495,72 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     height: '100%',
-    paddingHorizontal: 2,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14.5,
     paddingVertical: 0,
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
   },
   passwordInput: {
     paddingRight: 8,
   },
   eyeButton: {
     width: 48,
-    height: 56,
+    height: 54,
     alignItems: 'center',
     justifyContent: 'center',
   },
   forgotButton: {
     alignSelf: 'flex-end',
     marginTop: -2,
-    marginBottom: 20,
-    paddingVertical: 5,
+    marginBottom: 22,
+    paddingVertical: 4,
   },
   forgot: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
   },
-  button: {
+  primaryBtn: {
     height: 54,
-    borderRadius: 15,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
-  buttonText: {
-    color: '#FFFFFF',
-    fontFamily: 'Inter-SemiBold',
+  primaryBtnText: {
+    color: STUDIO_INK_DARK,
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 15,
-    letterSpacing: 0.2,
   },
-  dividerContainer: {
+  dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 23,
+    marginVertical: 22,
   },
   divider: {
     flex: 1,
-    height: 1,
+    height: StyleSheet.hairlineWidth,
   },
   dividerText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    letterSpacing: 1,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10.5,
+    letterSpacing: 1.2,
     marginHorizontal: 14,
   },
   googleButton: {
-    height: 54,
-    borderRadius: 15,
-    borderWidth: 1,
+    height: 52,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   googleButtonContent: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
   },
   googleButtonText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 14,
-    marginLeft: 10,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
   },
   footerContainer: {
     flexDirection: 'row',
@@ -612,12 +569,12 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   footer: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
   },
-  orange: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 12,
+  orangeLink: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
 });
 

@@ -17,12 +17,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
 import MaintenanceRecordModal from '../components/MaintenanceRecordModal';
+import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
 import useMaintenanceRecommendations from '../hooks/useMaintenanceRecommendations';
 import { getVehiclePhotoMap } from '../services/storageService';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
   getVehicleIconName,
@@ -34,7 +37,7 @@ import {
   getVehicleDisplayName,
 } from '../utils/vehicleDisplay';
 
-const ORANGE = '#F5501C';
+const ORANGE = BRAND;
 
 /**
  * Category-specific icon fill mapping for Light & Dark mode polish
@@ -45,8 +48,8 @@ const getCategoryIconStyle = (categoryName = '', isDiagnostic = false, isDark = 
   if (isDiagnostic || norm.includes('diag') || norm.includes('brake') || norm.includes('engine')) {
     return {
       icon: norm.includes('brake') ? 'directions-car' : (norm.includes('engine') ? 'settings' : 'medical-services'),
-      color: isDark ? '#F5501C' : '#C2410C',
-      bg: isDark ? 'rgba(245, 80, 28, 0.15)' : '#FEE4DA',
+      color: isDark ? '#FF5D2E' : '#C2410C',
+      bg: isDark ? 'rgba(255, 93, 46, 0.15)' : '#FEE4DA',
     };
   }
 
@@ -110,8 +113,9 @@ const MaintenanceScreen = ({ navigation, route }) => {
 
   const currentVehicle = activeVehicle || hookVehicleProfile || pendingVehicle || null;
 
-  // Persistent photo lookup
+  // Persistent photo lookup + optimistic checkbox toggle feedback for Action Queue
   const [photoMap, setPhotoMap] = useState({});
+  const [optimisticDoneMap, setOptimisticDoneMap] = useState({});
 
   useEffect(() => {
     let isMounted = true;
@@ -415,10 +419,10 @@ const MaintenanceScreen = ({ navigation, route }) => {
   if (showSkeleton) {
     return (
       <SafeAreaView
-        style={[styles.container, { backgroundColor: isDark ? '#0A0A0A' : theme.background }]}
+        style={[styles.container, { backgroundColor: isDark ? '#0D0D10' : theme.background }]}
         edges={['top']}
       >
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0A0A0A' : theme.background} />
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0D0D10' : theme.background} />
         <SkeletonLoader variant="maintenance" />
       </SafeAreaView>
     );
@@ -427,46 +431,37 @@ const MaintenanceScreen = ({ navigation, route }) => {
   if (!currentVehicle) {
     return (
       <SafeAreaView
-        style={[styles.container, { backgroundColor: isDark ? '#0A0A0A' : theme.background }]}
+        style={[styles.container, { backgroundColor: theme.background }]}
         edges={['top']}
       >
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0A0A0A' : theme.background} />
-        <View style={styles.header}>
-          <View style={styles.headerLeftGroup}>
-            <TouchableOpacity
-              style={[
-                styles.backButton,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#24242A' : theme.border,
-                },
-              ]}
-              activeOpacity={0.75}
-              onPress={() => navigation.goBack()}
-            >
-              <Icon name="arrow-back" size={22} color={isDark ? '#FFFFFF' : theme.text} />
-            </TouchableOpacity>
-            <View>
-              <Text style={styles.eyebrow}>VEHICLE CARE</Text>
-              <Text style={[styles.title, { color: isDark ? '#FFFFFF' : theme.text }]}>Maintenance</Text>
-            </View>
-          </View>
+        <StatusBar
+          barStyle={isDark ? 'light-content' : 'dark-content'}
+          backgroundColor={theme.background}
+        />
+        <View style={{ paddingHorizontal: 20 }}>
+          <SplitScreenHeader
+            onBack={() => navigation.goBack()}
+            topLabel="Vehicle"
+            bottomLabel="maintenance"
+          />
         </View>
 
         <View style={styles.emptyContainer}>
-          <View style={[styles.emptyIconBox, { backgroundColor: isDark ? '#201815' : '#FEE4DA' }]}>
-            <Icon name="directions-car" size={32} color={ORANGE} />
-          </View>
-          <Text style={[styles.emptyTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>No vehicle selected</Text>
-          <Text style={[styles.emptySubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
+          <RevMascot pose="wrench" size={88} animated={false} />
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>
+            No vehicle selected
+          </Text>
+          <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
             Add a vehicle to view personalized maintenance recommendations and health tracking.
           </Text>
           <TouchableOpacity
-            style={[styles.emptyButton, { backgroundColor: ORANGE }]}
+            style={[styles.emptyButton, { backgroundColor: ORANGE, borderRadius: 999 }]}
             onPress={() => navigation.navigate('Vehicles')}
-            activeOpacity={0.8}
+            activeOpacity={0.85}
           >
-            <Text style={styles.emptyButtonText}>Add Vehicle</Text>
+            <Text style={[styles.emptyButtonText, { color: STUDIO_INK_DARK }]}>
+              Add Vehicle
+            </Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -475,397 +470,198 @@ const MaintenanceScreen = ({ navigation, route }) => {
 
   return (
     <SafeAreaView
-      style={[styles.container, { backgroundColor: isDark ? '#0A0A0A' : theme.background }]}
+      style={[styles.container, { backgroundColor: theme.background }]}
       edges={['top']}
     >
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0A0A0A' : theme.background} />
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
 
       <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
         <ScrollView
           ref={scrollViewRef}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={styles.studioScrollContent}
         >
-          {/* =========================================================
-              1. TOP HEADER BAR
-          ========================================================= */}
-          <View style={styles.header}>
-            <View style={styles.headerLeftGroup}>
+          {/* 1. OPEN SPLIT HEADER WITH VEHICLE CHIP */}
+          <SplitScreenHeader
+            onBack={() => navigation.goBack()}
+            topLabel="Vehicle"
+            bottomLabel="maintenance"
+            rightContent={
               <TouchableOpacity
-                style={[
-                  styles.backButton,
-                  {
-                    backgroundColor: isDark ? '#16161A' : theme.surface,
-                    borderColor: isDark ? '#24242A' : theme.border,
-                  },
-                ]}
-                activeOpacity={0.75}
-                onPress={() => navigation.goBack()}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={[styles.studioVehicleChip, { backgroundColor: theme.subtleFill }]}
+                activeOpacity={0.78}
+                onPress={() => navigation.navigate('Vehicles')}
               >
-                <Icon name="arrow-back" size={22} color={isDark ? '#FFFFFF' : theme.text} />
-              </TouchableOpacity>
-
-              <View>
-                <Text style={styles.eyebrow}>VEHICLE CARE</Text>
-                <Text style={[styles.title, { color: isDark ? '#FFFFFF' : theme.text }]}>Maintenance</Text>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              style={[
-                styles.menuButton,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#24242A' : theme.border,
-                },
-              ]}
-              activeOpacity={0.75}
-              onPress={openSidebar}
-              accessibilityLabel="Open Sidebar Menu"
-            >
-              <Icon name="menu" size={22} color={isDark ? '#FFFFFF' : theme.text} />
-            </TouchableOpacity>
-          </View>
-
-          {/* =========================================================
-              2. COMPACT VEHICLE HEADER & SECONDARY HEALTH CHIP
-          ========================================================= */}
-          <View
-            style={[
-              styles.compactVehicleCard,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#232328' : theme.border,
-              },
-            ]}
-          >
-            <TouchableOpacity
-              style={styles.compactVehicleRow}
-              activeOpacity={0.82}
-              onPress={() => navigation.navigate('Vehicles')}
-            >
-              <View
-                style={[
-                  styles.compactVehicleIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                {activeVehiclePhoto ? (
-                  <Image
-                    source={{ uri: activeVehiclePhoto }}
-                    style={styles.compactVehiclePhoto}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <Icon
-                    name={getVehicleIconName(currentVehicle)}
-                    size={22}
-                    color={ORANGE}
-                  />
-                )}
-              </View>
-
-              <View style={styles.compactVehicleInfo}>
+                <View
+                  style={[
+                    styles.studioDot,
+                    { backgroundColor: displayHealth < 45 ? ORANGE : isDark ? STUDIO_LIME : '#16A34A' },
+                  ]}
+                />
                 <Text
-                  style={[styles.compactVehicleTitle, { color: isDark ? '#FFFFFF' : theme.text }]}
+                  style={[styles.studioVehicleChipText, { color: theme.text }]}
                   numberOfLines={1}
                 >
                   {vehicleName}
                 </Text>
-                <Text
-                  style={[styles.compactVehicleSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}
-                  numberOfLines={1}
-                >
-                  {vehicleDetails}
-                </Text>
-              </View>
+              </TouchableOpacity>
+            }
+          />
 
-              <View style={styles.compactSwitchPill}>
-                <Text style={styles.compactSwitchText}>Switch</Text>
-                <Icon name="unfold-more" size={16} color={ORANGE} />
-              </View>
+          {/* 2. OPEN 3-METRIC HAIRLINE STRIP (NO BOX CARDS) */}
+          <View
+            style={[
+              styles.studioStatsStrip,
+              {
+                borderTopColor: theme.border,
+                borderBottomColor: theme.border,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.studioStatCell}
+              activeOpacity={0.75}
+              onPress={scrollToRecommendations}
+            >
+              <Text style={[styles.studioStatNum, { color: theme.text }]}>{dueSoonNum}</Text>
+              <Text style={[styles.studioStatLabel, { color: theme.textSecondary }]}>Due soon</Text>
             </TouchableOpacity>
 
-            {/* Compact Secondary Health Score Row */}
+            <View style={[styles.studioStatDivider, { backgroundColor: theme.border }]} />
+
             <TouchableOpacity
-              style={[
-                styles.compactHealthRow,
-                { borderTopColor: isDark ? '#232328' : '#E5E7EB' },
-              ]}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('VehicleHealth')}
+              style={styles.studioStatCell}
+              activeOpacity={0.75}
+              onPress={scrollToRecommendations}
             >
-              <View style={styles.compactHealthLeft}>
-                <View
-                  style={[
-                    styles.compactHealthDot,
-                    { backgroundColor: displayHealth >= 80 ? '#32D583' : (displayHealth >= 60 ? '#F5B942' : (displayHealth >= 40 ? '#FF7337' : '#EF4444')) },
-                  ]}
-                />
-                <Text style={[styles.compactHealthLabel, { color: isDark ? '#C2B5AF' : theme.textSecondary }]}>
-                  Health: <Text style={{ fontWeight: '700', color: isDark ? '#FFFFFF' : theme.text }}>{displayHealth}%</Text> · {displayStatusLabel}
-                </Text>
-              </View>
-              <Icon name="chevron-right" size={16} color={isDark ? '#8E8E93' : theme.textSecondary} />
+              <Text style={[styles.studioStatNum, { color: ORANGE }]}>
+                {overdueNum || (safeDiagnosticItems.length > 0 ? safeDiagnosticItems.length : 0)}
+              </Text>
+              <Text style={[styles.studioStatLabel, { color: theme.textSecondary }]}>Urgent</Text>
+            </TouchableOpacity>
+
+            <View style={[styles.studioStatDivider, { backgroundColor: theme.border }]} />
+
+            <TouchableOpacity
+              style={styles.studioStatCell}
+              activeOpacity={0.75}
+              onPress={() =>
+                navigation.navigate('MaintenanceHistory', {
+                  initialFilter: 'maintenance',
+                  filter: 'maintenance',
+                })
+              }
+            >
+              <Text style={[styles.studioStatNum, { color: isDark ? STUDIO_LIME : '#16A34A' }]}>
+                {completedNum}
+              </Text>
+              <Text style={[styles.studioStatLabel, { color: theme.textSecondary }]}>Completed</Text>
             </TouchableOpacity>
           </View>
 
-          {/* =========================================================
-              3. "WHAT NEEDS ATTENTION?" (PRIMARY FOCAL HERO)
-          ========================================================= */}
+          {/* 3. PRIORITY FOLLOW-UP (LEFT-ACCENTED OPEN CALLOUT, ZERO OUTER BOX) */}
           {topAttentionItem ? (
-            <View
-              style={[
-                styles.attentionHeroCard,
-                {
-                  backgroundColor: isDark ? '#1C1513' : '#FFF7ED',
-                  borderColor: isDark ? '#422418' : '#FED7AA',
-                },
-              ]}
-            >
-              <View style={styles.attentionHeroTop}>
-                <View
-                  style={[
-                    styles.attentionPill,
-                    {
-                      backgroundColor: (topAttentionItem.priority === 'Urgent' || topAttentionItem.isSafetyCritical)
-                        ? 'rgba(245, 80, 28, 0.15)'
-                        : 'rgba(214, 162, 58, 0.15)',
-                    },
-                  ]}
-                >
-                  <Icon
-                    name={(topAttentionItem.priority === 'Urgent' || topAttentionItem.isSafetyCritical) ? 'priority-high' : 'schedule'}
-                    size={13}
-                    color={(topAttentionItem.priority === 'Urgent' || topAttentionItem.isSafetyCritical) ? ORANGE : '#D6A23A'}
-                  />
-                  <Text
-                    style={[
-                      styles.attentionPillText,
-                      { color: (topAttentionItem.priority === 'Urgent' || topAttentionItem.isSafetyCritical) ? ORANGE : '#D6A23A' },
-                    ]}
-                  >
-                    {(topAttentionItem.priority === 'Urgent' || topAttentionItem.isSafetyCritical)
-                      ? 'WHAT NEEDS ATTENTION'
-                      : 'RECOMMENDED NEXT'}
-                  </Text>
-                </View>
-
-                {topAttentionItem.source_label && (
-                  <Text style={[styles.attentionSourceLabel, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                    {topAttentionItem.source_label}
-                  </Text>
-                )}
+            <View style={[styles.studioFollowUp, { borderLeftColor: ORANGE }]}>
+              <View style={styles.studioFollowUpTop}>
+                <Text style={[styles.studioFollowUpEyebrow, { color: ORANGE }]}>
+                  {topAttentionItem.priority === 'Urgent' || topAttentionItem.isSafetyCritical
+                    ? 'Diagnostic follow-up'
+                    : 'Recommended next'}
+                </Text>
+                <Text style={[styles.studioFollowUpCat, { color: theme.muted }]} numberOfLines={1}>
+                  {typeof topAttentionItem.category === 'string'
+                    ? topAttentionItem.category
+                    : topAttentionItem.category?.name || 'Inspection'}
+                </Text>
               </View>
 
-              <Text
-                style={[styles.attentionHeroTitle, { color: isDark ? '#FFFFFF' : theme.text }]}
-                numberOfLines={2}
-              >
+              <Text style={[styles.studioFollowUpTitle, { color: theme.text }]} numberOfLines={2}>
                 {topAttentionItem.what_to_do || topAttentionItem.title}
               </Text>
 
-              <Text
-                style={[styles.attentionHeroReason, { color: isDark ? '#C2B5AF' : '#4B5563' }]}
-                numberOfLines={3}
-              >
-                {topAttentionItem.why_suggested || topAttentionItem.why_it_matters || topAttentionItem.description}
+              <Text style={[styles.studioFollowUpDesc, { color: theme.textSecondary }]} numberOfLines={3}>
+                {topAttentionItem.why_suggested ||
+                  topAttentionItem.why_it_matters ||
+                  topAttentionItem.description}
               </Text>
 
-              <View style={styles.attentionHeroActions}>
+              <View style={styles.studioFollowUpActions}>
                 <TouchableOpacity
-                  style={styles.attentionGuideBtn}
-                  activeOpacity={0.82}
-                  onPress={() => navigation.navigate('MaintenanceGuide', { item: topAttentionItem })}
+                  style={[styles.studioAskRevBtn, { backgroundColor: ORANGE }]}
+                  activeOpacity={0.84}
+                  onPress={() =>
+                    navigation.navigate('AskVehiCare', {
+                      initialPrompt: contextualAiPrompt.fullPrompt,
+                    })
+                  }
                 >
-                  <Icon name="north-east" size={15} color="#FFFFFF" />
-                  <Text style={styles.attentionGuideBtnText}>View inspection guide</Text>
+                  <Text style={styles.studioAskRevText}>Ask Revy</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[
-                    styles.attentionDoneBtn,
-                    {
-                      backgroundColor: isDark ? '#2A201C' : '#FFFFFF',
-                      borderColor: isDark ? '#422418' : '#FED7AA',
-                    },
-                  ]}
-                  activeOpacity={0.82}
+                  style={[styles.studioMarkDoneBtn, { backgroundColor: theme.subtleFill }]}
+                  activeOpacity={0.8}
                   onPress={() => markAsDone(topAttentionItem)}
                 >
-                  <Icon name="check" size={15} color={ORANGE} />
-                  <Text style={[styles.attentionDoneBtnText, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                    Mark done
+                  <Text style={[styles.studioMarkDoneText, { color: theme.text }]}>Mark done</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.studioGuideTextBtn}
+                  activeOpacity={0.75}
+                  onPress={() => navigation.navigate('MaintenanceGuide', { item: topAttentionItem })}
+                >
+                  <Text style={[styles.studioGuideLink, { color: theme.textSecondary }]}>
+                    Guide →
                   </Text>
                 </TouchableOpacity>
               </View>
             </View>
           ) : (
-            <View
-              style={[
-                styles.allClearCard,
-                {
-                  backgroundColor: isDark ? '#141E18' : '#F0FDF4',
-                  borderColor: isDark ? '#233829' : '#DCFCE7',
-                },
-              ]}
-            >
-              <View style={styles.allClearIconBox}>
-                <Icon name="check-circle" size={24} color="#32D583" />
-              </View>
-              <View style={styles.allClearContent}>
-                <Text style={[styles.allClearTitle, { color: isDark ? '#FFFFFF' : '#14532D' }]}>
-                  All caught up!
-                </Text>
-                <Text style={[styles.allClearSubtitle, { color: isDark ? '#8E8E93' : '#166534' }]}>
-                  Your vehicle has no urgent maintenance items or overdue services.
+            <View style={[styles.studioAllClearRow, { borderBottomColor: theme.border }]}>
+              <RevMascot pose="clear" size={40}/>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.studioFollowUpTitle, { color: theme.text }]}>All caught up</Text>
+                <Text style={[styles.studioFollowUpDesc, { color: theme.textSecondary }]}>
+                  No urgent maintenance items or overdue checks pending.
                 </Text>
               </View>
             </View>
           )}
 
-          {/* =========================================================
-              4. STAT CARDS ROW (3 CARDS)
-          ========================================================= */}
-          <View style={styles.statsRow}>
-            {/* Due Soon */}
-            <TouchableOpacity
-              style={[
-                styles.statCard,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#232328' : theme.border,
-                },
-              ]}
-              activeOpacity={0.8}
-              onPress={scrollToRecommendations}
-            >
-              <Text style={[styles.statNumber, { color: dueSoonNum > 0 ? ORANGE : (isDark ? '#FFFFFF' : theme.text) }]}>
-                {dueSoonNum}
-              </Text>
-              <Text style={[styles.statLabel, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                Due soon
-              </Text>
-            </TouchableOpacity>
-
-            {/* Overdue */}
-            <TouchableOpacity
-              style={[
-                styles.statCard,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#232328' : theme.border,
-                },
-              ]}
-              activeOpacity={0.8}
-              onPress={scrollToRecommendations}
-            >
-              <Text style={[styles.statNumber, { color: overdueNum > 0 ? '#FF5A5F' : (isDark ? '#FFFFFF' : theme.text) }]}>
-                {overdueNum}
-              </Text>
-              <Text style={[styles.statLabel, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                Overdue
-              </Text>
-            </TouchableOpacity>
-
-            {/* Completed */}
-            <TouchableOpacity
-              style={[
-                styles.statCard,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#232328' : theme.border,
-                },
-              ]}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('MaintenanceHistory', { initialFilter: 'maintenance', filter: 'maintenance' })}
-            >
-              <Text style={[styles.statNumber, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                {completedNum}
-              </Text>
-              <Text style={[styles.statLabel, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                Completed
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* =========================================================
-              5. CONTEXTUAL AI PROMPT BAR
-          ========================================================= */}
-          <TouchableOpacity
-            style={[
-              styles.contextualAiBar,
-              {
-                backgroundColor: isDark ? '#1C1513' : '#FFF7ED',
-                borderColor: isDark ? '#3D251A' : '#FED7AA',
-              },
-            ]}
-            activeOpacity={0.85}
-            onPress={() =>
-              navigation.navigate('AskVehiCare', {
-                initialPrompt: contextualAiPrompt.fullPrompt,
-              })
-            }
-          >
-            <View style={styles.contextualAiLeft}>
-              <Icon name="auto-awesome" size={18} color={ORANGE} />
-              <Text
-                style={[styles.contextualAiText, { color: isDark ? '#FFFFFF' : theme.text }]}
-                numberOfLines={1}
-              >
-                {contextualAiPrompt.promptText}
-              </Text>
-            </View>
-
-            <View style={styles.contextualAiBtn}>
-              <Text style={styles.contextualAiBtnText}>{contextualAiPrompt.buttonText}</Text>
-              <Icon name="arrow-forward" size={13} color="#FFFFFF" />
-            </View>
-          </TouchableOpacity>
-
-          {/* =========================================================
-              7. MAINTENANCE CATEGORIES GRID (Always Guaranteed)
-          ========================================================= */}
+          {/* 4. CATEGORIES (2-COLUMN OPEN HAIRLINE GRID) */}
           <View
-            style={styles.sectionWrap}
+            style={styles.studioSection}
             onLayout={e => setCategoriesLayoutY(e.nativeEvent.layout.y)}
           >
-            <View style={styles.sectionHeaderRow}>
-              <Text style={[styles.sectionHeading, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                Maintenance categories
-              </Text>
-              {safeCategories.length > 6 && (
+            <View style={styles.studioSectionHead}>
+              <Text style={[styles.studioSectionTitle, { color: theme.text }]}>Categories</Text>
+              {safeCategories.length > 6 ? (
                 <TouchableOpacity
-                  activeOpacity={0.75}
+                  activeOpacity={0.72}
                   onPress={() => setShowAllCategories(prev => !prev)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.sectionActionText}>
+                  <Text style={[styles.studioSectionAction, { color: theme.textSecondary }]}>
                     {showAllCategories ? 'Show less' : `View all (${safeCategories.length})`}
                   </Text>
                 </TouchableOpacity>
-              )}
+              ) : null}
             </View>
 
-            <View style={styles.categoryGrid}>
+            <View style={[styles.studioCatGrid, { borderTopColor: theme.border }]}>
               {displayedCategories.map(cat => {
-                const iconStyle = getCategoryIconStyle(cat.name, cat.isDiagnostic, isDark);
-                const itemCountText = cat.isDiagnostic
-                  ? `${cat.diagnosticCount || cat.todoCount || 1} diagnostic issue${(cat.diagnosticCount || cat.todoCount) !== 1 ? 's' : ''}`
-                  : `${cat.todoCount || 0} recommended`;
-
+                const flaggedCount = cat.isDiagnostic
+                  ? cat.diagnosticCount || cat.todoCount || 1
+                  : 0;
+                const hasIssue = flaggedCount > 0;
                 return (
                   <TouchableOpacity
                     key={cat.id}
-                    style={[
-                      styles.categoryCard,
-                      {
-                        backgroundColor: isDark ? '#16161A' : theme.surface,
-                        borderColor: cat.isDiagnostic ? iconStyle.color : (isDark ? '#232328' : theme.border),
-                      },
-                    ]}
-                    activeOpacity={0.82}
+                    style={[styles.studioCatItem, { borderBottomColor: theme.border }]}
+                    activeOpacity={0.75}
                     onPress={() =>
                       navigation.navigate('MaintenanceCategory', {
                         categoryId: cat.id,
@@ -875,226 +671,200 @@ const MaintenanceScreen = ({ navigation, route }) => {
                       })
                     }
                   >
-                    <View style={styles.categoryCardHeader}>
-                      <View style={[styles.categoryIconBox, { backgroundColor: iconStyle.bg }]}>
-                        <Icon name={iconStyle.icon} size={18} color={iconStyle.color} />
-                      </View>
-                      <Icon name="chevron-right" size={16} color={isDark ? '#8E8E93' : theme.textSecondary} />
-                    </View>
-
-                    <Text
-                      style={[styles.categoryCardTitle, { color: isDark ? '#FFFFFF' : theme.text }]}
-                      numberOfLines={1}
-                    >
-                      {cat.name}
-                    </Text>
-
-                    <Text
-                      style={[styles.categoryItemCount, { color: isDark ? '#8E8E93' : theme.textSecondary }]}
-                      numberOfLines={1}
-                    >
-                      {itemCountText}
-                    </Text>
-
-                    <View style={styles.categoryCardFooter}>
-                      <View style={[styles.categoryStatusBadge, { backgroundColor: `${cat.statusColor || iconStyle.color}18` }]}>
-                        <Text style={[styles.categoryStatusBadgeText, { color: cat.statusColor || iconStyle.color }]}>
-                          {cat.statusBadge || 'UP TO DATE'}
+                    <View style={styles.studioCatTextWrap}>
+                      <View style={styles.studioCatTitleRow}>
+                        <View
+                          style={[
+                            styles.studioDot,
+                            { backgroundColor: hasIssue ? ORANGE : isDark ? STUDIO_LIME : '#16A34A' },
+                          ]}
+                        />
+                        <Text
+                          style={[styles.studioCatTitle, { color: theme.text }]}
+                          numberOfLines={1}
+                        >
+                          {cat.name}
                         </Text>
                       </View>
+                      <Text
+                        style={[styles.studioCatSub, { color: theme.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {hasIssue
+                          ? `${flaggedCount} flagged`
+                          : cat.todoCount > 0
+                            ? `${cat.todoCount} due`
+                            : 'Up to date'}
+                      </Text>
                     </View>
+                    <Icon name="chevron-right" size={16} color={theme.muted} />
                   </TouchableOpacity>
                 );
               })}
             </View>
           </View>
 
-          {/* =========================================================
-              8. SMART RECOMMENDATIONS SECTION (Always Guaranteed)
-          ========================================================= */}
+          {/* 5. ACTION QUEUE (OPEN HAIRLINE LIST WITH LIME CHECK TOGGLES) */}
           <View
-            style={styles.sectionWrap}
+            style={styles.studioSection}
             onLayout={e => setRecsLayoutY(e.nativeEvent.layout.y)}
           >
-            <View style={styles.sectionHeaderRow}>
-              <Text style={[styles.sectionHeading, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                Recommendations
-              </Text>
+            <View style={styles.studioSectionHead}>
+              <View>
+                <Text style={[styles.studioSectionTitle, { color: theme.text }]}>Action queue</Text>
+                <Text style={{ fontFamily: 'Inter_18pt-Regular', fontSize: 11.5, color: theme.textSecondary, marginTop: 2 }}>
+                  Tap a task for its guide, or check the box to mark done
+                </Text>
+              </View>
               <TouchableOpacity
-                activeOpacity={0.75}
+                activeOpacity={0.72}
                 onPress={() => navigation.navigate('SmartRecommendations')}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={styles.sectionActionText}>See all ↗</Text>
+                <Text style={[styles.studioSectionAction, { color: theme.textSecondary }]}>
+                  All tips →
+                </Text>
               </TouchableOpacity>
             </View>
 
-            {topRecommendations.map((rec, index) => {
-              const isUrgent = rec.urgency === 'urgent' || rec.isDiagnostic || rec.priority === 'high' || rec.priority === 'Urgent';
-              const isDone = typeof isRecommendationCompleted === 'function' ? isRecommendationCompleted(rec.id) : rec.isCompleted;
+            <View
+              style={[
+                styles.studioQueueList,
+                { borderTopColor: theme.border, borderBottomColor: theme.border },
+              ]}
+            >
+              {topRecommendations.map((rec, index) => {
+                const recKey = String(rec.id || `rec-${index}`);
+                const hookDone =
+                  typeof isRecommendationCompleted === 'function'
+                    ? isRecommendationCompleted(rec)
+                    : Boolean(rec.isCompleted);
+                const isDone =
+                  optimisticDoneMap[recKey] !== undefined
+                    ? optimisticDoneMap[recKey]
+                    : hookDone;
+                const isLast = index === topRecommendations.length - 1;
+                const catName =
+                  typeof rec.category === 'string'
+                    ? rec.category
+                    : rec.category?.name || 'Routine';
+                const dueLabel =
+                  rec.urgency === 'urgent' || rec.isDiagnostic || rec.priority === 'Urgent'
+                    ? 'Overdue'
+                    : rec.interval || 'Due soon';
 
-              return (
-                <View
-                  key={rec.id || `rec-${index}`}
-                  style={[
-                    styles.recCard,
-                    {
-                      backgroundColor: isDark ? '#16161A' : theme.surface,
-                      borderColor: isUrgent ? (isDark ? '#3D2218' : '#FED7AA') : (isDark ? '#232328' : theme.border),
-                    },
-                  ]}
-                >
-                  <View style={styles.recTopRow}>
-                    <View
-                      style={[
-                        styles.recBadge,
-                        {
-                          backgroundColor: isUrgent
-                            ? 'rgba(245, 80, 28, 0.15)'
-                            : 'rgba(56, 189, 248, 0.15)',
-                        },
-                      ]}
+                const handleToggleQueueItem = async () => {
+                  const nextDone = !isDone;
+                  setOptimisticDoneMap(prev => ({ ...prev, [recKey]: nextDone }));
+                  try {
+                    if (nextDone) {
+                      if (typeof markAsDone === 'function') {
+                        await markAsDone(rec);
+                      }
+                    } else if (typeof undo === 'function') {
+                      await undo(rec);
+                    }
+                  } finally {
+                    setOptimisticDoneMap(prev => {
+                      const copy = { ...prev };
+                      delete copy[recKey];
+                      return copy;
+                    });
+                  }
+                };
+
+                return (
+                  <View
+                    key={recKey}
+                    style={[
+                      styles.studioQueueRow,
+                      !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      style={styles.studioQueueTextCol}
+                      activeOpacity={0.76}
+                      onPress={() => navigation.navigate('MaintenanceGuide', { item: rec })}
                     >
                       <Text
                         style={[
-                          styles.recBadgeText,
-                          { color: isUrgent ? ORANGE : '#38BDF8' },
+                          styles.studioQueueTitle,
+                          { color: isDone ? theme.muted : theme.text },
+                          isDone && styles.studioLineThrough,
                         ]}
+                        numberOfLines={2}
                       >
-                        {isUrgent ? 'URGENT' : (rec.category ? String(rec.category).toUpperCase() : 'ROUTINE')}
+                        {rec.title || rec.task || 'Routine Maintenance'}
                       </Text>
-                    </View>
-
-                    {typeof markAsDone === 'function' && (
-                      <TouchableOpacity
-                        style={[
-                          styles.recDoneBtn,
-                          isDone && { backgroundColor: '#32D583', borderColor: '#32D583' },
-                        ]}
-                        activeOpacity={0.7}
-                        onPress={() => {
-                          if (isDone && typeof undo === 'function') {
-                            undo(rec);
-                          } else {
-                            markAsDone(rec);
-                          }
-                        }}
-                      >
-                        <Icon name="check" size={14} color={isDone ? '#FFFFFF' : '#8E8E93'} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.recTitle,
-                      { color: isDark ? '#FFFFFF' : theme.text },
-                      isDone && { textDecorationLine: 'line-through', opacity: 0.6 },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {rec.title || rec.task || 'Routine Maintenance'}
-                  </Text>
-
-                  <Text
-                    style={[styles.recDesc, { color: isDark ? '#8E8E93' : theme.textSecondary }]}
-                    numberOfLines={2}
-                  >
-                    {rec.description || rec.reason || rec.interval || 'Inspect and service according to vehicle schedule.'}
-                  </Text>
-
-                  <View style={styles.recActionsRow}>
-                    <TouchableOpacity
-                      style={[
-                        styles.recGuideBtn,
-                        {
-                          backgroundColor: isDark ? '#202025' : '#F3F4F6',
-                          borderColor: isDark ? '#2C2C35' : theme.border,
-                        },
-                      ]}
-                      activeOpacity={0.75}
-                      onPress={() =>
-                        navigation.navigate('MaintenanceCategory', {
-                          categoryName: rec.category || rec.title,
-                          vehicleId: currentVehicle?.id,
-                        })
-                      }
-                    >
-                      <Text style={[styles.recGuideBtnText, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                        View guide
+                      <Text style={[styles.studioQueueSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                        {catName} · {dueLabel}
                       </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: isDone }}
+                      accessibilityLabel={`Mark ${rec.title || 'task'} as ${isDone ? 'incomplete' : 'done'}`}
                       style={[
-                        styles.recAiBtn,
+                        styles.studioCheckCircle,
                         {
-                          backgroundColor: isDark ? '#201815' : '#FFF7ED',
-                          borderColor: isDark ? '#3E271D' : '#FED7AA',
+                          width: 26,
+                          height: 26,
+                          borderRadius: 8,
+                          borderWidth: isDone ? 0 : 1.5,
+                          borderColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(16,16,20,0.28)',
+                          backgroundColor: isDone
+                            ? isDark
+                              ? STUDIO_LIME
+                              : '#16A34A'
+                            : 'transparent',
                         },
                       ]}
-                      activeOpacity={0.75}
-                      onPress={() =>
-                        navigation.navigate('AskVehiCare', {
-                          initialPrompt: `How do I handle ${rec.title || 'this maintenance'} on my ${vehicleName}?`,
-                        })
-                      }
+                      activeOpacity={0.7}
+                      onPress={handleToggleQueueItem}
                     >
-                      <Icon name="chat-bubble-outline" size={12} color={ORANGE} />
-                      <Text style={styles.recAiBtnText}>Ask AI</Text>
+                      {isDone ? (
+                        <Icon name="check" size={16} color={STUDIO_INK_DARK} />
+                      ) : null}
                     </TouchableOpacity>
                   </View>
-                </View>
-              );
-            })}
+                );
+              })}
+            </View>
           </View>
 
-          {/* =========================================================
-              8. ACCESSIBLE HISTORY & BEGINNER GUIDE FOOTER
-          ========================================================= */}
-          <View style={styles.footerLinksWrap}>
-            {/* Maintenance Logs Row */}
+          {/* 6. OPEN HAIRLINE FOOTER LINKS */}
+          <View
+            style={[
+              styles.studioFooterList,
+              { borderTopColor: theme.border, borderBottomColor: theme.border },
+            ]}
+          >
             <TouchableOpacity
-              style={[
-                styles.compactLogsTile,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#232328' : theme.border,
-                },
-              ]}
-              activeOpacity={0.82}
-              onPress={() => navigation.navigate('MaintenanceHistory', { initialFilter: 'maintenance', filter: 'maintenance' })}
+              style={[styles.studioFooterRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }]}
+              activeOpacity={0.75}
+              onPress={() =>
+                navigation.navigate('MaintenanceHistory', {
+                  initialFilter: 'maintenance',
+                  filter: 'maintenance',
+                })
+              }
             >
-              <View style={[styles.compactLogsIconBox, { backgroundColor: isDark ? '#202025' : '#F3F4F6' }]}>
-                <Icon name="assignment" size={18} color={isDark ? '#FFFFFF' : theme.text} />
-              </View>
-              <View style={styles.compactLogsTextWrap}>
-                <Text style={[styles.compactLogsTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Maintenance logs ({completedNum})
-                </Text>
-                <Text style={[styles.compactLogsSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  Review completed services and records
-                </Text>
-              </View>
-              <Icon name="chevron-right" size={18} color={isDark ? '#8E8E93' : theme.textSecondary} />
+              <Text style={[styles.studioFooterTitle, { color: theme.text }]}>
+                Maintenance logs ({completedNum})
+              </Text>
+              <Icon name="chevron-right" size={18} color={theme.muted} />
             </TouchableOpacity>
 
-            {/* Beginner Guide Link */}
             <TouchableOpacity
-              style={[
-                styles.beginnerHelpPill,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#232328' : theme.border,
-                },
-              ]}
-              activeOpacity={0.8}
+              style={styles.studioFooterRow}
+              activeOpacity={0.75}
               onPress={() => setBeginnerGuideModalVisible(true)}
             >
-              <Icon name="school" size={18} color={ORANGE} />
-              <Text style={[styles.beginnerHelpText, { color: isDark ? '#C2B5AF' : theme.textSecondary }]}>
-                New to maintenance? <Text style={{ color: ORANGE, fontWeight: '600' }}>Quick beginner tips ›</Text>
+              <Text style={[styles.studioFooterTitle, { color: theme.text }]}>
+                Quick beginner tips
               </Text>
+              <Icon name="chevron-right" size={18} color={theme.muted} />
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -1260,7 +1030,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   title: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 26,
     letterSpacing: -0.3,
   },
@@ -1281,7 +1051,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   emptyTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 18,
     marginBottom: 6,
   },
@@ -1298,7 +1068,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   emptyButtonText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -1335,7 +1105,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   compactVehicleTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
   },
   compactVehicleSubtitle: {
@@ -1350,7 +1120,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
+    backgroundColor: 'rgba(255, 93, 46, 0.12)',
   },
   compactSwitchText: {
     fontFamily: 'Inter-SemiBold',
@@ -1410,7 +1180,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   attentionHeroTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 17,
     lineHeight: 22,
     marginBottom: 6,
@@ -1437,7 +1207,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   attentionGuideBtnText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13,
     color: '#FFFFFF',
   },
@@ -1478,7 +1248,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   allClearTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
     marginBottom: 2,
   },
@@ -1521,7 +1291,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   contextualAiBtnText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 11,
     color: '#FFFFFF',
   },
@@ -1541,7 +1311,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   statNumber: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 22,
   },
   statLabel: {
@@ -1574,7 +1344,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   compactLogsTitle: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
   },
   compactLogsSubtitle: {
@@ -1624,7 +1394,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   guideModalTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 18,
   },
   guideModalIntro: {
@@ -1648,14 +1418,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   guideStepNumText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 12,
   },
   guideStepBody: {
     flex: 1,
   },
   guideStepTitle: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
     marginBottom: 2,
   },
@@ -1672,7 +1442,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   guideModalCloseBtnText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -1688,7 +1458,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   sectionHeading: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 18,
   },
   sectionActionText: {
@@ -1723,7 +1493,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   categoryCardTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     marginBottom: 2,
   },
@@ -1780,7 +1550,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 15,
     marginBottom: 4,
   },
@@ -1820,6 +1590,239 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-SemiBold',
     fontSize: 12,
     color: ORANGE,
+  },
+  // ── Dark Minimalist Studio Styles ──
+  studioScrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 112,
+  },
+  studioVehicleChip: {
+    height: 32,
+    maxWidth: 165,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  studioDot: {
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.25,
+    flexShrink: 0,
+  },
+  studioVehicleChipText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 11.5,
+    flexShrink: 1,
+  },
+  studioStatsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+    marginTop: 4,
+    marginBottom: 22,
+  },
+  studioStatCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  studioStatDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 30,
+  },
+  studioStatNum: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 22,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.5,
+  },
+  studioStatLabel: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  studioFollowUp: {
+    borderLeftWidth: 2,
+    paddingLeft: 14,
+    marginBottom: 26,
+  },
+  studioFollowUpTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  studioFollowUpEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 11.5,
+  },
+  studioFollowUpCat: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11,
+  },
+  studioFollowUpTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15.5,
+    lineHeight: 21,
+    letterSpacing: -0.2,
+  },
+  studioFollowUpDesc: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: 5,
+  },
+  studioFollowUpActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+  },
+  studioAskRevBtn: {
+    height: 36,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioAskRevText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 12,
+    color: STUDIO_INK_DARK,
+  },
+  studioMarkDoneBtn: {
+    height: 36,
+    paddingHorizontal: 15,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioMarkDoneText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+  },
+  studioGuideTextBtn: {
+    marginLeft: 'auto',
+    paddingVertical: 6,
+  },
+  studioGuideLink: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+  },
+  studioAllClearRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingBottom: 18,
+    marginBottom: 22,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  studioSection: {
+    marginBottom: 26,
+  },
+  studioSectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  studioSectionTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
+  },
+  studioSectionAction: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+  },
+  studioCatGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  studioCatItem: {
+    width: '47.5%',
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  studioCatTextWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  studioCatTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  studioCatTitle: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13,
+    flexShrink: 1,
+  },
+  studioCatSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11,
+    paddingLeft: 13.5,
+    marginTop: 2,
+  },
+  studioQueueList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  studioQueueRow: {
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  studioQueueTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  studioQueueTitle: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  studioLineThrough: {
+    textDecorationLine: 'line-through',
+  },
+  studioQueueSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
+    marginTop: 3,
+  },
+  studioCheckCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  studioFooterList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  studioFooterRow: {
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  studioFooterTitle: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13.5,
   },
 });
 

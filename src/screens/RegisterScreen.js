@@ -17,7 +17,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
 import CustomToast from '../components/CustomToast';
+import RevMascot from '../components/RevMascot';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import TermsAndConditionsModal from '../components/TermsAndConditionsModal';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 
 import { LEGAL_VERSIONS } from '../data/legalDocuments';
 import { useAuth } from '../context/AuthContext';
@@ -885,144 +888,52 @@ const RegisterScreen = ({
         onHide={hideToast}
       />
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() =>
-          navigation.goBack()
-        }
-        activeOpacity={0.7}
-      >
-        <Ionicons
-          name="arrow-back"
-          size={21}
-          color={theme.text}
-        />
-      </TouchableOpacity>
-
-      <Text
-        style={[
-          styles.logo,
-          {
-            color: theme.text,
-          },
-        ]}
-      >
-        VehiCare
-      </Text>
-
       <ScrollView
-        contentContainerStyle={
-          styles.content
-        }
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={
-          false
-        }
+        showsVerticalScrollIndicator={false}
       >
-        <View
-          style={styles.header}
-        >
-          <Text
-            style={[
-              styles.title,
-              {
-                color:
-                  theme.text,
-              },
-            ]}
-          >
-            Create your account
-          </Text>
+        <SplitScreenHeader
+          onBack={() =>
+            navigation.canGoBack()
+              ? navigation.goBack()
+              : navigation.navigate('Welcome')
+          }
+          topLabel="Create your"
+          bottomLabel="account"
+          rightContent={<RevMascot pose="wave" size={44} animated={false} />}
+        />
 
-          <Text
-            style={[
-              styles.subtitle,
-              {
-                color:
-                  theme.textSecondary,
-              },
-            ]}
-          >
-            Your vehicle is waiting.
-            Let's save it to your
-            VehiCare account.
-          </Text>
-        </View>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+          Save your vehicle profile, maintenance history, and Revy consultations.
+        </Text>
 
-        <View
-          style={[
-            styles.vehicleCard,
-            {
-              backgroundColor:
-                theme.surfaceAlt,
-
-              borderColor:
-                theme.accent,
-            },
-          ]}
-        >
+        {hasSelectedVehicle && (
           <View
             style={[
-              styles.vehicleBadge,
+              styles.vehicleStrip,
               {
-                backgroundColor:
-                  theme.accentSoft,
+                borderTopColor: theme.border,
+                borderBottomColor: theme.border,
               },
             ]}
           >
-            <Ionicons
-              name={
-                hasSelectedVehicle
-                  ? 'car-outline'
-                  : 'add-circle-outline'
-              }
-              size={18}
-              color={theme.accent}
-            />
+            <View style={[styles.vehicleBadge, { backgroundColor: theme.surface }]}>
+              <Ionicons name="car-outline" size={19} color={BRAND} />
+            </View>
+            <View style={styles.vehicleContent}>
+              <Text style={[styles.vehicleTitle, { color: theme.muted }]}>
+                READY TO SAVE
+              </Text>
+              <Text style={[styles.vehicleName, { color: theme.text }]} numberOfLines={1}>
+                {vehicleName}
+              </Text>
+              <Text style={[styles.vehicleYear, { color: theme.textSecondary }]} numberOfLines={1}>
+                {vehicleDetails}
+              </Text>
+            </View>
           </View>
-
-          <View
-            style={
-              styles.vehicleContent
-            }
-          >
-            <Text
-              style={[
-                styles.vehicleTitle,
-                {
-                  color:
-                    theme.textSecondary,
-                },
-              ]}
-            >
-              YOUR VEHICLE
-            </Text>
-
-            <Text
-              style={[
-                styles.vehicleName,
-                {
-                  color:
-                    theme.text,
-                },
-              ]}
-            >
-              {vehicleName}
-            </Text>
-
-            <Text
-              style={[
-                styles.vehicleYear,
-                {
-                  color:
-                    theme.textSecondary,
-                },
-              ]}
-            >
-              {vehicleDetails}
-            </Text>
-          </View>
-        </View>
+        )}
 
         <View
           style={styles.inputGroup}
@@ -1811,37 +1722,42 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginTop: -38,
     fontFamily:
-      'Outfit-ExtraBold',
+      'Inter_24pt-Bold',
     fontSize: 18,
     letterSpacing: -0.3,
   },
 
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 48,
+    paddingHorizontal: 22,
     paddingBottom: 40,
   },
 
   header: {
-    marginBottom: 28,
+    marginBottom: 24,
   },
 
   title: {
-    fontFamily:
-      'Outfit-ExtraBold',
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -0.8,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 32,
+    lineHeight: 38,
+    letterSpacing: -0.9,
   },
 
   subtitle: {
-    fontFamily:
-      'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 14,
     lineHeight: 21,
-    marginTop: 8,
+    marginBottom: 22,
+  },
+
+  vehicleStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 22,
   },
 
   vehicleCard: {
@@ -1850,13 +1766,12 @@ const styles = StyleSheet.create({
     marginBottom: 22,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
   },
 
   vehicleBadge: {
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -1867,46 +1782,43 @@ const styles = StyleSheet.create({
   },
 
   vehicleTitle: {
-    fontFamily:
-      'Inter-Medium',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 10,
-    letterSpacing: 0.8,
-    marginBottom: 4,
+    letterSpacing: 1,
+    marginBottom: 2,
   },
 
   vehicleName: {
-    fontFamily:
-      'Inter-SemiBold',
-    fontSize: 15,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
   },
 
   vehicleYear: {
-    fontFamily:
-      'Inter-Regular',
-    marginTop: 3,
+    fontFamily: 'Inter_18pt-Regular',
+    marginTop: 2,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 17,
   },
 
   inputGroup: {
-    marginBottom: 17,
+    marginBottom: 16,
   },
 
   inputLabel: {
-    fontFamily:
-      'Inter-Medium',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10.5,
     marginBottom: 8,
-    letterSpacing: 0.2,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
 
   inputWrapper: {
-    height: 56,
-    borderRadius: 15,
-    borderWidth: 1,
+    height: 54,
+    borderRadius: 16,
+    borderWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 15,
+    paddingLeft: 16,
   },
 
   inputIcon: {
@@ -2096,8 +2008,8 @@ const styles = StyleSheet.create({
   },
 
   checkboxActive: {
-    backgroundColor: '#F63B05',
-    borderColor: '#F63B05',
+    backgroundColor: '#FF5D2E',
+    borderColor: '#FF5D2E',
   },
 
   termsText: {
@@ -2119,46 +2031,43 @@ const styles = StyleSheet.create({
 
   button: {
     height: 54,
-    borderRadius: 15,
+    borderRadius: 999,
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
 
   buttonText: {
-    color: '#FFFFFF',
-    fontFamily:
-      'Inter-SemiBold',
+    color: STUDIO_INK_DARK,
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 15,
-    letterSpacing: 0.1,
   },
 
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 23,
+    marginVertical: 22,
   },
 
   divider: {
     flex: 1,
-    height: 1,
+    height: StyleSheet.hairlineWidth,
   },
 
   dividerText: {
-    fontFamily:
-      'Inter-Medium',
-    fontSize: 11,
-    letterSpacing: 1,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10.5,
+    letterSpacing: 1.2,
     marginHorizontal: 14,
   },
 
   googleButton: {
-    height: 54,
-    borderRadius: 15,
-    borderWidth: 1,
+    height: 52,
+    borderRadius: 999,
+    borderWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

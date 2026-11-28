@@ -12,117 +12,86 @@ import {
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useTheme } from '../theme/ThemeContext';
 
-const ConfirmSignOutModal = ({
-  visible,
-  onConfirm,
-  onCancel,
-}) => {
+const ConfirmSignOutModal = ({ visible, onConfirm, onCancel }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
 
   return (
     <Modal
       visible={visible}
-      animationType="fade"
+      animationType="slide"
       transparent
       statusBarTranslucent
       onRequestClose={onCancel}
     >
-      <View style={styles.modalOverlay}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onCancel}
-        />
+      <View style={styles.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardWrap}
+          style={styles.sheetWrap}
         >
           <View
             style={[
-              styles.modalCard,
+              styles.sheet,
               {
-                backgroundColor: isDark ? '#141416' : '#FFFFFF',
-                borderColor: isDark ? '#262629' : '#E2E8F0',
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
               },
             ]}
           >
-            {/* Header Row: Badge Pill + Circular X Close Button */}
+            <View
+              style={[
+                styles.dragHandle,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.16)'
+                    : 'rgba(16,16,20,0.14)',
+                },
+              ]}
+            />
+
             <View style={styles.headerRow}>
-              <View
-                style={[
-                  styles.badgePill,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(239, 68, 68, 0.15)'
-                      : '#FEE2E2',
-                  },
-                ]}
-              >
-                <Icon name="logout" size={13} color="#EF4444" />
-                <Text style={styles.badgeText}>SIGN OUT</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.eyebrow}>ACCOUNT</Text>
+                <Text style={[styles.title, { color: theme.text }]}>
+                  Sign out?
+                </Text>
               </View>
 
               <Pressable
                 onPress={onCancel}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                style={[
-                  styles.closeCircleBtn,
-                  { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-                ]}
+                style={[styles.closeBtn, { backgroundColor: theme.subtleFill }]}
                 accessibilityLabel="Close dialog"
               >
-                <Icon name="close" size={16} color={isDark ? '#A1A1AA' : '#64748B'} />
+                <Icon name="close" size={18} color={theme.textSecondary} />
               </Pressable>
             </View>
 
-            {/* Title */}
-            <Text style={[styles.modalTitle, { color: theme.text }]}>
-              Sign Out
+            <Text style={[styles.message, { color: theme.textSecondary }]}>
+              You'll need to sign back in to access your saved vehicles, maintenance logs, and Revy consultation history.
             </Text>
 
-            {/* Hairline Divider */}
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
-              ]}
-            />
-
-            {/* Message Body */}
-            <Text style={[styles.modalMessage, { color: theme.textSecondary }]}>
-              Are you sure you want to sign out? You will need to log back in to access your vehicles and diagnostic history.
-            </Text>
-
-            {/* Action Buttons Row */}
             <View style={styles.actionsRow}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 style={[
-                  styles.actionButton,
-                  styles.cancelButton,
-                  {
-                    backgroundColor: isDark ? '#1C1C1F' : '#F8FAFC',
-                    borderColor: isDark ? '#2B2B30' : '#E2E8F0',
-                  },
+                  styles.actionBtn,
+                  { backgroundColor: theme.subtleFill },
                 ]}
                 onPress={onCancel}
               >
-                <Text style={[styles.cancelButtonText, { color: theme.textSecondary }]}>
+                <Text style={[styles.cancelText, { color: theme.text }]}>
                   Cancel
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                activeOpacity={0.85}
-                style={[
-                  styles.actionButton,
-                  styles.signOutButton,
-                  { backgroundColor: '#EF4444' },
-                ]}
+                activeOpacity={0.86}
+                style={[styles.actionBtn, { backgroundColor: '#EF4444' }]}
                 onPress={onConfirm}
               >
-                <Icon name="logout" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.signOutButtonText}>Sign Out</Text>
+                <Text style={styles.signOutText}>Sign out</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -133,97 +102,81 @@ const ConfirmSignOutModal = ({
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'flex-end',
   },
-  keyboardWrap: {
+  sheetWrap: {
     width: '100%',
-    maxWidth: 390,
-    alignItems: 'center',
   },
-  modalCard: {
+  sheet: {
     width: '100%',
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 12,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 28,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: 10,
+    gap: 12,
   },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 4.5,
-    borderRadius: 999,
-    gap: 6,
-  },
-  badgeText: {
-    fontFamily: 'Inter-Bold',
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 10,
-    letterSpacing: 0.8,
+    letterSpacing: 1.1,
     color: '#EF4444',
+    marginBottom: 4,
   },
-  closeCircleBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  title: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    letterSpacing: -0.4,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-    lineHeight: 23,
-    marginBottom: 4,
-  },
-  divider: {
-    height: 1,
-    marginBottom: 12,
-  },
-  modalMessage: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 19,
-    marginBottom: 18,
+  message: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14,
+    lineHeight: 21,
+    marginBottom: 22,
   },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: 10,
   },
-  actionButton: {
+  actionBtn: {
     flex: 1,
-    minHeight: 42,
-    borderRadius: 12,
-    flexDirection: 'row',
+    height: 50,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cancelButton: {
-    borderWidth: 1,
+  cancelText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
-  cancelButtonText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 13,
-  },
-  signOutButton: {},
-  signOutButtonText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13.5,
+  signOutText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
     color: '#FFFFFF',
   },
 });

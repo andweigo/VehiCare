@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
     lineHeight: 20,
   },
@@ -576,13 +576,13 @@ const styles = StyleSheet.create({
   },
 
   scoreValue: {
-    fontFamily: 'Outfit-ExtraBold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 30,
     lineHeight: 32,
   },
 
   percentSymbol: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
     marginBottom: 4,
     marginLeft: 1,
@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
   },
 
   loadingTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
     lineHeight: 20,
   },

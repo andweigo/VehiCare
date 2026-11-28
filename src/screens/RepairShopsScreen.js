@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -15,31 +16,49 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import RepairShopCard from '../components/RepairShopCard';
 import RepairShopDetails from '../components/RepairShopDetails';
 import RepairShopMap from '../components/RepairShopMap';
+import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
 import useRepairShops, { LOCATION_PRESETS } from '../hooks/useRepairShops';
 import LocationService from '../services/locationService';
 import { showPermissionModal } from '../services/permissionService';
+import {
+  BRAND,
+  STUDIO_CYAN,
+  STUDIO_INK_DARK,
+  STUDIO_LIME,
+  STUDIO_PAPER,
+} from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const BRAND = '#F63B05';
+const CATEGORIES = [
+  { id: 'all', label: 'All' },
+  { id: 'car', label: 'Car' },
+  { id: 'motorcycle', label: 'Motorcycle' },
+  { id: 'bicycle', label: 'Bicycle' },
+];
 
 const RepairShopsScreen = ({ navigation, route }) => {
   const { theme, themeName } = useTheme();
   const { openSidebar } = useSidebar();
   const isDark = themeName === 'dark';
 
-  // Get active vehicle context and normalize vehicleType string safely
   const { activeVehicle } = useVehicle();
-  const rawVehicleType = activeVehicle?.vehicle_type ?? activeVehicle?.vehicleType ?? activeVehicle?.type;
-  const vehicleTypeString = typeof rawVehicleType === 'object' && rawVehicleType !== null
-    ? (rawVehicleType.name || rawVehicleType.type || 'car')
-    : (typeof rawVehicleType === 'string' ? rawVehicleType : 'car');
+  const rawVehicleType =
+    activeVehicle?.vehicle_type ??
+    activeVehicle?.vehicleType ??
+    activeVehicle?.type;
+  const vehicleTypeString =
+    typeof rawVehicleType === 'object' && rawVehicleType !== null
+      ? rawVehicleType.name || rawVehicleType.type || 'car'
+      : typeof rawVehicleType === 'string'
+      ? rawVehicleType
+      : 'car';
 
   const displayVehicleType = String(vehicleTypeString).toLowerCase();
 
-  // Custom hook consuming LocationService OOP service layer
   const {
     shops,
     loading,
@@ -51,7 +70,6 @@ const RepairShopsScreen = ({ navigation, route }) => {
     deviceGpsLocation,
     acquireCurrentGpsLocation,
     selectedShopId,
-    setSelectedShopId,
     activeShopModal,
     setActiveShopModal,
     isMapExpanded,
@@ -65,7 +83,6 @@ const RepairShopsScreen = ({ navigation, route }) => {
     reload,
   } = useRepairShops(displayVehicleType);
 
-  // Option selection state: 'find' (Find Nearby Shops) or 'own' (Already Know a Shop)
   const routeOption = route?.params?.initialOption || route?.params?.option;
   const [activeOption, setActiveOption] = useState(routeOption || 'find');
   const [locationModalVisible, setLocationModalVisible] = useState(false);
@@ -76,28 +93,6 @@ const RepairShopsScreen = ({ navigation, route }) => {
     }
   }, [routeOption]);
 
-  // Dynamic theme styling
-  const option1Bg = activeOption === 'find'
-    ? (isDark ? 'rgba(246, 59, 5, 0.14)' : '#FFF4F0')
-    : (isDark ? theme.surfaceAlt || '#1C1C1C' : '#F9FAFB');
-  const option1Border = activeOption === 'find'
-    ? BRAND
-    : (isDark ? theme.border || '#292929' : '#E5E7EB');
-  const option1IconBg = isDark ? 'rgba(246, 59, 5, 0.22)' : '#FEE4DA';
-  const option1IconColor = isDark ? BRAND : '#C2410C';
-
-  const option2Bg = activeOption === 'own'
-    ? (isDark ? 'rgba(56, 189, 248, 0.14)' : '#F0F9FF')
-    : (isDark ? theme.surfaceAlt || '#1C1C1C' : '#F9FAFB');
-  const option2Border = activeOption === 'own'
-    ? (isDark ? '#38BDF8' : '#0284C7')
-    : (isDark ? theme.border || '#292929' : '#E5E7EB');
-  const option2IconBg = isDark ? 'rgba(56, 189, 248, 0.22)' : '#E0F2FE';
-  const option2IconColor = isDark ? '#38BDF8' : '#0284C7';
-
-  const proBadgeBg = isDark ? 'rgba(246, 59, 5, 0.16)' : '#FEE4DA';
-  const proBadgeColor = isDark ? BRAND : '#C2410C';
-
   const handleSelectLocationPreset = (preset) => {
     setManualLocation(preset);
     setLocationModalVisible(false);
@@ -106,9 +101,20 @@ const RepairShopsScreen = ({ navigation, route }) => {
   const handleSetLocationPin = async (coords) => {
     const latitude = Number(coords?.latitude);
     const longitude = Number(coords?.longitude);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
-      || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return;
-    const geocodedName = await LocationService.reverseGeocode(latitude, longitude);
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return;
+    }
+    const geocodedName = await LocationService.reverseGeocode(
+      latitude,
+      longitude,
+    );
     setManualLocation({
       latitude,
       longitude,
@@ -121,155 +127,35 @@ const RepairShopsScreen = ({ navigation, route }) => {
   if (showSkeleton) {
     return (
       <SafeAreaView
-        style={[styles.container, { backgroundColor: theme.background || '#0A0A0A' }]}
+        style={[styles.container, { backgroundColor: theme.background }]}
+        edges={['top']}
       >
+        <StatusBar
+          barStyle={isDark ? 'light-content' : 'dark-content'}
+          backgroundColor={theme.background}
+        />
         <SkeletonLoader variant="repairShops" />
       </SafeAreaView>
     );
   }
 
+  const needsLocationPermission =
+    !deviceGpsLocation &&
+    permissionState !== 'GRANTED_PRECISE' &&
+    permissionState !== 'GRANTED_APPROXIMATE';
+
+  const activePillBg = isDark ? STUDIO_PAPER : '#101014';
+  const activePillText = isDark ? STUDIO_INK_DARK : '#FFFFFF';
+
   return (
     <SafeAreaView
-      style={[styles.container, { backgroundColor: theme.background || '#0A0A0A' }]}
+      style={[styles.container, { backgroundColor: theme.background }]}
+      edges={['top']}
     >
-      {/* HEADER */}
-      <View style={[styles.header, { borderBottomColor: theme.border || '#292929' }]}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          activeOpacity={0.75}
-          onPress={() => navigation?.goBack()}
-        >
-          <Icon name="arrow-back" size={22} color={theme.text} />
-        </TouchableOpacity>
-
-        <View style={styles.headerTitleBox}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>
-            Nearby Repair Shops
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          style={[styles.menuButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          activeOpacity={0.75}
-          onPress={openSidebar}
-          accessibilityLabel="Open Sidebar Menu"
-        >
-          <Icon name="menu" size={22} color={theme.text} />
-        </TouchableOpacity>
-      </View>
-
-      {/* LOCATION PERMISSION OR ACCURACY STATUS BAR */}
-      {(!deviceGpsLocation && permissionState !== 'GRANTED_PRECISE' && permissionState !== 'GRANTED_APPROXIMATE') ? (
-        <View style={[styles.permissionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.permissionTopRow}>
-            <View style={[styles.permissionIconBox, { backgroundColor: isDark ? 'rgba(246, 59, 5, 0.16)' : '#FEE4DA' }]}>
-              <Icon name="my-location" size={20} color={BRAND} />
-            </View>
-            <View style={styles.permissionTextWrap}>
-              <Text style={[styles.permissionTitle, { color: theme.text }]} numberOfLines={1}>
-                GPS Location Access Needed
-              </Text>
-              <Text style={[styles.permissionSubtitle, { color: theme.textSecondary }]}>
-                Allow location access to search near your current position, or choose a city manually.
-              </Text>
-            </View>
-          </View>
-          <View style={styles.permissionActionRow}>
-            <TouchableOpacity
-              style={styles.grantPermissionBtn}
-              activeOpacity={0.7}
-              onPress={() => requestPermissionAndAcquire()}
-            >
-              {acquiringLocation ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Icon name="gps-fixed" size={14} color="#FFFFFF" />
-                  <Text style={styles.grantPermissionText}>Grant Access</Text>
-                </>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.manualSelectBtn, { borderColor: theme.border }]}
-              activeOpacity={0.7}
-              onPress={() => setLocationModalVisible(true)}
-            >
-              <Icon name="map" size={14} color={theme.text} />
-              <Text style={[styles.manualSelectText, { color: theme.text }]}>Select City</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      ) : (
-        <View style={[styles.locationBar, { backgroundColor: isDark ? theme.surface : '#F3F4F6', borderColor: theme.border }]}>
-          <TouchableOpacity
-            style={styles.locationBarLeft}
-            activeOpacity={0.85}
-            onPress={() => setLocationModalVisible(true)}
-          >
-            <View style={[styles.locationIconWrap, { backgroundColor: isDark ? 'rgba(246, 59, 5, 0.14)' : '#FEE4DA' }]}>
-              <Icon name="place" size={15} color={userLocation?.accuracyColor || BRAND} />
-            </View>
-            <View style={styles.locationTextWrap}>
-              <View style={styles.locationLabelRow}>
-                <Text style={[styles.locationLabel, { color: theme.textSecondary }]}>
-                  {userLocation?.isManual ? 'Selected Location' : 'Device Location'}
-                </Text>
-                {/* ACCURACY STATUS CHIP */}
-                {Number.isFinite(Number(userLocation?.accuracy)) && Number(userLocation?.accuracy) > 0 && (
-                  <View style={[styles.accuracyChip, { backgroundColor: `${userLocation?.accuracyColor || BRAND}1A` }]}>
-                    <View style={[styles.accuracyDot, { backgroundColor: userLocation?.accuracyColor || BRAND }]} />
-                    <Text style={[styles.accuracyText, { color: userLocation?.accuracyColor || BRAND }]}>
-                      {userLocation?.accuracy}m ({userLocation?.accuracyShortLabel || 'Precise'})
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              <Text style={[styles.locationValue, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail">
-                {acquiringLocation ? 'Acquiring GPS Fix...' : (userLocation?.name || 'Detecting Location...')}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.locationBarRight}>
-            {/* REFINE GPS BUTTON */}
-            <TouchableOpacity
-              style={[styles.refineGpsBtn, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' }]}
-              activeOpacity={0.75}
-              onPress={() => acquireFreshLocation()}
-              disabled={acquiringLocation}
-              accessibilityLabel="Refine GPS Location"
-            >
-              {acquiringLocation ? (
-                <ActivityIndicator size="small" color={BRAND} />
-              ) : (
-                <Icon name="gps-fixed" size={14} color={theme.text} />
-              )}
-            </TouchableOpacity>
-
-            {/* CHANGE CITY PRESET BUTTON */}
-            <TouchableOpacity
-              style={[styles.changeLocationChip, { backgroundColor: isDark ? 'rgba(246, 59, 5, 0.14)' : '#FEE4DA' }]}
-              activeOpacity={0.85}
-              onPress={() => setLocationModalVisible(true)}
-            >
-              <Text style={[styles.changeLocationText, { color: isDark ? BRAND : '#C2410C' }]}>Change</Text>
-              <Icon name="keyboard-arrow-down" size={14} color={isDark ? BRAND : '#C2410C'} />
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {/* POOR ACCURACY WARNING BANNER */}
-      {userLocation && Number.isFinite(Number(userLocation.accuracy)) && Number(userLocation.accuracy) > 0
-        && !userLocation.isGoodAccuracy && !userLocation.isManual && !acquiringLocation && (
-        <View style={[styles.accuracyWarningBanner, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FEF3C7', borderColor: '#F59E0B' }]}>
-          <Icon name="warning" size={16} color="#F59E0B" />
-          <Text style={[styles.accuracyWarningText, { color: isDark ? '#FBBF24' : '#D97706' }]}>
-            Location accuracy is low ({userLocation.accuracy}m). Move outdoors or select your city manually for best shop discovery.
-          </Text>
-        </View>
-      )}
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -283,150 +169,241 @@ const RepairShopsScreen = ({ navigation, route }) => {
           />
         }
       >
-        {/* DUAL-PURPOSE REPAIR ASSISTANCE CONTAINER */}
+        <SplitScreenHeader
+          onBack={() => navigation?.goBack()}
+          onMenu={openSidebar}
+          topLabel="Nearby"
+          bottomLabel="repair shops"
+        />
+
+        {/* Compact Segmented Pill Switch (Find Nearby / Own Shop) */}
         <View
-          style={[
-            styles.contextCard,
-            {
-              backgroundColor: theme.surface || '#151515',
-              borderColor: theme.border || '#292929',
-            },
-          ]}
+          style={[styles.segmentTrack, { backgroundColor: theme.surface }]}
         >
-          <View style={styles.contextHeaderRow}>
-            <View style={[styles.proBadge, { backgroundColor: proBadgeBg }]}>
-              <Icon name="build" size={13} color={proBadgeColor} />
-              <Text style={[styles.proBadgeText, { color: proBadgeColor }]}>
-                PROFESSIONAL ASSISTANCE RECOMMENDED
-              </Text>
-            </View>
-          </View>
-
-          <Text style={[styles.contextDescription, { color: theme.textSecondary }]}>
-            VehiCare provides an administrator-managed directory of repair shops and uses the user's location to display nearby listed establishments.
-          </Text>
-
-          {/* DUAL OPTIONS SELECTION */}
-          <View style={styles.dualOptionsGrid}>
-            {/* OPTION 1: FIND NEARBY REPAIR SHOPS */}
-            <TouchableOpacity
-              activeOpacity={0.88}
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={() => setActiveOption('find')}
+            style={[
+              styles.segmentPill,
+              activeOption === 'find' && { backgroundColor: activePillBg },
+            ]}
+          >
+            <Text
               style={[
-                styles.optionCard,
+                styles.segmentText,
                 {
-                  backgroundColor: option1Bg,
-                  borderColor: option1Border,
+                  color:
+                    activeOption === 'find'
+                      ? activePillText
+                      : theme.textSecondary,
                 },
               ]}
-              onPress={() => setActiveOption('find')}
             >
-              <View style={styles.optionHeaderRow}>
-                <View style={[styles.optionIconWrap, { backgroundColor: option1IconBg }]}>
-                  <Icon name="near-me" size={18} color={option1IconColor} />
-                </View>
-                <View style={styles.optionTitleWrap}>
-                  <Text style={[styles.optionTag, { color: option1IconColor }]}>OPTION 1</Text>
-                  <Text style={[styles.optionTitle, { color: theme.text }]}>
-                    Find Nearby Repair Shops
-                  </Text>
-                </View>
-                <View style={[styles.radioOuter, activeOption === 'find' && { borderColor: option1IconColor }]}>
-                  {activeOption === 'find' && <View style={[styles.radioInner, { backgroundColor: option1IconColor }]} />}
-                </View>
-              </View>
-              <Text style={[styles.optionDesc, { color: theme.textSecondary }]}>
-                Explore listed repair shops near your position matching your vehicle category ({displayVehicleType}).
-              </Text>
-            </TouchableOpacity>
-
-            {/* OPTION 2: USE A SHOP YOU ALREADY KNOW */}
-            <TouchableOpacity
-              activeOpacity={0.88}
-              style={[
-                styles.optionCard,
-                {
-                  backgroundColor: option2Bg,
-                  borderColor: option2Border,
-                },
-              ]}
-              onPress={() => setActiveOption('own')}
-            >
-              <View style={styles.optionHeaderRow}>
-                <View style={[styles.optionIconWrap, { backgroundColor: option2IconBg }]}>
-                  <Icon name="verified-user" size={18} color={option2IconColor} />
-                </View>
-                <View style={styles.optionTitleWrap}>
-                  <Text style={[styles.optionTag, { color: option2IconColor }]}>OPTION 2</Text>
-                  <Text style={[styles.optionTitle, { color: theme.text }]}>
-                    Already know a repair shop?
-                  </Text>
-                </View>
-                <View style={[styles.radioOuter, activeOption === 'own' && { borderColor: option2IconColor }]}>
-                  {activeOption === 'own' && <View style={[styles.radioInner, { backgroundColor: option2IconColor }]} />}
-                </View>
-              </View>
-              <Text style={[styles.optionDesc, { color: theme.textSecondary }]}>
-                If you already have a trusted repair shop nearby, you can visit them directly for assistance.
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* SUBTLE AFFILIATION DISCLAIMER */}
-          <View style={[styles.disclaimerRow, { borderTopColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' }]}>
-            <Icon name="info-outline" size={13} color={theme.textSecondary} />
-            <Text style={[styles.disclaimerText, { color: theme.textSecondary }]}>
-              VehiCare provides an administrator-managed directory of repair shops. Listed establishments are independent and not affiliated with or sponsored by VehiCare.
+              Find nearby
             </Text>
-          </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={() => setActiveOption('own')}
+            style={[
+              styles.segmentPill,
+              activeOption === 'own' && { backgroundColor: activePillBg },
+            ]}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                {
+                  color:
+                    activeOption === 'own'
+                      ? activePillText
+                      : theme.textSecondary,
+                },
+              ]}
+            >
+              Trusted shop
+            </Text>
+          </TouchableOpacity>
         </View>
 
-        {/* CONDITIONALLY RENDER CONTENT BASED ON SELECTED OPTION */}
         {activeOption === 'find' ? (
           <>
-            {/* MAP AREA */}
-            <RepairShopMap
-              shops={shops}
-              userLocation={userLocation}
-              deviceGpsLocation={deviceGpsLocation}
-              selectedShopId={selectedShopId}
-              onSelectShop={selectShop}
-              onSetLocationPin={handleSetLocationPin}
-              onRecenterGps={requestPermissionAndAcquire}
-              onOpenLocationSearch={() => setLocationModalVisible(true)}
-              isExpanded={isMapExpanded}
-              onToggleExpand={() => setIsMapExpanded(prev => !prev)}
-            />
+            {/* Open Hairline Location Row or Permission Prompt */}
+            {needsLocationPermission ? (
+              <View
+                style={[
+                  styles.permissionStrip,
+                  { backgroundColor: theme.surface },
+                ]}
+              >
+                <View style={styles.permissionHeader}>
+                  <Icon name="my-location" size={19} color={BRAND} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.permTitle, { color: theme.text }]}>
+                      Enable location
+                    </Text>
+                    <Text
+                      style={[styles.permSub, { color: theme.textSecondary }]}
+                    >
+                      Find listed shops near you or pick a city manually.
+                    </Text>
+                  </View>
+                </View>
 
-            {/* CATEGORY FILTER CHIPS */}
+                <View style={styles.permActions}>
+                  <TouchableOpacity
+                    style={[styles.permPrimaryBtn, { backgroundColor: BRAND }]}
+                    activeOpacity={0.86}
+                    onPress={() => requestPermissionAndAcquire()}
+                  >
+                    {acquiringLocation ? (
+                      <ActivityIndicator size="small" color={STUDIO_INK_DARK} />
+                    ) : (
+                      <Text style={styles.permPrimaryText}>Allow GPS</Text>
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.permSecondaryBtn,
+                      { backgroundColor: theme.subtleFill },
+                    ]}
+                    activeOpacity={0.8}
+                    onPress={() => setLocationModalVisible(true)}
+                  >
+                    <Text style={[styles.permSecondaryText, { color: theme.text }]}>
+                      Choose city
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.locationRow,
+                  {
+                    borderTopColor: theme.border,
+                    borderBottomColor: theme.border,
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.locationLeft}
+                  activeOpacity={0.78}
+                  onPress={() => setLocationModalVisible(true)}
+                >
+                  <Icon
+                    name="place"
+                    size={18}
+                    color={userLocation?.accuracyColor || BRAND}
+                  />
+                  <View style={styles.locationTextCol}>
+                    <Text style={[styles.locationEyebrow, { color: theme.muted }]}>
+                      {userLocation?.isManual ? 'SELECTED CITY' : 'CURRENT LOCATION'}
+                      {Number.isFinite(Number(userLocation?.accuracy)) &&
+                      Number(userLocation?.accuracy) > 0
+                        ? ` · ${userLocation.accuracy}m`
+                        : ''}
+                    </Text>
+                    <Text
+                      style={[styles.locationValue, { color: theme.text }]}
+                      numberOfLines={1}
+                    >
+                      {acquiringLocation
+                        ? 'Updating GPS...'
+                        : userLocation?.name || 'Detecting location...'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.locationRight}>
+                  <TouchableOpacity
+                    style={[styles.gpsBtn, { backgroundColor: theme.subtleFill }]}
+                    activeOpacity={0.75}
+                    onPress={() => acquireFreshLocation()}
+                    disabled={acquiringLocation}
+                    accessibilityLabel="Refine GPS Location"
+                  >
+                    {acquiringLocation ? (
+                      <ActivityIndicator size="small" color={BRAND} />
+                    ) : (
+                      <Icon name="gps-fixed" size={16} color={theme.text} />
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => setLocationModalVisible(true)}
+                  >
+                    <Text style={[styles.changeLink, { color: BRAND }]}>
+                      Change
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {/* Low GPS accuracy subtle inline note */}
+            {userLocation &&
+              Number.isFinite(Number(userLocation.accuracy)) &&
+              Number(userLocation.accuracy) > 0 &&
+              !userLocation.isGoodAccuracy &&
+              !userLocation.isManual &&
+              !acquiringLocation && (
+                <Text style={styles.lowAccuracyNote}>
+                  Low GPS accuracy ({userLocation.accuracy}m) — move outdoors or pick a city for closer results.
+                </Text>
+              )}
+
+            {/* Map Area */}
+            <View style={styles.mapWrap}>
+              <RepairShopMap
+                shops={shops}
+                userLocation={userLocation}
+                deviceGpsLocation={deviceGpsLocation}
+                selectedShopId={selectedShopId}
+                onSelectShop={selectShop}
+                onSetLocationPin={handleSetLocationPin}
+                onRecenterGps={requestPermissionAndAcquire}
+                onOpenLocationSearch={() => setLocationModalVisible(true)}
+                isExpanded={isMapExpanded}
+                onToggleExpand={() => setIsMapExpanded((prev) => !prev)}
+              />
+            </View>
+
+            {/* Category Filter Pills (Paper active, subtle inactive) */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.categoryFilterRow}
+              contentContainerStyle={styles.filterRow}
             >
-              {[
-                { id: 'all', label: 'All Categories', icon: 'storefront' },
-                { id: 'car', label: 'Car / Auto', icon: 'directions-car' },
-                { id: 'motorcycle', label: 'Motorcycle', icon: 'motorcycle' },
-                { id: 'bicycle', label: 'Bicycle', icon: 'pedal-bike' },
-              ].map(cat => {
+              {CATEGORIES.map((cat) => {
                 const isSelected = categoryFilter === cat.id;
                 return (
                   <TouchableOpacity
                     key={cat.id}
-                    activeOpacity={0.8}
+                    activeOpacity={0.82}
                     onPress={() => setCategoryFilter(cat.id)}
                     style={[
-                      styles.categoryChip,
+                      styles.filterPill,
                       {
                         backgroundColor: isSelected
-                          ? (isDark ? 'rgba(246, 59, 5, 0.18)' : '#FFF4F0')
-                          : (theme.surface || '#151515'),
-                        borderColor: isSelected ? BRAND : (theme.border || '#292929'),
+                          ? activePillBg
+                          : theme.surface,
                       },
                     ]}
                   >
-                    <Icon name={cat.icon} size={15} color={isSelected ? BRAND : theme.textSecondary} />
-                    <Text style={[styles.categoryChipText, { color: isSelected ? BRAND : theme.textSecondary, fontFamily: isSelected ? 'Inter-SemiBold' : 'Inter-Regular' }]}>
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        {
+                          color: isSelected
+                            ? activePillText
+                            : theme.textSecondary,
+                        },
+                      ]}
+                    >
                       {cat.label}
                     </Text>
                   </TouchableOpacity>
@@ -434,147 +411,169 @@ const RepairShopsScreen = ({ navigation, route }) => {
               })}
             </ScrollView>
 
-            {/* NEARBY SHOPS SECTION HEADER */}
+            {/* Section Header */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                Nearby Repair Shops
+                Directory results
               </Text>
-              <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                {shops.length} repair shops found near {userLocation?.name || 'your location'}
+              <Text style={[styles.sectionCount, { color: theme.muted }]}>
+                {shops.length} {shops.length === 1 ? 'shop' : 'shops'}
               </Text>
             </View>
 
-            {/* LOADING STATE */}
             {loading && !refreshing && (
               <SkeletonLoader variant="repairShopsList" />
             )}
 
-            {/* ERROR STATE */}
             {error && !loading && (
-              <View style={[styles.errorBox, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEE2E2', borderColor: '#EF4444' }]}>
-                <Icon name="error-outline" size={20} color="#EF4444" />
-                <Text style={[styles.errorText, { color: isDark ? '#FCA5A5' : '#991B1B' }]}>
+              <View style={[styles.stateBlock, { backgroundColor: theme.surface }]}>
+                <Text style={[styles.stateTitle, { color: '#EF4444' }]}>
+                  Couldn't load shops
+                </Text>
+                <Text style={[styles.stateSub, { color: theme.textSecondary }]}>
                   {error}
                 </Text>
-                <TouchableOpacity style={styles.retryButton} onPress={() => reload()}>
-                  <Text style={styles.retryButtonText}>Retry</Text>
+                <TouchableOpacity
+                  style={[styles.stateBtn, { backgroundColor: BRAND }]}
+                  onPress={() => reload()}
+                >
+                  <Text style={styles.stateBtnText}>Try again</Text>
                 </TouchableOpacity>
               </View>
             )}
 
-            {/* EMPTY STATE */}
             {!loading && !error && shops.length === 0 && (
-              <View style={[styles.emptyBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <Icon name="location-off" size={32} color={theme.textSecondary} />
-                <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                  No Listed Repair Shops Found
+              <View style={styles.emptyWrap}>
+                <RevMascot pose="scan" size={64} animated={false} />
+                <Text style={[styles.stateTitle, { color: theme.text, marginTop: 12 }]}>
+                  No shops within 10 km
                 </Text>
-                <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>
-                  No listed repair shops were found within 10 km of your selected location.
+                <Text style={[styles.stateSub, { color: theme.textSecondary }]}>
+                  Try switching categories or selecting another city nearby.
                 </Text>
-                <TouchableOpacity style={styles.reloadBtn} onPress={() => reload()}>
-                  <Text style={styles.reloadBtnText}>Search Again</Text>
+                <TouchableOpacity
+                  style={[styles.stateBtn, { backgroundColor: activePillBg }]}
+                  onPress={() => setLocationModalVisible(true)}
+                >
+                  <Text style={[styles.stateBtnText, { color: activePillText }]}>
+                    Change city
+                  </Text>
                 </TouchableOpacity>
               </View>
             )}
 
-            {/* REPAIR SHOP CARDS LIST */}
-            {!loading && !error && shops.map((shop) => (
-              <RepairShopCard
-                key={shop.id}
-                shop={shop}
-                isSelected={selectedShopId === shop.id}
-                onPressCard={selectShop}
-              />
-            ))}
+            {!loading &&
+              !error &&
+              shops.map((shop) => (
+                <RepairShopCard
+                  key={shop.id}
+                  shop={shop}
+                  isSelected={selectedShopId === shop.id}
+                  onPressCard={selectShop}
+                />
+              ))}
+
+            <Text style={[styles.footerNote, { color: theme.muted }]}>
+              Listed shops are independent establishments managed in the VehiCare directory and are not affiliated or sponsored.
+            </Text>
           </>
         ) : (
-          /* OPTION 2: INFORMATIONAL TRUSTED SHOP GUIDANCE CARD */
-          <View
-            style={[
-              styles.trustedShopGuidanceCard,
-              {
-                backgroundColor: theme.surface || '#151515',
-                borderColor: theme.border || '#292929',
-              },
-            ]}
-          >
-            <View style={styles.guidanceHeader}>
-              <View style={[styles.guidanceIconBox, { backgroundColor: isDark ? 'rgba(56, 189, 248, 0.14)' : '#E0F2FE' }]}>
-                <Icon name="storefront" size={24} color={isDark ? '#38BDF8' : '#0284C7'} />
-              </View>
-              <View style={styles.guidanceTitleWrap}>
-                <Text style={[styles.guidanceTitle, { color: theme.text }]}>
-                  Visit Your Trusted Repair Shop
-                </Text>
-                <Text style={[styles.guidanceSubtitle, { color: theme.textSecondary }]}>
-                  Independent Assistance
-                </Text>
-              </View>
-            </View>
-
-            <Text style={[styles.guidanceBodyText, { color: theme.textSecondary }]}>
-              You are free to seek assistance from any repair technician or service facility you already know and trust.
+          /* Own Trusted Shop View — Minimalist Open Canvas */
+          <View style={styles.ownShopWrap}>
+            <RevMascot pose="wrench" size={76} />
+            <Text style={[styles.ownShopTitle, { color: theme.text }]}>
+              Visit your trusted mechanic
+            </Text>
+            <Text style={[styles.ownShopBody, { color: theme.textSecondary }]}>
+              You're always free to go directly to a repair shop or technician you already know. Bring your Revy summary along to help speed up inspection.
             </Text>
 
-            <View style={[styles.guidanceNoticeBox, { backgroundColor: isDark ? (theme.surfaceAlt || '#1C1C1C') : '#F3F4F6' }]}>
-              <Icon name="check-circle-outline" size={18} color={isDark ? '#32D583' : '#16A34A'} />
-              <Text style={[styles.guidanceNoticeText, { color: theme.text }]}>
-                VehiCare repair-shop discovery is optional and purely informational. VehiCare does not require, endorse, or partner with specific repair shops.
+            <View
+              style={[
+                styles.ownTipRow,
+                {
+                  borderTopColor: theme.border,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+            >
+              <Icon
+                name="check-circle-outline"
+                size={18}
+                color={isDark ? STUDIO_LIME : '#16A34A'}
+              />
+              <Text style={[styles.ownTipText, { color: theme.textSecondary }]}>
+                VehiCare directory listings are optional and purely informational.
               </Text>
             </View>
 
             <TouchableOpacity
-              style={[styles.switchOptionBtn, { backgroundColor: isDark ? 'rgba(246, 59, 5, 0.12)' : '#FEE4DA' }]}
-              activeOpacity={0.8}
+              style={[styles.permPrimaryBtn, { backgroundColor: BRAND, width: '100%' }]}
+              activeOpacity={0.86}
               onPress={() => setActiveOption('find')}
             >
-              <Icon name="map" size={16} color={isDark ? BRAND : '#C2410C'} />
-              <Text style={[styles.switchOptionText, { color: isDark ? BRAND : '#C2410C' }]}>
-                Explore Nearby Shops Instead
-              </Text>
+              <Text style={styles.permPrimaryText}>Explore nearby shops instead</Text>
             </TouchableOpacity>
           </View>
         )}
       </ScrollView>
 
-      {/* LOCATION PRESET SELECTION MODAL */}
+      {/* Location Selector Bottom Sheet */}
       <Modal
         visible={locationModalVisible}
         transparent
         animationType="slide"
+        statusBarTranslucent
         onRequestClose={() => setLocationModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity
-            style={styles.modalBackdrop}
-            activeOpacity={1}
+        <View style={styles.sheetOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
             onPress={() => setLocationModalVisible(false)}
           />
-          <View style={[styles.locationModalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={[styles.locationModalHeader, { borderBottomColor: theme.border }]}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.dragHandle,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.16)'
+                    : 'rgba(16,16,20,0.14)',
+                },
+              ]}
+            />
+            <View style={styles.sheetHeader}>
               <View>
-                <Text style={[styles.locationModalTitle, { color: theme.text }]}>Select Your Location</Text>
-                <Text style={[styles.locationModalSubtitle, { color: theme.textSecondary }]}>
-                  Choose a location to find nearby repair shops
+                <Text style={[styles.sheetEyebrow, { color: theme.muted }]}>
+                  LOCATION
+                </Text>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                  Choose search area
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setLocationModalVisible(false)}>
-                <Icon name="close" size={22} color={theme.textSecondary} />
-              </TouchableOpacity>
+              <Pressable
+                style={[styles.sheetCloseBtn, { backgroundColor: theme.subtleFill }]}
+                onPress={() => setLocationModalVisible(false)}
+              >
+                <Icon name="close" size={18} color={theme.textSecondary} />
+              </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.presetList} showsVerticalScrollIndicator={false}>
-              {/* CURRENT DEVICE LOCATION BUTTON */}
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.sheetList}
+            >
               <TouchableOpacity
-                style={[
-                  styles.currentLocationOptionBtn,
-                  {
-                    backgroundColor: isDark ? 'rgba(56, 189, 248, 0.12)' : '#F0F9FF',
-                    borderColor: isDark ? '#0284C7' : '#BAE6FD',
-                  },
-                ]}
-                activeOpacity={0.8}
+                style={[styles.gpsPresetRow, { backgroundColor: theme.surface }]}
+                activeOpacity={0.82}
                 onPress={async () => {
                   setLocationModalVisible(false);
                   const fix = await acquireCurrentGpsLocation();
@@ -583,7 +582,8 @@ const RepairShopsScreen = ({ navigation, route }) => {
                       badgeLabel: 'LOCATION ACCESS',
                       icon: 'location-on',
                       title: 'GPS Location Access',
-                      message: 'VehiCare needs device location to discover repair shops near you. Please enable location or grant permission in App Settings.',
+                      message:
+                        'VehiCare needs device location to discover repair shops near you. Enable location in App Settings.',
                       primaryLabel: 'Open Settings',
                       secondaryLabel: 'Cancel',
                       onConfirm: () => LocationService.openSettings(),
@@ -591,27 +591,25 @@ const RepairShopsScreen = ({ navigation, route }) => {
                   }
                 }}
               >
-                <View style={styles.presetLeft}>
-                  <View style={[styles.gpsIconCircle, { backgroundColor: isDark ? '#0284C7' : '#0284C7' }]}>
-                    <Icon name="my-location" size={18} color="#FFFFFF" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.presetName, { color: isDark ? '#38BDF8' : '#0369A1' }]}>
-                      Use My Current Location
-                    </Text>
-                    <Text style={{ fontSize: 11, color: theme.textSecondary, marginTop: 2 }}>
-                      Locate real shops near your device GPS
-                    </Text>
-                  </View>
+                <Icon
+                  name="my-location"
+                  size={19}
+                  color={isDark ? STUDIO_CYAN : '#0284C7'}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.presetTitle, { color: theme.text }]}>
+                    Use current GPS location
+                  </Text>
+                  <Text style={[styles.presetSub, { color: theme.textSecondary }]}>
+                    Discover shops closest to your position
+                  </Text>
                 </View>
-                <Icon name="chevron-right" size={18} color={theme.textSecondary} />
+                <Icon name="chevron-right" size={18} color={theme.muted} />
               </TouchableOpacity>
 
-              <View style={styles.modalDivider}>
-                <View style={[styles.modalDividerLine, { backgroundColor: theme.border }]} />
-                <Text style={[styles.modalDividerText, { color: theme.textSecondary }]}>OR SELECT CITY</Text>
-                <View style={[styles.modalDividerLine, { backgroundColor: theme.border }]} />
-              </View>
+              <Text style={[styles.sheetSectionLabel, { color: theme.muted }]}>
+                CITIES
+              </Text>
 
               {LOCATION_PRESETS.map((preset) => {
                 const isSelected = userLocation?.name === preset.name;
@@ -619,33 +617,23 @@ const RepairShopsScreen = ({ navigation, route }) => {
                   <TouchableOpacity
                     key={preset.id}
                     style={[
-                      styles.presetItem,
-                      {
-                        backgroundColor: isSelected
-                          ? (isDark ? 'rgba(246, 59, 5, 0.16)' : '#FEE4DA')
-                          : (isDark ? theme.background : '#F9FAFB'),
-                        borderColor: isSelected ? BRAND : (theme.border || '#E5E7EB'),
-                      },
+                      styles.cityRow,
+                      { borderBottomColor: theme.border },
                     ]}
-                    activeOpacity={0.8}
+                    activeOpacity={0.76}
                     onPress={() => handleSelectLocationPreset(preset)}
                   >
-                    <View style={styles.presetLeft}>
-                      <Icon
-                        name="place"
-                        size={20}
-                        color={isSelected ? (isDark ? BRAND : '#C2410C') : theme.textSecondary}
-                      />
-                      <Text
-                        style={[
-                          styles.presetName,
-                          { color: isSelected ? (isDark ? BRAND : '#C2410C') : theme.text },
-                        ]}
-                      >
-                        {preset.name}
-                      </Text>
-                    </View>
-                    {isSelected && <Icon name="check-circle" size={18} color={isDark ? BRAND : '#C2410C'} />}
+                    <Text
+                      style={[
+                        styles.cityName,
+                        { color: isSelected ? BRAND : theme.text },
+                      ]}
+                    >
+                      {preset.name}
+                    </Text>
+                    {isSelected && (
+                      <Icon name="check" size={18} color={BRAND} />
+                    )}
                   </TouchableOpacity>
                 );
               })}
@@ -654,7 +642,6 @@ const RepairShopsScreen = ({ navigation, route }) => {
         </View>
       </Modal>
 
-      {/* SHOP DETAILS MODAL */}
       <RepairShopDetails
         visible={Boolean(activeShopModal)}
         shop={activeShopModal}
@@ -668,562 +655,327 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleBox: {
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-  },
-  menuButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  permissionCard: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 12,
-    overflow: 'hidden',
-  },
-  permissionTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  permissionIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  permissionTextWrap: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  permissionTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-  },
-  permissionSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  permissionActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 2,
-  },
-  grantPermissionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: BRAND,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-    flex: 1,
-  },
-  grantPermissionText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-    color: '#FFFFFF',
-  },
-  manualSelectBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    flex: 1,
-  },
-  manualSelectText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-  },
-  locationBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginHorizontal: 16,
-    marginTop: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  locationBarLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-    minWidth: 0,
-    marginRight: 6,
-  },
-  locationIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  locationTextWrap: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-  },
-  locationLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexWrap: 'nowrap',
-  },
-  locationLabel: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 8.5,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    flexShrink: 0,
-  },
-  accuracyChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 5,
-    flexShrink: 0,
-  },
-  accuracyDot: {
-    width: 4.5,
-    height: 4.5,
-    borderRadius: 2.25,
-    flexShrink: 0,
-  },
-  accuracyText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 8.5,
-  },
-  locationValue: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12.5,
-    marginTop: 1,
-  },
-  locationBarRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexShrink: 0,
-  },
-  refineGpsBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  changeLocationChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 7,
-  },
-  changeLocationText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-  },
-  accuracyWarningBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    marginTop: 8,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  accuracyWarningText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    lineHeight: 15,
-    flex: 1,
-  },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 30,
+    paddingHorizontal: 20,
+    paddingBottom: 112,
   },
-  contextCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    marginTop: 14,
-  },
-  contextHeaderRow: {
+  segmentTrack: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
+    borderRadius: 999,
+    padding: 4,
+    marginBottom: 18,
   },
-  proBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    flexShrink: 1,
-  },
-  proBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-    letterSpacing: 0.5,
-    flexShrink: 1,
-  },
-  contextDescription: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 12,
-  },
-  dualOptionsGrid: {
-    gap: 10,
-  },
-  optionCard: {
-    borderRadius: 14,
-    borderWidth: 1.5,
-    padding: 12,
-  },
-  optionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 6,
-  },
-  optionIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+  segmentPill: {
+    flex: 1,
+    height: 38,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  optionTitleWrap: {
-    flex: 1,
-  },
-  optionTag: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 8,
-    letterSpacing: 0.6,
-  },
-  optionTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    marginTop: 1,
-  },
-  radioOuter: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: '#9CA3AF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioInner: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  optionDesc: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  disclaimerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-  },
-  disclaimerText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    flex: 1,
-  },
-  sectionHeader: {
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 17,
-  },
-  sectionSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  centerContainer: {
-    paddingVertical: 32,
-    alignItems: 'center',
-    gap: 12,
-  },
-  loadingText: {
-    fontFamily: 'Inter-Medium',
+  segmentText: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 13,
   },
-  errorBox: {
+  permissionStrip: {
+    borderRadius: 20,
     padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginVertical: 12,
+    marginBottom: 16,
+    gap: 14,
+  },
+  permissionHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 11,
+  },
+  permTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15,
+    marginBottom: 2,
+  },
+  permSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  permActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  permPrimaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  permPrimaryText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13.5,
+    color: STUDIO_INK_DARK,
+  },
+  permSecondaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  permSecondaryText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 16,
+    gap: 10,
+  },
+  locationLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  locationTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  locationEyebrow: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  locationValue: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
+    marginTop: 2,
+  },
+  locationRight: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  errorText: {
-    fontFamily: 'Inter-Medium',
+  gpsBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  changeLink: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
+  },
+  lowAccuracyNote: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
+    color: '#F5B942',
+    marginTop: -8,
+    marginBottom: 14,
+    lineHeight: 17,
+  },
+  mapWrap: {
+    marginBottom: 16,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  filterRow: {
+    gap: 8,
+    paddingBottom: 18,
+  },
+  filterPill: {
+    height: 36,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterPillText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  sectionTitle: {
+    fontFamily: 'Inter_24pt-SemiBold',
+    fontSize: 18,
+    letterSpacing: -0.35,
+  },
+  sectionCount: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12.5,
+  },
+  stateBlock: {
+    borderRadius: 20,
+    padding: 20,
+    alignItems: 'center',
+    marginVertical: 12,
+  },
+  emptyWrap: {
+    alignItems: 'center',
+    paddingVertical: 32,
+    paddingHorizontal: 16,
+  },
+  stateTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 16,
+    marginBottom: 6,
     textAlign: 'center',
+  },
+  stateSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  stateBtn: {
+    height: 42,
+    paddingHorizontal: 22,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stateBtnText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13.5,
+    color: STUDIO_INK_DARK,
+  },
+  footerNote: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
+    lineHeight: 17,
+    marginTop: 22,
+  },
+  ownShopWrap: {
+    alignItems: 'center',
+    paddingTop: 24,
+    paddingHorizontal: 8,
+  },
+  ownShopTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 22,
+    letterSpacing: -0.5,
+    marginTop: 14,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  ownShopBody: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  ownTipRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 24,
+  },
+  ownTipText: {
+    flex: 1,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
     lineHeight: 18,
   },
-  retryButton: {
-    backgroundColor: BRAND,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'flex-end',
   },
-  retryButtonText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-    color: '#FFFFFF',
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    maxHeight: '78%',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 28,
   },
-  emptyBox: {
-    padding: 24,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginVertical: 12,
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    marginBottom: 16,
   },
-  emptyTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
+  sheetEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 2,
   },
-  emptySubtext: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    textAlign: 'center',
+  sheetTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    letterSpacing: -0.4,
   },
-  reloadBtn: {
-    backgroundColor: BRAND,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginTop: 8,
+  sheetCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  reloadBtnText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-    color: '#FFFFFF',
+  sheetList: {
+    paddingBottom: 12,
   },
-  trustedShopGuidanceCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 18,
-    marginTop: 14,
-    gap: 14,
-  },
-  guidanceHeader: {
+  gpsPresetRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: 18,
+    marginBottom: 18,
   },
-  guidanceIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+  presetTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
   },
-  guidanceTitleWrap: {
-    flex: 1,
-  },
-  guidanceTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
-  },
-  guidanceSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 1,
-  },
-  guidanceBodyText: {
-    fontFamily: 'Inter-Regular',
+  presetSub: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
-    lineHeight: 18,
-  },
-  guidanceNoticeBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 12,
-    borderRadius: 12,
-  },
-  guidanceNoticeText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    lineHeight: 16,
-    flex: 1,
-  },
-  switchOptionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 10,
-    gap: 6,
-    marginTop: 4,
-  },
-  switchOptionText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-  },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-  },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  locationModalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    maxHeight: '75%',
-  },
-  locationModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  locationModalTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-  },
-  locationModalSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
     marginTop: 2,
   },
-  currentLocationOptionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
-  },
-  gpsIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalDivider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 12,
-    gap: 8,
-  },
-  modalDividerLine: {
-    flex: 1,
-    height: 1,
-  },
-  modalDividerText: {
-    fontFamily: 'Inter-Bold',
+  sheetSectionLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 10,
-    letterSpacing: 0.8,
+    letterSpacing: 1.1,
+    marginBottom: 6,
   },
-  presetList: {
-    padding: 20,
-    gap: 10,
-  },
-  presetItem: {
+  cityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  presetLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  presetName: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-  },
-
-  /* CATEGORY FILTER CHIPS */
-  categoryFilterRow: {
-    gap: 8,
-    marginVertical: 12,
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
-  categoryChipText: {
-    fontSize: 12,
+  cityName: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 15,
   },
 });
 

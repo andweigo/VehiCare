@@ -170,17 +170,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
 
-    backgroundColor: '#000000',
-
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#1D1D1D',
 
     paddingVertical: 7,
     paddingHorizontal: 6,
 
     shadowColor: '#000',
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.14,
     shadowRadius: 16,
     shadowOffset: {
       width: 0,
@@ -236,7 +232,7 @@ const styles = StyleSheet.create({
   },
 
   tabLabelActive: {
-    color: '#F63B05',
+    color: '#FF5D2E',
     fontFamily: 'Inter-SemiBold',
   },
 });

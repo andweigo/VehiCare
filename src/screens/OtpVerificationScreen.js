@@ -16,9 +16,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { resendOtp, verifyOtp } from '../api/authApi';
 import CustomToast from '../components/CustomToast';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
 import { getGuestVehicle } from '../services/storageService';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const DEFAULT_OTP_EXPIRY_SECONDS = 600; // 10 minutes
@@ -402,20 +404,6 @@ const OtpVerificationScreen = ({ route, navigation }) => {
       />
       <CustomToast toast={toast} onHide={hideToast} />
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-        activeOpacity={0.7}
-      >
-        <Ionicons
-          name="arrow-back"
-          size={21}
-          color={theme.text}
-        />
-      </TouchableOpacity>
-
-      <Text style={[styles.logo, { color: theme.text }]}>VehiCare</Text>
-
       <KeyboardAvoidingView
         style={styles.flexOne}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -425,15 +413,15 @@ const OtpVerificationScreen = ({ route, navigation }) => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.text }]}>
-              {purpose === 'password_reset' ? 'Verification' : 'Verify email'}
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-              Enter the 6-digit code sent to{' '}
-              <Text style={{ color: theme.accent, fontFamily: 'Inter-SemiBold' }}>{email}</Text>
-            </Text>
-          </View>
+          <SplitScreenHeader
+            onBack={() => navigation.goBack()}
+            topLabel={purpose === 'password_reset' ? 'Security' : 'Verify your'}
+            bottomLabel={purpose === 'password_reset' ? 'verification' : 'email'}
+          />
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Enter the 6-digit code sent to{' '}
+            <Text style={{ color: BRAND, fontFamily: 'Inter_18pt-SemiBold' }}>{email}</Text>
+          </Text>
 
           {/* OTP BOXES DISPLAY */}
           <TouchableOpacity
@@ -566,47 +554,37 @@ const styles = StyleSheet.create({
   logo: {
     alignSelf: 'center',
     marginTop: -38,
-    fontFamily: 'Outfit-ExtraBold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 18,
     letterSpacing: -0.3,
   },
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 48,
+    paddingHorizontal: 22,
     paddingBottom: 28,
   },
-  header: {
-    marginBottom: 28,
-  },
-  title: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -0.8,
-  },
   subtitle: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 14,
     lineHeight: 21,
-    marginTop: 8,
+    marginBottom: 10,
   },
   otpContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginVertical: 24,
+    gap: 8,
   },
   otpBox: {
-    width: 48,
-    height: 56,
-    borderRadius: 14,
+    flex: 1,
+    height: 58,
+    borderRadius: 16,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   otpDigit: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 22,
   },
   hiddenInput: {
@@ -617,20 +595,19 @@ const styles = StyleSheet.create({
   },
   button: {
     height: 54,
-    borderRadius: 15,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 10,
     marginBottom: 20,
   },
   buttonDisabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   buttonText: {
-    color: '#FFFFFF',
-    fontFamily: 'Inter-SemiBold',
+    color: STUDIO_INK_DARK,
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 15,
-    letterSpacing: 0.2,
   },
   resendContainer: {
     alignItems: 'center',

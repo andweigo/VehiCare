@@ -17,11 +17,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import vehicleApi from '../api/vehicleApi';
+import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
 import useMaintenanceRecommendations from '../hooks/useMaintenanceRecommendations';
 import { getHistoryStorageKey, loadActiveChatSessions } from '../services/storageService';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
   getVehicleDisplayDetails,
@@ -419,108 +422,89 @@ const SmartRecommendationsScreen = ({ navigation }) => {
   const vehicleDetails = getVehicleDisplayDetails(vehicleProfile, 'Vehicle information').replace('•', '·');
   const vehicleIconName = getVehicleIconName(vehicleProfile);
 
-  const renderRecommendation = ({ item }) => {
+  const renderRecommendation = ({ item, isLast }) => {
     const completed = isRecommendationCompleted(item.id || item);
     const categoryName = typeof item.category === 'string'
-      ? item.category.toUpperCase()
-      : (item.category?.name || 'CARE').toUpperCase();
+      ? item.category
+      : (item.category?.name || 'Routine');
 
     const isSafety = item.isSafetyCritical || isTaskSafetyCritical(item);
-    const sourceLabel = item.source_label || (item.source === 'diagnostic'
-      ? 'Diagnostic Follow-up'
-      : (item.source === 'scheduled' ? 'Scheduled Maintenance' : 'Preventive Tip'));
+    const isUrgent = isSafety || item.source === 'diagnostic' || item.urgency === 'urgent';
+    const dotColor = isUrgent ? BRAND : (isDark ? STUDIO_LIME : '#16A34A');
 
-    const statusTag = isSafety
-      ? 'SAFETY CHECK'
-      : (item.source === 'diagnostic'
-        ? 'INSPECT SOON'
-        : (item.source === 'scheduled' ? 'DUE BY SCHEDULE' : 'PREVENTIVE CARE'));
-
-    const statusColor = isSafety ? '#FF5A5F' : (item.source === 'diagnostic' ? '#F5501C' : (item.source === 'scheduled' ? '#38BDF8' : '#32D583'));
-
-    const whySuggested = item.why_suggested || (
+    const whySuggested = item.why_suggested || item.why_it_matters || item.reason || item.description || (
       item.source === 'diagnostic'
         ? (item.relatedProblem ? `Your previous diagnosis mentioned "${item.relatedProblem}".` : 'Identified during recent vehicle diagnostics.')
-        : (item.source === 'scheduled'
-          ? 'Based on standard vehicle maintenance intervals.'
-          : 'General preventive advice tailored for your vehicle type.')
+        : 'Preventive inspection tailored for your vehicle.'
     );
 
-    const timingText = item.timing || item.when_due || (isSafety ? 'Check before your next ride' : 'Confirm using owner manual and actual condition');
+    const dueShort = isSafety
+      ? 'Overdue'
+      : item.timing || item.when_due || (item.source === 'diagnostic' ? 'Soon' : 'Routine');
 
     return (
-      <View style={[styles.recCard, completed && styles.recCardCompleted]} key={item.id}>
-        {/* Top Badges Row: Category & Status */}
-        <View style={styles.recTopRow}>
-          <View style={styles.catBadge}>
-            <Text style={styles.catBadgeText}>{categoryName}</Text>
+      <View
+        key={item.id}
+        style={[
+          styles.studioRecRow,
+          !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
+        ]}
+      >
+        <View style={styles.studioRecMetaRow}>
+          <View style={styles.studioRecCatWrap}>
+            <View style={[styles.studioRecDot, { backgroundColor: dotColor }]} />
+            <Text style={[styles.studioRecCatText, { color: isUrgent ? BRAND : theme.textSecondary }]}>
+              {categoryName}
+            </Text>
           </View>
-
-          <View style={[styles.statusTagBadge, { backgroundColor: `${statusColor}18`, borderColor: `${statusColor}40` }]}>
-            <Text style={[styles.statusTagText, { color: statusColor }]}>{statusTag}</Text>
-          </View>
+          <Text style={[styles.studioRecDue, { color: theme.muted }]} numberOfLines={1}>
+            {dueShort}
+          </Text>
         </View>
 
-        {/* 1. What should I do? */}
-        <Text style={[styles.recTitleText, completed && styles.completedText]}>
+        <Text
+          style={[
+            styles.studioRecTitle,
+            { color: completed ? theme.muted : theme.text },
+            completed && styles.studioRecDoneTitle,
+          ]}
+        >
           {item.what_to_do || item.title}
         </Text>
 
-        {/* 2. Why should I do it? */}
-        <Text style={[styles.recSubtitleText, completed && { opacity: 0.6 }]}>
-          {item.why_it_matters || item.reason || item.preventive_action || item.description}
+        <Text style={[styles.studioRecBody, { color: theme.textSecondary }]} numberOfLines={3}>
+          {whySuggested}
         </Text>
 
-        {/* 3. Why this was suggested? (Source Attribution Box) */}
-        <View style={styles.whySuggestedBox}>
-          <View style={styles.whySuggestedHeader}>
-            <Icon name="search" size={13} color="#F5501C" />
-            <Text style={styles.whySuggestedHeaderTitle}>WHY THIS WAS SUGGESTED</Text>
-          </View>
-
-          <Text style={styles.whySuggestedBodyText}>
-            {whySuggested}
-          </Text>
-
-          <View style={styles.whySuggestedFooter}>
-            <View style={styles.sourceMetaRow}>
-              <Icon name="label-outline" size={12} color="#8E8E93" />
-              <Text style={styles.sourceMetaText}>{sourceLabel}</Text>
-            </View>
-
-            <View style={styles.sourceMetaRow}>
-              <Icon name="schedule" size={12} color="#8E8E93" />
-              <Text style={styles.sourceMetaText} numberOfLines={1}>{timingText}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* 4. What should I do next? (Actions Row) */}
-        <View style={styles.recActionRow}>
+        <View style={styles.studioRecActions}>
           <TouchableOpacity
-            style={styles.viewRecButton}
-            activeOpacity={0.8}
+            activeOpacity={0.76}
             onPress={() => navigation.navigate('MaintenanceGuide', { item })}
           >
-            <Icon name="north-east" size={14} color="#F5501C" />
-            <Text style={styles.viewRecButtonText}>View inspection guide</Text>
+            <Text style={[styles.studioGuideActionText, { color: BRAND }]}>
+              Inspection guide →
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[
-              styles.doneCheckBtn,
-              completed && styles.doneCheckBtnActive,
+              styles.studioInspectPill,
+              {
+                backgroundColor: completed
+                  ? (isDark ? STUDIO_LIME : '#16A34A')
+                  : theme.subtleFill,
+              },
             ]}
             activeOpacity={0.8}
             onPress={() => completed ? undoRecommendation(item) : completeRecommendation(item)}
           >
-            <Icon
-              name={completed ? 'check-circle' : 'radio-button-unchecked'}
-              size={17}
-              color={completed ? '#32D583' : '#8E8E93'}
-            />
-            <Text style={[styles.doneCheckText, completed && { color: '#32D583' }]}>
-              {completed ? 'Inspected' : 'Mark Inspected'}
+            <Text
+              style={[
+                styles.studioInspectPillText,
+                { color: completed ? STUDIO_INK_DARK : theme.text },
+              ]}
+            >
+              {completed ? 'Inspected ✓' : 'Mark inspected'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -606,147 +590,43 @@ const SmartRecommendationsScreen = ({ navigation }) => {
       <ScrollView
         ref={mainScrollViewRef}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={styles.studioScrollContent}
       >
-        {/* TOP HEADER */}
-        <View style={styles.screenHeader}>
-          <View style={styles.headerLeft}>
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.8}
-            >
-              <Icon name="arrow-back" size={20} color={theme.text} />
-            </TouchableOpacity>
+        {/* 1. OPEN SPLIT HEADER WITH REV WRENCH MASCOT */}
+        <SplitScreenHeader
+          onBack={() => navigation.goBack()}
+          topLabel="Smart"
+          bottomLabel="recommendations"
+          rightContent={
+            <RevMascot
+              pose="wrench"
+              size={34}
+            />
+          }
+        />
 
-            <View>
-              <Text style={[styles.eyebrow, { color: theme.textSecondary }]}>
-                PERSONALIZED CARE
-              </Text>
-              <Text style={[styles.screenTitle, { color: theme.text }]}>
-                Smart Recommendations
-              </Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={[
-              styles.iconBtn,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
-            ]}
-            activeOpacity={0.8}
-            onPress={() => navigation.openDrawer?.() || navigation.getParent()?.openDrawer?.()}
-            accessibilityLabel="Open Menu"
-          >
-            <Icon name="menu" size={20} color={theme.text} />
-          </TouchableOpacity>
-        </View>
-
-        {/* COMPACT VEHICLE HEADER & SECONDARY HEALTH CHIP */}
-        <View
-          style={[
-            styles.compactVehicleCard,
-            {
-              backgroundColor: isDark ? '#16161A' : theme.surface,
-              borderColor: isDark ? '#232328' : theme.border,
-            },
-          ]}
-        >
-          <TouchableOpacity
-            style={styles.compactVehicleRow}
-            activeOpacity={0.82}
-            onPress={() => navigation.navigate('Vehicles')}
-          >
-            <View
-              style={[
-                styles.compactVehicleIconBox,
-                { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-              ]}
-            >
-              {activeVehiclePhoto ? (
-                <Image
-                  source={{ uri: activeVehiclePhoto }}
-                  style={styles.compactVehiclePhoto}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Icon
-                  name={getVehicleIconName(vehicleProfile)}
-                  size={22}
-                  color="#F5501C"
-                />
-              )}
-            </View>
-
-            <View style={styles.compactVehicleInfo}>
-              <Text
-                style={[styles.compactVehicleTitle, { color: isDark ? '#FFFFFF' : theme.text }]}
-                numberOfLines={1}
-              >
-                {vehicleName}
-              </Text>
-              <Text
-                style={[styles.compactVehicleSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}
-                numberOfLines={1}
-              >
-                {vehicleDetails}
-              </Text>
-            </View>
-
-            <View style={styles.compactSwitchPill}>
-              <Text style={styles.compactSwitchText}>Switch</Text>
-              <Icon name="unfold-more" size={16} color="#F5501C" />
-            </View>
-          </TouchableOpacity>
-
-          {/* Compact Secondary Health Score Row */}
-          <TouchableOpacity
-            style={[
-              styles.compactHealthRow,
-              { borderTopColor: isDark ? '#232328' : '#E5E7EB' },
-            ]}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('VehicleHealth')}
-          >
-            <View style={styles.compactHealthLeft}>
-              <View
-                style={[
-                  styles.compactHealthDot,
-                  { backgroundColor: displayHealth >= 80 ? '#32D583' : (displayHealth >= 60 ? '#F5B942' : (displayHealth >= 40 ? '#FF7337' : '#EF4444')) },
-                ]}
-              />
-              <Text style={[styles.compactHealthLabel, { color: isDark ? '#C2B5AF' : theme.textSecondary }]}>
-                Health: <Text style={{ fontWeight: '700', color: isDark ? '#FFFFFF' : theme.text }}>{displayHealth}%</Text> · {displayStatusLabel}
-              </Text>
-            </View>
-            <Icon name="chevron-right" size={16} color={isDark ? '#8E8E93' : theme.textSecondary} />
-          </TouchableOpacity>
-        </View>
-
-        {/* PROGRESS CARD */}
-        <View style={styles.progressCard}>
-          <View style={styles.progressHeaderRow}>
-            <Text style={styles.progressTitle}>Your progress</Text>
-            <Text style={styles.progressCountText}>
-              {completedCount} of {recommendations.length} completed
+        {/* 2. OPEN-CANVAS INSPECTION PROGRESS BAR */}
+        <View style={styles.studioProgressBlock}>
+          <View style={styles.studioProgressHead}>
+            <Text style={[styles.studioProgressLabel, { color: theme.text }]}>
+              Inspection progress
+            </Text>
+            <Text style={[styles.studioProgressCount, { color: theme.textSecondary }]}>
+              {completedCount} of {recommendations.length}
             </Text>
           </View>
 
-          <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.studioProgressTrack,
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(16,16,20,0.08)' },
+            ]}
+          >
             <Animated.View
               style={[
-                styles.progressFill,
+                styles.studioProgressFill,
                 {
-                  backgroundColor: healthTheme.color,
+                  backgroundColor: BRAND,
                   width: progressWidth.interpolate({
                     inputRange: [0, 100],
                     outputRange: ['0%', '100%'],
@@ -757,135 +637,94 @@ const SmartRecommendationsScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {/* FILTER PILLS */}
+        {/* 3. BORDERLESS FILTER PILLS */}
         {recommendations.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterPillsRow}
+            contentContainerStyle={styles.studioFiltersRow}
           >
-            <TouchableOpacity
-              style={[
-                styles.filterPill,
-                activeTab === 'all' && styles.filterPillActive,
-              ]}
-              onPress={() => handleTabChange('all')}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.filterPillText,
-                  activeTab === 'all' && styles.filterPillTextActive,
-                ]}
-              >
-                All {recommendations.length}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.filterPill,
-                activeTab === 'do_this_now' && styles.filterPillActive,
-              ]}
-              onPress={() => handleTabChange('do_this_now')}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.filterPillText,
-                  activeTab === 'do_this_now' && styles.filterPillTextActive,
-                ]}
-              >
-                Do This Now {triSections.doThisNow.length > 0 ? triSections.doThisNow.length : ''}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.filterPill,
-                activeTab === 'coming_up_soon' && styles.filterPillActive,
-              ]}
-              onPress={() => handleTabChange('coming_up_soon')}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.filterPillText,
-                  activeTab === 'coming_up_soon' && styles.filterPillTextActive,
-                ]}
-              >
-                Coming Soon {triSections.comingUpSoon.length > 0 ? triSections.comingUpSoon.length : ''}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.filterPill,
-                activeTab === 'helpful_tips' && styles.filterPillActive,
-              ]}
-              onPress={() => handleTabChange('helpful_tips')}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.filterPillText,
-                  activeTab === 'helpful_tips' && styles.filterPillTextActive,
-                ]}
-              >
-                Helpful Tips {triSections.helpfulTips.length > 0 ? triSections.helpfulTips.length : ''}
-              </Text>
-            </TouchableOpacity>
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'do_this_now', label: 'Do Now' },
+              { id: 'coming_up_soon', label: 'Coming Soon' },
+              { id: 'helpful_tips', label: 'Helpful Tips' },
+            ].map(tab => {
+              const isAct = activeTab === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  style={[
+                    styles.studioFilterPill,
+                    {
+                      backgroundColor: isAct
+                        ? (isDark ? STUDIO_PAPER : BRAND)
+                        : theme.subtleFill,
+                    },
+                  ]}
+                  onPress={() => handleTabChange(tab.id)}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.studioFilterText,
+                      {
+                        color: isAct
+                          ? (isDark ? STUDIO_INK_DARK : '#FFFFFF')
+                          : theme.textSecondary,
+                      },
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         ) : null}
 
-        {/* SECTION HEADER */}
-        <View style={styles.sectionHeaderRow}>
-          <Icon name="event" size={17} color="#F5501C" />
-          <Text style={styles.sectionTitleText}>
-            {activeTab === 'do_this_now'
-              ? 'Do this now'
-              : activeTab === 'coming_up_soon'
-              ? 'Coming up soon'
-              : activeTab === 'helpful_tips'
-              ? 'Helpful tips'
-              : 'Coming up soon'}
-          </Text>
-        </View>
-
-        {/* RECOMMENDATION LIST */}
-        <View style={styles.recommendationList}>
+        {/* 4. OPEN HAIRLINE EDITORIAL RECOMMENDATION LIST */}
+        <View style={styles.studioRecSection}>
           {currentTabItems.length === 0 ? (
-            <View style={styles.emptyNoticeBox}>
-              <Icon name="check-circle" size={20} color="#32D583" style={{ marginRight: 8 }} />
-              <Text style={styles.emptyNoticeText}>
-                No pending items in this category. Everything is up to date!
+            <View style={styles.studioEmptyBox}>
+              <RevMascot pose="clear" size={44} />
+              <Text style={[styles.studioEmptyText, { color: theme.textSecondary }]}>
+                No pending items in this category. Everything is up to date.
               </Text>
             </View>
           ) : (
-            <View>
-              {paginatedRecItems.map(item => (
-                <View key={item.id}>{renderRecommendation({ item })}</View>
-              ))}
+            <View
+              style={[
+                styles.studioRecList,
+                { borderTopColor: theme.border, borderBottomColor: theme.border },
+              ]}
+            >
+              {paginatedRecItems.map((item, idx) =>
+                renderRecommendation({
+                  item,
+                  isLast: idx === paginatedRecItems.length - 1,
+                }),
+              )}
             </View>
           )}
 
           {/* PAGINATION CONTROLS */}
           {currentTabItems.length > REC_PAGE_SIZE && (
-            <View style={styles.paginationContainer}>
-              <Text style={styles.paginationSummary}>
+            <View style={[styles.paginationContainer, { borderTopColor: theme.border }]}>
+              <Text style={[styles.paginationSummary, { color: theme.textSecondary }]}>
                 Showing {((recPage - 1) * REC_PAGE_SIZE) + 1}–{Math.min(recPage * REC_PAGE_SIZE, currentTabItems.length)} of {currentTabItems.length} recommendations
               </Text>
               <View style={styles.paginationControls}>
                 <TouchableOpacity
                   style={[
                     styles.pageNavButton,
-                    { opacity: recPage === 1 ? 0.4 : 1 },
+                    { backgroundColor: theme.subtleFill, opacity: recPage === 1 ? 0.4 : 1 },
                   ]}
                   disabled={recPage === 1}
                   onPress={() => handlePageChange(Math.max(1, recPage - 1))}
                 >
-                  <Icon name="chevron-left" size={18} color="#FFFFFF" />
-                  <Text style={styles.pageNavButtonText}>Prev</Text>
+                  <Icon name="chevron-left" size={18} color={theme.text} />
+                  <Text style={[styles.pageNavButtonText, { color: theme.text }]}>Prev</Text>
                 </TouchableOpacity>
 
                 <View style={styles.pagePillsRow}>
@@ -896,14 +735,14 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                         key={pageNum}
                         style={[
                           styles.pagePill,
-                          isActive && styles.pagePillActive,
+                          { backgroundColor: isActive ? BRAND : theme.subtleFill },
                         ]}
                         onPress={() => handlePageChange(pageNum)}
                       >
                         <Text
                           style={[
                             styles.pagePillText,
-                            isActive && styles.pagePillTextActive,
+                            { color: isActive ? '#FFFFFF' : theme.textSecondary },
                           ]}
                         >
                           {pageNum}
@@ -916,13 +755,13 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                 <TouchableOpacity
                   style={[
                     styles.pageNavButton,
-                    { opacity: recPage >= totalRecPages ? 0.4 : 1 },
+                    { backgroundColor: theme.subtleFill, opacity: recPage >= totalRecPages ? 0.4 : 1 },
                   ]}
                   disabled={recPage >= totalRecPages}
                   onPress={() => handlePageChange(Math.min(totalRecPages, recPage + 1))}
                 >
-                  <Text style={styles.pageNavButtonText}>Next</Text>
-                  <Icon name="chevron-right" size={18} color="#FFFFFF" />
+                  <Text style={[styles.pageNavButtonText, { color: theme.text }]}>Next</Text>
+                  <Icon name="chevron-right" size={18} color={theme.text} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -931,8 +770,8 @@ const SmartRecommendationsScreen = ({ navigation }) => {
 
         {/* FOOTER NOTE */}
         <View style={styles.footerNoteRow}>
-          <Icon name="auto-awesome" size={14} color="#F5501C" />
-          <Text style={styles.footerNoteText}>
+          <Icon name="auto-awesome" size={14} color={BRAND} />
+          <Text style={[styles.footerNoteText, { color: theme.textSecondary }]}>
             Tailored to your vehicle, recent diagnostics and completed maintenance.
           </Text>
         </View>
@@ -951,7 +790,15 @@ const SmartRecommendationsScreen = ({ navigation }) => {
             activeOpacity={1}
             onPress={() => setSelectedDiagnosisModal(null)}
           />
-          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderColor: theme.border,
+              },
+            ]}
+          >
             {/* Header */}
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
               <View style={styles.modalHeaderLeft}>
@@ -961,11 +808,11 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                 </Text>
               </View>
               <TouchableOpacity
-                style={[styles.modalCloseBtn, { backgroundColor: theme.surfaceAlt || '#242424' }]}
+                style={[styles.modalCloseBtn, { backgroundColor: isDark ? '#1E1E25' : '#F3F4F6' }]}
                 onPress={() => setSelectedDiagnosisModal(null)}
                 accessibilityLabel="Close diagnosis report"
               >
-                <Icon name="close" size={20} color={theme.text} />
+                <Icon name="close" size={18} color={theme.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -986,7 +833,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                             selectedDiagnosisModal.severity.includes('high') ||
                             selectedDiagnosisModal.severity.includes('urg')
                               ? 'rgba(255, 90, 95, 0.16)'
-                              : 'rgba(246, 59, 5, 0.16)',
+                              : 'rgba(255, 93, 46, 0.16)',
                           borderColor:
                             selectedDiagnosisModal.severity.includes('crit') ||
                             selectedDiagnosisModal.severity.includes('high') ||
@@ -1047,7 +894,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
 
                   {/* Summary / Analysis */}
                   {Boolean(selectedDiagnosisModal.summary) && (
-                    <View style={[styles.modalSectionCard, { backgroundColor: theme.surfaceAlt || '#1C1C1C', borderColor: theme.border }]}>
+                    <View style={[styles.modalSectionCard, { backgroundColor: isDark ? '#1B1B21' : '#F4F5F7' }]}>
                       <View style={styles.modalSectionHeaderRow}>
                         <Icon name="description" size={16} color={theme.accent} />
                         <Text style={[styles.modalSectionHeading, { color: theme.text }]}>Summary & Analysis</Text>
@@ -1060,7 +907,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
 
                   {/* Symptoms */}
                   {selectedDiagnosisModal.symptoms.length > 0 && (
-                    <View style={[styles.modalSectionCard, { backgroundColor: theme.surfaceAlt || '#1C1C1C', borderColor: theme.border }]}>
+                    <View style={[styles.modalSectionCard, { backgroundColor: isDark ? '#1B1B21' : '#F4F5F7' }]}>
                       <View style={styles.modalSectionHeaderRow}>
                         <Icon name="hearing" size={16} color="#F59E0B" />
                         <Text style={[styles.modalSectionHeading, { color: theme.text }]}>Symptoms Observed</Text>
@@ -1076,7 +923,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
 
                   {/* Possible Causes */}
                   {selectedDiagnosisModal.causes.length > 0 && (
-                    <View style={[styles.modalSectionCard, { backgroundColor: theme.surfaceAlt || '#1C1C1C', borderColor: theme.border }]}>
+                    <View style={[styles.modalSectionCard, { backgroundColor: isDark ? '#1B1B21' : '#F4F5F7' }]}>
                       <View style={styles.modalSectionHeaderRow}>
                         <Icon name="search" size={16} color="#38BDF8" />
                         <Text style={[styles.modalSectionHeading, { color: theme.text }]}>Possible Causes</Text>
@@ -1092,7 +939,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
 
                   {/* Recommended Actions */}
                   {selectedDiagnosisModal.actions.length > 0 && (
-                    <View style={[styles.modalSectionCard, { backgroundColor: theme.surfaceAlt || '#1C1C1C', borderColor: theme.border }]}>
+                    <View style={[styles.modalSectionCard, { backgroundColor: isDark ? '#1B1B21' : '#F4F5F7' }]}>
                       <View style={styles.modalSectionHeaderRow}>
                         <Icon name="check-circle-outline" size={16} color="#32D583" />
                         <Text style={[styles.modalSectionHeading, { color: theme.text }]}>Recommended Actions</Text>
@@ -1110,7 +957,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
 
                   {/* Troubleshooting Steps */}
                   {selectedDiagnosisModal.steps.length > 0 && (
-                    <View style={[styles.modalSectionCard, { backgroundColor: theme.surfaceAlt || '#1C1C1C', borderColor: theme.border }]}>
+                    <View style={[styles.modalSectionCard, { backgroundColor: isDark ? '#1B1B21' : '#F4F5F7' }]}>
                       <View style={styles.modalSectionHeaderRow}>
                         <Icon name="build" size={16} color={theme.accent} />
                         <Text style={[styles.modalSectionHeading, { color: theme.text }]}>Troubleshooting Steps</Text>
@@ -1129,7 +976,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                   {/* Action buttons */}
                   <View style={styles.modalActionsContainer}>
                     <TouchableOpacity
-                      style={[styles.modalActionGuide, { backgroundColor: theme.accent }]}
+                      style={[styles.modalActionGuide, { backgroundColor: BRAND, borderRadius: 999 }]}
                       activeOpacity={0.85}
                       onPress={() => {
                         const targetItem = selectedDiagnosisModal.item;
@@ -1137,14 +984,14 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                         navigation.navigate('MaintenanceGuide', { item: targetItem });
                       }}
                     >
-                      <Icon name="menu-book" size={18} color="#FFFFFF" />
-                      <Text style={styles.modalActionGuideText}>Open Step-by-Step DIY Guide</Text>
-                      <Icon name="arrow-forward" size={16} color="#FFFFFF" />
+                      <Icon name="menu-book" size={18} color={STUDIO_INK_DARK} />
+                      <Text style={[styles.modalActionGuideText, { color: STUDIO_INK_DARK }]}>Open Step-by-Step DIY Guide</Text>
+                      <Icon name="arrow-forward" size={16} color={STUDIO_INK_DARK} />
                     </TouchableOpacity>
 
                     <View style={styles.modalActionsRow}>
                       <TouchableOpacity
-                        style={[styles.modalActionPrimary, { backgroundColor: theme.accentSoft, borderColor: theme.accent, borderWidth: 1 }]}
+                        style={[styles.modalActionPrimary, { backgroundColor: isDark ? '#1E1E25' : '#F3F4F6', borderRadius: 999 }]}
                         activeOpacity={0.85}
                         onPress={() => {
                           const problemText = selectedDiagnosisModal.problem;
@@ -1154,12 +1001,12 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                           });
                         }}
                       >
-                        <Icon name="auto-awesome" size={16} color={theme.accent} />
-                        <Text style={[styles.modalActionPrimaryText, { color: theme.accent }]}>Ask VehiCare AI</Text>
+                        <Icon name="auto-awesome" size={16} color={BRAND} />
+                        <Text style={[styles.modalActionPrimaryText, { color: theme.text }]}>Ask Revy</Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
-                        style={[styles.modalActionSecondary, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                        style={[styles.modalActionSecondary, { backgroundColor: isDark ? '#1E1E25' : '#F3F4F6', borderWidth: 0, borderRadius: 999 }]}
                         activeOpacity={0.8}
                         onPress={() => {
                           setSelectedDiagnosisModal(null);
@@ -1167,7 +1014,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                         }}
                       >
                         <Icon name="place" size={16} color={theme.text} />
-                        <Text style={[styles.modalActionSecondaryText, { color: theme.text }]}>Find Repair Shop</Text>
+                        <Text style={[styles.modalActionSecondaryText, { color: theme.text }]}>Repair Shops</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -1206,7 +1053,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   emptyTitle: {
-    fontFamily: 'Outfit-ExtraBold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 20,
     marginBottom: 10,
   },
@@ -1254,7 +1101,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   screenTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 22,
     letterSpacing: -0.4,
   },
@@ -1291,7 +1138,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   compactVehicleTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
   },
   compactVehicleSubtitle: {
@@ -1306,12 +1153,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: 'rgba(245, 80, 28, 0.12)',
+    backgroundColor: 'rgba(255, 93, 46, 0.12)',
   },
   compactSwitchText: {
     fontFamily: 'Inter-SemiBold',
     fontSize: 11,
-    color: '#F5501C',
+    color: '#FF5D2E',
   },
   compactHealthRow: {
     flexDirection: 'row',
@@ -1335,246 +1182,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  /* PROGRESS CARD */
-  progressCard: {
-    backgroundColor: '#16161A',
-    borderColor: '#232328',
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 16,
-  },
-  progressHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  progressTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    color: '#FFFFFF',
-  },
-  progressCountText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
-    color: '#8E8E93',
-  },
-  progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#26262B',
-    overflow: 'hidden',
-    marginTop: 10,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#F5501C',
-    borderRadius: 3,
-  },
-
-  /* FILTER PILLS */
-  filterPillsRow: {
-    gap: 8,
-    marginBottom: 16,
-  },
-  filterPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    backgroundColor: '#16161A',
-    borderColor: '#232328',
-  },
-  filterPillActive: {
-    backgroundColor: '#F5501C',
-    borderColor: '#F5501C',
-  },
-  filterPillText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
-    color: '#8E8E93',
-  },
-  filterPillTextActive: {
-    fontFamily: 'Outfit-Bold',
-    color: '#FFFFFF',
-  },
-
-  /* SECTION HEADER */
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 12,
-  },
-  sectionTitleText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-
-  /* RECOMMENDATION LIST */
-  recommendationList: {
-    marginBottom: 20,
-  },
-  emptyNoticeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#16161A',
-    borderWidth: 1,
-    borderColor: '#232328',
-    borderRadius: 14,
-    padding: 14,
-    marginVertical: 12,
-  },
-  emptyNoticeText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12.5,
-    color: '#8E8E93',
-    flex: 1,
-  },
-
-  /* RECOMMENDATION CARD */
-  recCard: {
-    backgroundColor: '#16161A',
-    borderColor: '#232328',
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-  },
-  recCardCompleted: {
-    opacity: 0.75,
-  },
-  completedText: {
-    textDecorationLine: 'line-through',
-    opacity: 0.6,
-  },
-  recTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  catBadge: {
-    backgroundColor: '#222228',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  catBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 10,
-    letterSpacing: 0.8,
-    color: '#FFFFFF',
-  },
-  statusTagBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  statusTagText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 10,
-    letterSpacing: 0.6,
-  },
-  recTitleText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
-    color: '#FFFFFF',
-    marginTop: 10,
-  },
-  recSubtitleText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    color: '#8E8E93',
-    lineHeight: 17,
-    marginTop: 4,
-  },
-  whySuggestedBox: {
-    backgroundColor: '#1A1716',
-    borderWidth: 1,
-    borderColor: '#33241C',
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 12,
-  },
-  whySuggestedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 6,
-  },
-  whySuggestedHeaderTitle: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 10,
-    letterSpacing: 0.8,
-    color: '#F5501C',
-  },
-  whySuggestedBodyText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12.5,
-    color: '#E4E4E7',
-    lineHeight: 18,
-    marginBottom: 8,
-  },
-  whySuggestedFooter: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#2B2019',
-    paddingTop: 8,
-  },
-  sourceMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  sourceMetaText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    color: '#9CA3AF',
-  },
-  recActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#232328',
-  },
-  viewRecButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  viewRecButtonText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 12,
-    color: '#F5501C',
-  },
-  doneCheckBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#232328',
-  },
-  doneCheckBtnActive: {
-    borderColor: 'rgba(50, 213, 131, 0.4)',
-    backgroundColor: 'rgba(50, 213, 131, 0.1)',
-  },
-  doneCheckText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    color: '#8E8E93',
-  },
-
   /* FOOTER NOTE */
   footerNoteRow: {
     flexDirection: 'row',
@@ -1586,9 +1193,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   footerNoteText: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 11,
-    color: '#8E8E93',
     textAlign: 'center',
     flex: 1,
   },
@@ -1597,16 +1203,14 @@ const styles = StyleSheet.create({
   paginationContainer: {
     marginTop: 16,
     paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#232328',
+    borderTopWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     gap: 10,
     marginBottom: 10,
   },
   paginationSummary: {
-    fontFamily: 'Inter-Medium',
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 11.5,
-    color: '#8E8E93',
   },
   paginationControls: {
     flexDirection: 'row',
@@ -1619,16 +1223,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#232328',
-    backgroundColor: '#16161A',
+    borderRadius: 999,
     gap: 4,
   },
   pageNavButtonText: {
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
-    color: '#FFFFFF',
   },
   pagePillsRow: {
     flexDirection: 'row',
@@ -1638,25 +1238,14 @@ const styles = StyleSheet.create({
   pagePill: {
     minWidth: 32,
     height: 32,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#232328',
-    backgroundColor: '#16161A',
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
-  pagePillActive: {
-    backgroundColor: '#F5501C',
-    borderColor: '#F5501C',
-  },
   pagePillText: {
-    fontFamily: 'Inter-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 12,
-    color: '#8E8E93',
-  },
-  pagePillTextActive: {
-    color: '#FFFFFF',
   },
 
   /* MODAL STYLES */
@@ -1669,10 +1258,8 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
   },
   modalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderBottomWidth: 0,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     maxHeight: '88%',
     paddingBottom: 24,
   },
@@ -1682,13 +1269,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 16,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   modalHeaderLeft: {
     flex: 1,
   },
   modalTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 18,
   },
   modalSubtitle: {
@@ -1717,8 +1304,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 999,
     marginBottom: 8,
   },
   severityBadgeText: {
@@ -1727,7 +1313,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   modalProblemTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 18,
     lineHeight: 24,
   },
@@ -1737,9 +1323,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   modalSectionCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
+    borderRadius: 18,
+    padding: 15,
   },
   modalSectionHeaderRow: {
     flexDirection: 'row',
@@ -1748,7 +1333,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   modalSectionHeading: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13.5,
   },
   modalBodyText: {
@@ -1830,7 +1415,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   modalActionGuideText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13.5,
     color: '#FFFFFF',
   },
@@ -1916,6 +1501,135 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
     marginLeft: 2,
+  },
+  // ── Dark Minimalist Studio Styles ──
+  studioScrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 112,
+  },
+  studioProgressBlock: {
+    marginTop: 6,
+    marginBottom: 20,
+  },
+  studioProgressHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  studioProgressLabel: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12.5,
+  },
+  studioProgressCount: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  studioProgressTrack: {
+    height: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  studioProgressFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  studioFiltersRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 18,
+  },
+  studioFilterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  studioFilterText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+  },
+  studioRecSection: {
+    marginBottom: 14,
+  },
+  studioRecList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  studioRecRow: {
+    paddingVertical: 16,
+  },
+  studioRecMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+    gap: 10,
+  },
+  studioRecCatWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  studioRecDot: {
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.25,
+  },
+  studioRecCatText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 11.5,
+  },
+  studioRecDue: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  studioRecTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15,
+    lineHeight: 21,
+    letterSpacing: -0.2,
+  },
+  studioRecDoneTitle: {
+    textDecorationLine: 'line-through',
+  },
+  studioRecBody: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    lineHeight: 18.5,
+    marginTop: 6,
+  },
+  studioRecActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  studioGuideActionText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12.5,
+  },
+  studioInspectPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  studioInspectPillText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 11.5,
+  },
+  studioEmptyBox: {
+    alignItems: 'center',
+    paddingVertical: 32,
+    gap: 12,
+  },
+  studioEmptyText: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    textAlign: 'center',
   },
 });
 

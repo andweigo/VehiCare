@@ -1,12 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  Linking,
   Modal,
-  PermissionsAndroid,
-  Platform,
+  Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Switch,
   Text,
@@ -17,9 +14,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import CustomToast from '../components/CustomToast';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
-import { DEFAULT_PREFERENCES, getNotificationPreferences, updateNotificationPreferences } from '../services/notificationService';
-import { requestNotificationPermission } from '../services/permissionService';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useLanguage } from '../context/LanguageContext';
+import {
+  DEFAULT_PREFERENCES,
+  getNotificationPreferences,
+  updateNotificationPreferences,
+} from '../services/notificationService';
+import { requestNotificationPermission } from '../services/permissionService';
+import { BRAND, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const TIME_OPTIONS = Array.from({ length: 24 }, (_, i) => {
@@ -47,21 +50,18 @@ let sessionCachedPrefs = null;
 
 const NotificationPreferencesScreen = ({ navigation }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { t } = useLanguage();
   const [loading, setLoading] = useState(() => sessionCachedPrefs === null);
   const showSkeleton = useScreenSkeleton(loading, 'NotificationPreferences');
   const [saving, setSaving] = useState(false);
   const [prefs, setPrefs] = useState(() => sessionCachedPrefs || DEFAULT_PREFERENCES);
   const [toast, setToast] = useState({ visible: false, type: 'info', title: '', message: '' });
-
-  // Quiet hours time picker state
-  const [timePickerTarget, setTimePickerTarget] = useState(null); // 'start' | 'end' | null
+  const [timePickerTarget, setTimePickerTarget] = useState(null);
 
   const loadPreferences = useCallback(async () => {
     try {
-      if (!sessionCachedPrefs) {
-        setLoading(true);
-      }
+      if (!sessionCachedPrefs) setLoading(true);
       const data = await getNotificationPreferences();
       const merged = { ...DEFAULT_PREFERENCES, ...data };
       sessionCachedPrefs = merged;
@@ -77,14 +77,20 @@ const NotificationPreferencesScreen = ({ navigation }) => {
     loadPreferences();
   }, [loadPreferences]);
 
+  const showToast = (type, title, message) => {
+    setToast({ visible: true, type, title, message });
+    setTimeout(() => {
+      setToast((prev) => ({ ...prev, visible: false }));
+    }, 2800);
+  };
+
   const handleToggle = async (key, forcedValue = null) => {
     const newValue = forcedValue !== null ? forcedValue : !prefs[key];
-
     if (key === 'push_notifications' && newValue === true) {
-      const permResult = await requestNotificationPermission({ showSettingsDialog: true });
-      if (!permResult.isGranted) {
-        return;
-      }
+      const permResult = await requestNotificationPermission({
+        showSettingsDialog: true,
+      });
+      if (!permResult.isGranted) return;
     }
 
     const updated = { ...prefs, [key]: newValue };
@@ -93,10 +99,10 @@ const NotificationPreferencesScreen = ({ navigation }) => {
     try {
       setSaving(true);
       await updateNotificationPreferences({ [key]: newValue });
-      showToast('success', 'Preferences Saved', 'Your notification settings have been updated.');
+      showToast('success', 'Saved', 'Notification settings updated.');
     } catch (e) {
-      setPrefs(prefs); // rollback
-      showToast('error', 'Update Failed', 'Could not update notification preferences.');
+      setPrefs(prefs);
+      showToast('error', 'Update Failed', 'Could not update preferences.');
     } finally {
       setSaving(false);
     }
@@ -104,17 +110,14 @@ const NotificationPreferencesScreen = ({ navigation }) => {
 
   const handleTimeSelect = async (timeVal) => {
     if (!timePickerTarget) return;
-
-    const key = timePickerTarget === 'start' ? 'quiet_hours_start' : 'quiet_hours_end';
+    const key =
+      timePickerTarget === 'start' ? 'quiet_hours_start' : 'quiet_hours_end';
     setTimePickerTarget(null);
-
-    const updated = { ...prefs, [key]: timeVal };
-    setPrefs(updated);
-
+    setPrefs((prev) => ({ ...prev, [key]: timeVal }));
     try {
       setSaving(true);
       await updateNotificationPreferences({ [key]: timeVal });
-      showToast('success', 'Quiet Hours Updated', `Quiet hours ${timePickerTarget} set to ${formatTimeLabel(timeVal)}.`);
+      showToast('success', 'Quiet Hours Updated', `Set to ${formatTimeLabel(timeVal)}.`);
     } catch (e) {
       showToast('error', 'Update Failed', 'Could not update quiet hours.');
     } finally {
@@ -122,41 +125,31 @@ const NotificationPreferencesScreen = ({ navigation }) => {
     }
   };
 
-  const showToast = (type, title, message) => {
-    setToast({ visible: true, type, title, message });
-    setTimeout(() => {
-      setToast(t => ({ ...t, visible: false }));
-    }, 3000);
-  };
-
-  const renderToggleItem = ({
-    icon,
+  const renderToggleRow = ({
     title,
     subtitle,
     value,
     onToggle,
     locked = false,
-    badgeText = null,
+    note = null,
   }) => (
-    <View style={[styles.toggleItem, { backgroundColor: theme.surface }]}>
-      <View style={[styles.itemIconBg, { backgroundColor: theme.accentSoft || theme.surfaceAlt }]}>
-        <Icon name={icon} size={20} color={theme.accent} />
-      </View>
-
-      <View style={styles.itemContent}>
-        <View style={styles.itemTitleRow}>
-          <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={1}>
-            {title}
-          </Text>
-          {badgeText && (
-            <View style={styles.lockedBadge}>
-              <Text style={styles.lockedBadgeText}>{badgeText}</Text>
-            </View>
-          )}
+    <View style={[styles.toggleRow, { borderBottomColor: theme.border }]}>
+      <View style={styles.rowTextCol}>
+        <View style={styles.rowTitleWrap}>
+          <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+          {note ? (
+            <Text
+              style={[
+                styles.alwaysOnNote,
+                { color: isDark ? STUDIO_LIME : '#16A34A' },
+              ]}
+            >
+              {note}
+            </Text>
+          ) : null}
         </View>
-
         {subtitle ? (
-          <Text style={[styles.itemSubtitle, { color: theme.textSecondary }]}>
+          <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
             {subtitle}
           </Text>
         ) : null}
@@ -166,7 +159,7 @@ const NotificationPreferencesScreen = ({ navigation }) => {
         value={value}
         onValueChange={locked ? () => {} : onToggle}
         disabled={locked || saving}
-        trackColor={{ false: theme.border, true: theme.accent }}
+        trackColor={{ false: theme.subtleFillStrong || theme.border, true: BRAND }}
         thumbColor="#FFFFFF"
       />
     </View>
@@ -174,321 +167,217 @@ const NotificationPreferencesScreen = ({ navigation }) => {
 
   if (showSkeleton) {
     return (
-      <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        edges={['top']}
+        style={[styles.container, { backgroundColor: theme.background }]}
+      >
         <SkeletonLoader variant="notificationPreferences" />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView
+      edges={['top']}
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
+
       <CustomToast
         visible={toast.visible}
         type={toast.type}
         title={toast.title}
         message={toast.message}
-        onHide={() => setToast(t => ({ ...t, visible: false }))}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
       />
-
-      {/* HEADER */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={() => navigation.goBack()}
-          style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-        >
-          <Icon name="arrow-back" size={20} color={theme.text} />
-        </TouchableOpacity>
-
-        <View style={styles.headerText}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>
-            {t('notificationPreferences', 'Notification Preferences')}
-          </Text>
-          <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
-            {t('notificationSubtitle', 'Control how VehiCare keeps you informed')}
-          </Text>
-        </View>
-      </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-          {/* GENERAL */}
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{t('generalSec', 'GENERAL')}</Text>
-            <View style={[styles.cardGroup, { borderColor: theme.border }]}>
-              {renderToggleItem({
-                icon: 'notifications-active',
-                title: t('pushNotif', 'Push Notifications'),
-                subtitle: t('pushNotifSub', 'Receive system alerts on your device'),
-                value: prefs.push_notifications,
-                onToggle: () => handleToggle('push_notifications'),
-              })}
+        <SplitScreenHeader
+          onBack={() => navigation.goBack()}
+          topLabel="Notification"
+          bottomLabel="preferences"
+        />
 
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+          {t('generalSec', 'GENERAL')}
+        </Text>
+        {renderToggleRow({
+          title: t('pushNotif', 'Push notifications'),
+          subtitle: t('pushNotifSub', 'Receive alerts on your device'),
+          value: prefs.push_notifications,
+          onToggle: () => handleToggle('push_notifications'),
+        })}
+        {renderToggleRow({
+          title: t('inAppNotif', 'In-app alerts'),
+          subtitle: t('inAppNotifSub', 'Show activity in the Alerts feed'),
+          value: prefs.in_app_notifications,
+          onToggle: () => handleToggle('in_app_notifications'),
+        })}
 
-              {renderToggleItem({
-                icon: 'smartphone',
-                title: t('inAppNotif', 'In-App Notifications'),
-                subtitle: t('inAppNotifSub', 'Show notification feeds inside the app'),
-                value: prefs.in_app_notifications,
-                onToggle: () => handleToggle('in_app_notifications'),
-              })}
-            </View>
+        <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+          {t('aiDiagSec', 'REVY DIAGNOSTICS')}
+        </Text>
+        {renderToggleRow({
+          title: t('diagResults', 'Diagnostic results'),
+          subtitle: t('diagResultsSub', 'When Revy finishes an assessment'),
+          value: prefs.diagnostic_results,
+          onToggle: () => handleToggle('diagnostic_results'),
+        })}
+        {renderToggleRow({
+          title: t('highSeverity', 'High-severity alerts'),
+          subtitle: t('highSeveritySub', 'Warnings for urgent wear or faults'),
+          value: prefs.high_severity_alerts,
+          onToggle: () => handleToggle('high_severity_alerts'),
+        })}
+        {renderToggleRow({
+          title: t('criticalIssues', 'Critical safety alerts'),
+          subtitle: t('criticalIssuesSub', 'Immediate mechanical safety notices'),
+          value: true,
+          onToggle: () => {},
+          locked: true,
+          note: 'Always on',
+        })}
+
+        <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+          {t('maintSec', 'MAINTENANCE & GARAGE')}
+        </Text>
+        {renderToggleRow({
+          title: t('maintReminders', 'Maintenance reminders'),
+          subtitle: t('maintRemindersSub', 'Upcoming service tasks'),
+          value: prefs.maintenance_reminders,
+          onToggle: () => handleToggle('maintenance_reminders'),
+        })}
+        {renderToggleRow({
+          title: t('overdueMaint', 'Overdue alerts'),
+          subtitle: t('overdueMaintSub', 'When a scheduled service passes due'),
+          value: prefs.overdue_maintenance,
+          onToggle: () => handleToggle('overdue_maintenance'),
+        })}
+        {renderToggleRow({
+          title: t('vehicleUpdates', 'Vehicle & shop updates'),
+          subtitle: t('vehicleUpdatesSub', 'Profile changes and nearby shop tips'),
+          value: prefs.vehicle_updates,
+          onToggle: () => handleToggle('vehicle_updates'),
+        })}
+
+        <Text style={[styles.sectionEyebrow, { color: theme.muted }]}>
+          {t('quietHoursSec', 'QUIET HOURS')}
+        </Text>
+        {renderToggleRow({
+          title: t('quietHours', 'Enable quiet hours'),
+          subtitle: t('quietHoursSub', 'Silence non-critical alerts overnight'),
+          value: prefs.quiet_hours_enabled,
+          onToggle: () => handleToggle('quiet_hours_enabled'),
+        })}
+
+        {prefs.quiet_hours_enabled && (
+          <View style={styles.quietRow}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setTimePickerTarget('start')}
+              style={[styles.timeTile, { backgroundColor: theme.surface }]}
+            >
+              <Text style={[styles.timeLabel, { color: theme.muted }]}>FROM</Text>
+              <Text style={[styles.timeValue, { color: theme.text }]}>
+                {formatTimeLabel(prefs.quiet_hours_start)}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setTimePickerTarget('end')}
+              style={[styles.timeTile, { backgroundColor: theme.surface }]}
+            >
+              <Text style={[styles.timeLabel, { color: theme.muted }]}>TO</Text>
+              <Text style={[styles.timeValue, { color: theme.text }]}>
+                {formatTimeLabel(prefs.quiet_hours_end)}
+              </Text>
+            </TouchableOpacity>
           </View>
+        )}
 
-          {/* VEHICLE */}
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{t('vehicleSec', 'VEHICLE')}</Text>
-            <View style={[styles.cardGroup, { borderColor: theme.border }]}>
-              {renderToggleItem({
-                icon: 'directions-car',
-                title: t('vehicleUpdates', 'Vehicle Updates'),
-                subtitle: t('vehicleUpdatesSub', 'Get notified when your vehicle info changes'),
-                value: prefs.vehicle_updates,
-                onToggle: () => handleToggle('vehicle_updates'),
-              })}
-
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {renderToggleItem({
-                icon: 'edit',
-                title: t('editRequests', 'Vehicle Edit Requests'),
-                subtitle: t('editRequestsSub', 'Updates on submitted vehicle correction requests'),
-                value: prefs.vehicle_edit_requests,
-                onToggle: () => handleToggle('vehicle_edit_requests'),
-              })}
-            </View>
-          </View>
-
-          {/* AI DIAGNOSTICS */}
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{t('aiDiagSec', 'AI DIAGNOSTICS')}</Text>
-            <View style={[styles.cardGroup, { borderColor: theme.border }]}>
-              {renderToggleItem({
-                icon: 'auto-awesome',
-                title: t('diagResults', 'Diagnostic Results'),
-                subtitle: t('diagResultsSub', 'Get notified when an AI diagnosis is ready'),
-                value: prefs.diagnostic_results,
-                onToggle: () => handleToggle('diagnostic_results'),
-              })}
-
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {renderToggleItem({
-                icon: 'warning',
-                title: t('highSeverity', 'High-Severity Issues'),
-                subtitle: t('highSeveritySub', 'Alerts when AI detects serious vehicle issues'),
-                value: prefs.high_severity_alerts,
-                onToggle: () => handleToggle('high_severity_alerts'),
-              })}
-
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {renderToggleItem({
-                icon: 'error-outline',
-                title: t('criticalIssues', 'Critical Issues'),
-                subtitle: t('criticalIssuesSub', 'Important safety alerts requiring immediate action'),
-                value: true,
-                onToggle: () => {},
-                locked: true,
-                badgeText: 'ALWAYS ON',
-              })}
-            </View>
-          </View>
-
-          {/* MAINTENANCE */}
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{t('maintSec', 'MAINTENANCE')}</Text>
-            <View style={[styles.cardGroup, { borderColor: theme.border }]}>
-              {renderToggleItem({
-                icon: 'build',
-                title: t('maintReminders', 'Maintenance Reminders'),
-                subtitle: t('maintRemindersSub', 'Reminders for upcoming vehicle maintenance'),
-                value: prefs.maintenance_reminders,
-                onToggle: () => handleToggle('maintenance_reminders'),
-              })}
-
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {renderToggleItem({
-                icon: 'alarm-off',
-                title: t('overdueMaint', 'Overdue Maintenance'),
-                subtitle: t('overdueMaintSub', 'Notified when scheduled maintenance becomes overdue'),
-                value: prefs.overdue_maintenance,
-                onToggle: () => handleToggle('overdue_maintenance'),
-              })}
-
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {renderToggleItem({
-                icon: 'event-repeat',
-                title: t('scheduleUpdates', 'Schedule Updates'),
-                subtitle: t('scheduleUpdatesSub', 'Updates when your service schedule changes'),
-                value: prefs.maintenance_schedule_updates,
-                onToggle: () => handleToggle('maintenance_schedule_updates'),
-              })}
-            </View>
-          </View>
-
-          {/* REPAIR & SERVICE */}
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{t('repairSec', 'REPAIR & SERVICE')}</Text>
-            <View style={[styles.cardGroup, { borderColor: theme.border }]}>
-              {renderToggleItem({
-                icon: 'place',
-                title: t('profAssistance', 'Professional Assistance'),
-                subtitle: t('profAssistanceSub', 'Notified when diagnosis recommends service'),
-                value: prefs.professional_assistance,
-                onToggle: () => handleToggle('professional_assistance'),
-              })}
-
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {renderToggleItem({
-                icon: 'storefront',
-                title: t('nearbyShops', 'Nearby Repair Shops'),
-                subtitle: t('nearbyShopsSub', 'Recommendations for trusted nearby repair shops'),
-                value: prefs.nearby_repair_shops,
-                onToggle: () => handleToggle('nearby_repair_shops'),
-              })}
-            </View>
-          </View>
-
-          {/* QUIET HOURS */}
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{t('quietHoursSec', 'QUIET HOURS')}</Text>
-            <View style={[styles.cardGroup, { borderColor: theme.border }]}>
-              {renderToggleItem({
-                icon: 'do-not-disturb-on',
-                title: t('quietHours', 'Quiet Hours'),
-                subtitle: t('quietHoursSub', 'Pause non-critical notifications during specific hours'),
-                value: prefs.quiet_hours_enabled,
-                onToggle: () => handleToggle('quiet_hours_enabled'),
-              })}
-
-              {prefs.quiet_hours_enabled && (
-                <>
-                  <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-                  <View style={styles.quietHoursTimeRow}>
-                    <TouchableOpacity
-                      activeOpacity={0.75}
-                      onPress={() => setTimePickerTarget('start')}
-                      style={[styles.timePickerButton, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-                    >
-                      <Text style={[styles.timePickerLabel, { color: theme.textSecondary }]}>From</Text>
-                      <Text style={[styles.timePickerValue, { color: theme.text }]}>
-                        {formatTimeLabel(prefs.quiet_hours_start)}
-                      </Text>
-                    </TouchableOpacity>
-
-                    <Text style={[styles.timeSeparator, { color: theme.textSecondary }]}>—</Text>
-
-                    <TouchableOpacity
-                      activeOpacity={0.75}
-                      onPress={() => setTimePickerTarget('end')}
-                      style={[styles.timePickerButton, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-                    >
-                      <Text style={[styles.timePickerLabel, { color: theme.textSecondary }]}>To</Text>
-                      <Text style={[styles.timePickerValue, { color: theme.text }]}>
-                        {formatTimeLabel(prefs.quiet_hours_end)}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </>
-              )}
-            </View>
-
-            <Text style={[styles.safetyCaption, { color: theme.textSecondary }]}>
-              Critical vehicle safety notifications may still be delivered during quiet hours.
-            </Text>
-          </View>
+        <Text style={[styles.caption, { color: theme.muted }]}>
+          Critical vehicle safety alerts may still be delivered during quiet hours.
+        </Text>
       </ScrollView>
 
-      {/* TIME PICKER MODAL */}
+      {/* Time Picker Bottom Sheet */}
       <Modal
         visible={Boolean(timePickerTarget)}
         transparent
-        animationType="fade"
+        animationType="slide"
         statusBarTranslucent
         onRequestClose={() => setTimePickerTarget(null)}
       >
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity
+        <View style={styles.sheetOverlay}>
+          <Pressable
             style={StyleSheet.absoluteFill}
-            activeOpacity={1}
             onPress={() => setTimePickerTarget(null)}
           />
-          <View style={[styles.timeModalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            {/* Header Row: Badge Pill + Circular X Close Button */}
-            <View style={styles.modalHeaderRow}>
-              <View
-                style={[
-                  styles.modalBadgePill,
-                  { backgroundColor: theme.accentSoft || 'rgba(246, 59, 5, 0.15)' },
-                ]}
-              >
-                <Icon name="schedule" size={14} color={theme.accent || '#F63B05'} />
-                <Text style={[styles.modalBadgeText, { color: theme.accent || '#F63B05' }]}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.dragHandle,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.16)'
+                    : 'rgba(16,16,20,0.14)',
+                },
+              ]}
+            />
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={[styles.sheetEyebrow, { color: theme.muted }]}>
                   QUIET HOURS
                 </Text>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                  {timePickerTarget === 'start' ? 'Start time' : 'End time'}
+                </Text>
               </View>
-
               <TouchableOpacity
                 onPress={() => setTimePickerTarget(null)}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                activeOpacity={0.7}
-                style={[styles.closeCircleBtn, { backgroundColor: theme.surfaceAlt }]}
-                accessibilityLabel="Close time picker"
+                style={[styles.closeBtn, { backgroundColor: theme.subtleFill }]}
               >
-                <Icon name="close" size={16} color={theme.textSecondary} />
+                <Icon name="close" size={18} color={theme.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.timeModalTitle, { color: theme.text }]}>
-              {timePickerTarget === 'start' ? 'Quiet Hours Start Time' : 'Quiet Hours End Time'}
-            </Text>
-            <Text style={[styles.timeModalSubtitle, { color: theme.textSecondary }]}>
-              Choose when notifications should be silenced.
-            </Text>
-
-            <View style={[styles.modalDivider, { backgroundColor: theme.border }]} />
-
-            <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={true}>
-              {TIME_OPTIONS.map(item => {
+            <ScrollView style={{ maxHeight: 300 }} showsVerticalScrollIndicator={false}>
+              {TIME_OPTIONS.map((item) => {
                 const isSelected =
-                  (timePickerTarget === 'start' ? prefs.quiet_hours_start : prefs.quiet_hours_end) === item.value;
+                  (timePickerTarget === 'start'
+                    ? prefs.quiet_hours_start
+                    : prefs.quiet_hours_end) === item.value;
                 return (
                   <TouchableOpacity
                     key={item.value}
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
                     onPress={() => handleTimeSelect(item.value)}
-                    style={[
-                      styles.timeOptionItem,
-                      {
-                        backgroundColor: isSelected ? (theme.accentSoft || 'rgba(246, 59, 5, 0.12)') : theme.surfaceAlt,
-                        borderColor: isSelected ? theme.accent : theme.border,
-                      },
-                    ]}
+                    style={[styles.timeOptionRow, { borderBottomColor: theme.border }]}
                   >
                     <Text
                       style={[
                         styles.timeOptionText,
-                        {
-                          color: isSelected ? theme.accent : theme.text,
-                          fontFamily: isSelected ? 'Outfit-Bold' : 'Inter-Medium',
-                        },
+                        { color: isSelected ? BRAND : theme.text },
                       ]}
                     >
                       {item.label}
                     </Text>
-                    {isSelected && (
-                      <View style={[styles.timeCheckCircle, { backgroundColor: theme.accent }]}>
-                        <Icon name="check" size={13} color="#FFFFFF" />
-                      </View>
-                    )}
+                    {isSelected && <Icon name="check" size={19} color={BRAND} />}
                   </TouchableOpacity>
                 );
               })}
@@ -501,242 +390,129 @@ const NotificationPreferencesScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 40,
+    paddingBottom: 60,
   },
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    marginTop: 12,
-  },
-
-  /* HEADER */
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 16,
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  headerText: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 22,
-    letterSpacing: -0.4,
-  },
-  headerSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 2,
-  },
-
-  /* SECTIONS */
-  sectionBlock: {
-    marginTop: 20,
-  },
-  sectionTitle: {
-    fontFamily: 'Inter-Bold',
+  sectionEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 10,
-    letterSpacing: 1.4,
-    marginBottom: 8,
-    paddingLeft: 4,
+    letterSpacing: 1.2,
+    marginTop: 24,
+    marginBottom: 4,
   },
-  cardGroup: {
-    borderRadius: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  divider: {
-    height: 1,
-    marginHorizontal: 12,
-    opacity: 0.6,
-  },
-
-  /* TOGGLE ITEM */
-  toggleItem: {
+  toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    justifyContent: 'space-between',
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 14,
   },
-  itemIconBg: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  itemContent: {
+  rowTextCol: {
     flex: 1,
-    paddingRight: 8,
   },
-  itemTitleRow: {
+  rowTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  itemTitle: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 13,
+  rowTitle: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 15,
   },
-  itemSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
+  alwaysOnNote: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 11.5,
+  },
+  rowSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
     marginTop: 2,
-    lineHeight: 16,
+    lineHeight: 17,
   },
-  lockedBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  lockedBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-    color: '#10B981',
-  },
-
-  /* QUIET HOURS */
-  quietHoursTimeRow: {
+  quietRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
+    gap: 10,
+    marginTop: 14,
   },
-  timePickerButton: {
+  timeTile: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
+    borderRadius: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
   },
-  timePickerLabel: {
-    fontFamily: 'Inter-Regular',
+  timeLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 10,
-    marginBottom: 2,
+    letterSpacing: 0.9,
+    marginBottom: 3,
   },
-  timePickerValue: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-  },
-  timeSeparator: {
-    fontFamily: 'Outfit-Bold',
+  timeValue: {
+    fontFamily: 'Inter_24pt-SemiBold',
     fontSize: 16,
-    marginHorizontal: 10,
   },
-  safetyCaption: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 8,
-    paddingLeft: 4,
-    lineHeight: 16,
+  caption: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 16,
   },
-
-  /* MODAL */
-  modalOverlay: {
+  sheetOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
+    justifyContent: 'flex-end',
   },
-  timeModalCard: {
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-    elevation: 14,
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 28,
   },
-  modalHeaderRow: {
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  modalBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 4.5,
-    borderRadius: 16,
-    gap: 5,
+  sheetEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 2,
   },
-  modalBadgeText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.6,
+  sheetTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    letterSpacing: -0.4,
   },
-  closeCircleBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timeModalTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 17,
-    lineHeight: 22,
-    marginBottom: 4,
-  },
-  timeModalSubtitle: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11.5,
-    lineHeight: 16,
-    marginBottom: 10,
-  },
-  modalDivider: {
-    height: 1,
-    marginBottom: 12,
-  },
-  timeOptionItem: {
+  timeOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 6,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   timeOptionText: {
-    fontSize: 13,
-  },
-  timeCheckCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 15,
   },
 });
 

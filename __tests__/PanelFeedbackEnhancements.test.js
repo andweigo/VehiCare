@@ -116,6 +116,9 @@ describe('VehiCare Panel Feedback Enhancements Verification', () => {
       expect(askCode).toContain('Vehicle Added Successfully');
       expect(askCode).toContain('actionResultModal');
       expect(askCode).toContain('<CustomModal');
+      expect(askCode.indexOf('const isPremium = Boolean')).toBeLessThan(
+        askCode.indexOf('const handleAddVehicle'),
+      );
     });
   });
 

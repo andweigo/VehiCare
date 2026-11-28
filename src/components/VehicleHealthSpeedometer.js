@@ -7,28 +7,50 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialIcons';
 import useVehicleHealth from '../hooks/useVehicleHealth';
+import { BRAND, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-// 240° horseshoe arc (-120° to +120°)
-const START_ANGLE = -120;
-const ARC_ANGLE = 240;
-const SCALE_STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
-const BAND_SEGMENTS = 41;
+// Precision 270° radial instrument arc (-135° to +135°)
+const START_ANGLE = -135;
+const ARC_ANGLE = 270;
+const SCALE_STEPS = [0, 20, 40, 60, 80, 100];
+const TOTAL_TICKS = 48;
 
-// Centered dial geometry with generous breathing room
-const DIAL_BOX_SIZE = 216;
+const DIAL_BOX_SIZE = 248;
 const DIAL_CENTER = DIAL_BOX_SIZE / 2;
-const OUTER_RING_SIZE = 168;
-const INNER_RING_SIZE = 128;
-const LABEL_RADIUS = 98;
+const OUTER_RING_SIZE = 202;
+const INNER_RING_SIZE = 144;
+const LABEL_RADIUS = 113;
+
+// Precomputed radial geometry — zero trig math during re-renders
+const SCALE_POSITIONS = SCALE_STEPS.map((num, idx) => {
+  const deg = START_ANGLE + (ARC_ANGLE / (SCALE_STEPS.length - 1)) * idx;
+  const rad = ((deg - 90) * Math.PI) / 180;
+  return {
+    num,
+    left: DIAL_CENTER + LABEL_RADIUS * Math.cos(rad) - 14,
+    top: DIAL_CENTER + LABEL_RADIUS * Math.sin(rad) - 8,
+  };
+});
+
+const TICK_DESCRIPTORS = Array.from({ length: TOTAL_TICKS + 1 }, (_, idx) => {
+  const tickAngle = START_ANGLE + (ARC_ANGLE / TOTAL_TICKS) * idx;
+  return {
+    idx,
+    fraction: idx / TOTAL_TICKS,
+    isMajor: idx % 8 === 0,
+    isMid: idx % 4 === 0 && idx % 8 !== 0,
+    transform: [{ rotate: `${tickAngle}deg` }],
+  };
+});
 
 const VehicleHealthSpeedometer = ({
   onPress,
   showDetailsLink = true,
   isInteractive = true,
   showHeader = true,
+  variant = 'open',
   containerStyle,
 }) => {
   const { theme } = useTheme();
@@ -39,93 +61,93 @@ const VehicleHealthSpeedometer = ({
     healthPercentage,
     healthStatus,
     healthData,
+    loading,
+    initialDiagnosticsLoaded,
   } = useVehicleHealth();
 
   const activeVehicleId = vehicleProfile?.id ?? vehicleProfile?.vehicle_id ?? null;
 
-  const score =
-    typeof healthPercentage === 'number' && Number.isFinite(healthPercentage)
-      ? Math.min(100, Math.max(0, Math.round(healthPercentage)))
-      : 94;
+  const hasScore =
+    typeof healthPercentage === 'number' && Number.isFinite(healthPercentage);
+  const isResolvingScore =
+    !hasScore && Boolean(loading || (vehicleProfile && !initialDiagnosticsLoaded));
 
-  // Live issue counts for the active vehicle
+  const score = hasScore
+    ? Math.min(100, Math.max(0, Math.round(healthPercentage)))
+    : null;
+
   const urgentCount = healthData?.urgentDiagnosticItems?.length || 0;
   const diagCount = healthData?.diagnosticItems?.length || 0;
   const preventiveCount = healthData?.preventiveItems?.length || 0;
 
-  // Animated sweep value (0 -> score)
-  const animValue = useRef(new Animated.Value(0)).current;
+  const animValue = useRef(new Animated.Value(hasScore ? score : 0)).current;
+  const lastVehicleIdRef = useRef(activeVehicleId);
 
   useEffect(() => {
-    animValue.setValue(0);
-    Animated.sequence([
-      Animated.timing(animValue, {
-        toValue: 100,
-        duration: 420,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(animValue, {
-        toValue: score,
-        duration: 380,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [score, activeVehicleId, animValue]);
+    const vehicleChanged = lastVehicleIdRef.current !== activeVehicleId;
+    lastVehicleIdRef.current = activeVehicleId;
 
-  const needleRotation = animValue.interpolate({
-    inputRange: [0, 100],
-    outputRange: [`${START_ANGLE}deg`, `${START_ANGLE + ARC_ANGLE}deg`],
-  });
+    if (!hasScore) {
+      if (vehicleChanged) {
+        animValue.setValue(0);
+      }
+      return;
+    }
 
-  // Progressive health color palette: the higher the vehicle health score, the better the color
-  // (decoupled from whether the badge says ATTENTION so higher health always updates the colors used)
+    if (vehicleChanged) {
+      animValue.setValue(0);
+    }
+
+    Animated.timing(animValue, {
+      toValue: score,
+      duration: 560,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [score, hasScore, activeVehicleId, animValue]);
+
+  const needleRotation = useMemo(
+    () =>
+      animValue.interpolate({
+        inputRange: [0, 100],
+        outputRange: [`${START_ANGLE}deg`, `${START_ANGLE + ARC_ANGLE}deg`],
+      }),
+    [animValue],
+  );
+
+  // Progressive score-driven palette
   const scorePalette = useMemo(() => {
-    if (score >= 90) {
+    if (!hasScore) {
       return {
-        color: '#10B981',
-        glowColor: 'rgba(16, 185, 129, 0.20)',
-        bgColor: 'rgba(16, 185, 129, 0.14)',
+        color: isDark ? 'rgba(255, 255, 255, 0.32)' : 'rgba(16, 16, 20, 0.28)',
+        glow: 'transparent',
       };
     }
-    if (score >= 80) {
+    if (score < 45) {
       return {
-        color: '#32D583',
-        glowColor: 'rgba(50, 213, 131, 0.18)',
-        bgColor: 'rgba(50, 213, 131, 0.14)',
+        color: BRAND,
+        glow: isDark ? 'rgba(255, 93, 46, 0.16)' : 'rgba(255, 93, 46, 0.12)',
       };
     }
-    if (score >= 70) {
+    if (score < 70) {
       return {
-        color: '#84CC16',
-        glowColor: 'rgba(132, 204, 22, 0.18)',
-        bgColor: 'rgba(132, 204, 22, 0.14)',
-      };
-    }
-    if (score >= 60) {
-      return {
-        color: '#F5B942',
-        glowColor: 'rgba(245, 185, 66, 0.18)',
-        bgColor: 'rgba(245, 185, 66, 0.14)',
-      };
-    }
-    if (score >= 40) {
-      return {
-        color: '#FF7337',
-        glowColor: 'rgba(255, 115, 55, 0.18)',
-        bgColor: 'rgba(255, 115, 55, 0.14)',
+        color: isDark ? '#F5B942' : '#D97706',
+        glow: isDark ? 'rgba(245, 185, 66, 0.15)' : 'rgba(217, 119, 6, 0.11)',
       };
     }
     return {
-      color: '#EF4444',
-      glowColor: 'rgba(239, 68, 68, 0.20)',
-      bgColor: 'rgba(239, 68, 68, 0.14)',
+      color: isDark ? STUDIO_LIME : '#16A34A',
+      glow: isDark ? 'rgba(200, 245, 80, 0.14)' : 'rgba(22, 163, 74, 0.10)',
     };
-  }, [score]);
+  }, [score, hasScore, isDark]);
 
-  // 4 Standard Dynamic Vehicle Health Badges: OPTIMAL, GOOD, ATTENTION, CRITICAL
   const statusInfo = useMemo(() => {
+    if (!hasScore || isResolvingScore) {
+      return {
+        summary: 'Syncing active vehicle health...',
+      };
+    }
+
     const code = String(healthStatus?.code || '').toUpperCase();
     const rawLabel = String(healthStatus?.label || '').toUpperCase();
 
@@ -134,18 +156,14 @@ const VehicleHealthSpeedometer = ({
       code === 'CRITICAL' ||
       rawLabel.includes('CRITICAL') ||
       rawLabel.includes('IMMEDIATE') ||
-      score < 40
+      score < 45
     ) {
+      const count = urgentCount || diagCount;
       return {
-        badge: 'CRITICAL',
-        color: scorePalette.color,
-        glowColor: scorePalette.glowColor,
-        bgColor: scorePalette.bgColor,
-        detailText: urgentCount > 0
-          ? `${urgentCount} critical issue${urgentCount === 1 ? '' : 's'} reported`
-          : diagCount > 0
-          ? `${diagCount} issue${diagCount === 1 ? '' : 's'} reported`
-          : 'Immediate inspection needed',
+        summary:
+          count > 0
+            ? `${count} critical check${count === 1 ? '' : 's'} pending`
+            : 'Immediate inspection recommended',
       };
     }
 
@@ -153,152 +171,99 @@ const VehicleHealthSpeedometer = ({
       diagCount > 0 ||
       code === 'ATTENTION' ||
       rawLabel.includes('ATTENTION') ||
-      score < 60
+      score < 70
     ) {
       return {
-        badge: 'ATTENTION',
-        color: scorePalette.color,
-        glowColor: scorePalette.glowColor,
-        bgColor: scorePalette.bgColor,
-        detailText: diagCount > 0
-          ? `${diagCount} issue${diagCount === 1 ? '' : 's'} reported`
-          : 'Inspection recommended',
+        summary:
+          diagCount > 0
+            ? `${diagCount} diagnostic follow-up${diagCount === 1 ? '' : 's'} open`
+            : 'Inspection recommended soon',
       };
     }
 
-    if (
-      code === 'DUE_SOON' ||
-      code === 'GOOD' ||
-      rawLabel.includes('DUE') ||
-      rawLabel.includes('GOOD') ||
-      score < 80
-    ) {
+    if (preventiveCount > 0 && score < 90) {
       return {
-        badge: 'GOOD',
-        color: scorePalette.color,
-        glowColor: scorePalette.glowColor,
-        bgColor: scorePalette.bgColor,
-        detailText: preventiveCount > 0
-          ? `${preventiveCount} task${preventiveCount === 1 ? '' : 's'} due soon`
-          : 'Maintenance due soon',
+        summary: `${preventiveCount} routine check${preventiveCount === 1 ? '' : 's'} coming up`,
       };
     }
 
     return {
-      badge: 'OPTIMAL',
-      color: scorePalette.color,
-      glowColor: scorePalette.glowColor,
-      bgColor: scorePalette.bgColor,
-      detailText: 'All systems checked',
+      summary: 'All vehicle systems operating normally',
     };
-  }, [score, urgentCount, diagCount, preventiveCount, healthStatus, scorePalette]);
+  }, [score, hasScore, isResolvingScore, urgentCount, diagCount, preventiveCount, healthStatus]);
 
-  const statusColor = statusInfo.color;
-  const statusBgColor = statusInfo.bgColor;
-  const statusLabel = statusInfo.badge;
-  const statusDetail = statusInfo.detailText;
+  const scaleLabelColor = isDark ? 'rgba(255,255,255,0.34)' : 'rgba(16,16,20,0.38)';
+  const unlitTickColor = isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(16, 16, 20, 0.11)';
+  const coreRingColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(16, 16, 20, 0.07)';
+  const coreSurface = isDark
+    ? variant === 'card'
+      ? '#141419'
+      : '#121216'
+    : '#FFFFFF';
+  const scoreFraction = hasScore ? score / 100 : -1;
 
   const canInteract = Boolean(isInteractive && onPress);
-  const CardContainer = canInteract ? TouchableOpacity : View;
-  const cardContainerProps = canInteract ? { activeOpacity: 0.88, onPress } : {};
+  const Wrapper = canInteract ? TouchableOpacity : View;
+  const wrapperProps = canInteract ? { activeOpacity: 0.88, onPress } : {};
+  const isCard = variant === 'card';
 
   return (
-    <CardContainer
+    <Wrapper
       style={[
-        styles.card,
-        {
-          backgroundColor: theme?.glassSurface || (isDark ? 'rgba(14, 18, 26, 0.94)' : '#12161F'),
-          borderColor: theme?.glassBorder || (isDark ? 'rgba(255, 255, 255, 0.12)' : '#262C3A'),
-        },
+        styles.root,
+        isCard && [styles.cardShell, { backgroundColor: theme.surface }],
         containerStyle,
       ]}
-      {...cardContainerProps}
+      {...wrapperProps}
     >
-      {/* Top Header Row */}
-      {showHeader && (
-        <View style={styles.topRow}>
-          <View style={styles.headerTextWrap}>
-            <Text style={styles.title}>Vehicle health</Text>
-            <Text style={styles.subtitle}>Real-time diagnostic condition</Text>
-          </View>
-
-          {canInteract && (
-            <Icon name="call-made" size={18} color="#6E6E73" />
-          )}
+      {showHeader ? (
+        <View style={styles.headerRow}>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Vehicle health</Text>
+          {canInteract && showDetailsLink ? (
+            <Text style={[styles.headerAction, { color: theme.textSecondary }]}>
+              Details →
+            </Text>
+          ) : null}
         </View>
-      )}
+      ) : null}
 
-      {/* Centered Speedometer Gauge */}
-      <View style={styles.gaugeWrapper}>
+      <View style={styles.gaugeWrap}>
         <View style={styles.dialBox}>
-          {/* Subtle Ambient Center Glow */}
+          {/* Ambient radial glow */}
           <View
             pointerEvents="none"
-            style={[
-              styles.ambientGlow,
-              { backgroundColor: scorePalette.glowColor },
-            ]}
+            style={[styles.ambientGlow, { backgroundColor: scorePalette.glow }]}
           />
 
-          {/* Outer Scale Numbers (0..100 in steps of 10) Positioned Trigonometrically */}
-          {SCALE_STEPS.map((num, idx) => {
-            const deg = START_ANGLE + (ARC_ANGLE / (SCALE_STEPS.length - 1)) * idx;
-            const rad = ((deg - 90) * Math.PI) / 180;
-            const x = DIAL_CENTER + LABEL_RADIUS * Math.cos(rad);
-            const y = DIAL_CENTER + LABEL_RADIUS * Math.sin(rad);
-            const isActiveStep = score >= num;
+          {/* Precomputed Scale Numbers */}
+          {SCALE_POSITIONS.map(pos => (
+            <View
+              key={`scale-${pos.num}`}
+              pointerEvents="none"
+              style={[styles.scaleLabelBox, { left: pos.left, top: pos.top }]}
+            >
+              <Text style={[styles.scaleLabel, { color: scaleLabelColor }]}>
+                {pos.num}
+              </Text>
+            </View>
+          ))}
 
+          {/* 49 Precision Radial Ticks */}
+          {TICK_DESCRIPTORS.map(tick => {
+            const lit = scoreFraction >= tick.fraction;
             return (
               <View
-                key={`scale-${num}`}
+                key={`tick-${tick.idx}`}
                 pointerEvents="none"
-                style={[
-                  styles.scaleNumberWrap,
-                  {
-                    left: x - 14,
-                    top: y - 9,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.scaleNumberText,
-                    isActiveStep && { color: '#F1F5F9', fontWeight: '600' },
-                  ]}
-                >
-                  {num}
-                </Text>
-              </View>
-            );
-          })}
-
-          {/* Illuminated Radial Band Between Outer & Inner Ring */}
-          {Array.from({ length: BAND_SEGMENTS }).map((_, idx) => {
-            const segAngle = START_ANGLE + (ARC_ANGLE / (BAND_SEGMENTS - 1)) * idx;
-            const segFraction = idx / (BAND_SEGMENTS - 1);
-            const isActive = score / 100 >= segFraction;
-            const isMajorSpoke = idx % 4 === 0;
-
-            return (
-              <View
-                key={`seg-${idx}`}
-                pointerEvents="none"
-                style={[
-                  styles.radialRayWrapper,
-                  {
-                    transform: [{ rotate: `${segAngle}deg` }],
-                  },
-                ]}
+                style={[styles.tickRay, { transform: tick.transform }]}
               >
                 <View
                   style={[
-                    styles.radialBandSlice,
-                    isMajorSpoke && styles.majorSpokeSlice,
+                    styles.tickBar,
+                    tick.isMid && styles.tickBarMid,
+                    tick.isMajor && styles.tickBarMajor,
                     {
-                      backgroundColor: isActive
-                        ? statusColor
-                        : 'rgba(148, 163, 184, 0.12)',
-                      opacity: isActive ? (isMajorSpoke ? 0.95 : 0.45) : 1,
+                      backgroundColor: lit ? scorePalette.color : unlitTickColor,
                     },
                   ]}
                 />
@@ -306,317 +271,214 @@ const VehicleHealthSpeedometer = ({
             );
           })}
 
-          {/* Outer Thin Arc Ring */}
-          <View style={styles.outerThinArcRing} pointerEvents="none" />
-
-          {/* Sweeping Glowing Needle */}
+          {/* Animated Indicator Pointer & Glow Pip */}
           <Animated.View
             pointerEvents="none"
-            style={[
-              styles.needleAnchor,
-              {
-                transform: [{ rotate: needleRotation }],
-              },
-            ]}
+            style={[styles.needleAnchor, { transform: [{ rotate: needleRotation }] }]}
           >
-            <View style={styles.needleBody}>
-              <View
-                style={[
-                  styles.needleTip,
-                  {
-                    backgroundColor: statusColor,
-                    shadowColor: statusColor,
-                  },
-                ]}
-              />
+            <View style={styles.needleTipWrap}>
+              <View style={[styles.needlePip, { backgroundColor: scorePalette.color }]} />
+              <View style={[styles.needleTip, { backgroundColor: scorePalette.color }]} />
             </View>
           </Animated.View>
 
-          {/* Crisp White Inner Ring & Perfectly Centered Readout */}
-          <View style={styles.innerWhiteRing}>
-            <Text style={styles.healthModeLabel}>Health status</Text>
+          {/* Precision Sculpted Center Dial (Clean readout — no inner status badge) */}
+          <View
+            style={[
+              styles.centerCore,
+              {
+                backgroundColor: coreSurface,
+                borderColor: coreRingColor,
+                shadowColor: isDark ? '#000000' : '#101014',
+                shadowOpacity: isDark ? 0.35 : 0.08,
+              },
+            ]}
+          >
+            <Text style={[styles.centerEyebrow, { color: theme.textSecondary }]}>
+              HEALTH SCORE
+            </Text>
             <View style={styles.scoreRow}>
-              <Text style={styles.centerGiantScore}>{score}</Text>
-              <Text style={styles.centerPercentSign}>%</Text>
+              <Text style={[styles.scoreValue, { color: theme.text }]}>
+                {hasScore ? score : '--'}
+              </Text>
+              {hasScore ? (
+                <Text style={[styles.scorePct, { color: scorePalette.color }]}>%</Text>
+              ) : null}
             </View>
           </View>
         </View>
       </View>
 
-      {/* Clean Bottom Status Strip */}
-      <View style={styles.bottomStrip}>
-        <View style={styles.statusBadgeWrap}>
-          <View
-            style={[
-              styles.bottomBadge,
-              {
-                backgroundColor: statusBgColor,
-                borderColor: statusColor,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.statusDot,
-                {
-                  backgroundColor: statusColor,
-                },
-              ]}
-            />
-            <Text
-              style={[
-                styles.statusText,
-                {
-                  color: statusColor,
-                },
-              ]}
-            >
-              {statusLabel}
-            </Text>
-          </View>
-
-          <Text style={styles.bulletDivider}>·</Text>
-
-          <Text style={styles.statusSubtext} numberOfLines={1}>
-            {statusDetail}
-          </Text>
-        </View>
-
-        {showDetailsLink && (
-          <Text style={styles.viewDetailsText}>View details</Text>
-        )}
+      <View style={styles.summaryRow}>
+        <Text
+          style={[
+            styles.summaryText,
+            { color: hasScore ? scorePalette.color : theme.textSecondary },
+          ]}
+          numberOfLines={1}
+        >
+          {statusInfo.summary}
+        </Text>
       </View>
-    </CardContainer>
+    </Wrapper>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 6,
-    marginBottom: 20,
+  root: {
+    width: '100%',
+    paddingVertical: 4,
+    marginBottom: 8,
   },
-  topRow: {
+  cardShell: {
+    borderRadius: 24,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     marginBottom: 4,
   },
-  headerTextWrap: {
-    flex: 1,
-    paddingRight: 10,
+  headerTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
+    letterSpacing: -0.1,
   },
-  title: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
+  headerAction: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
   },
-  subtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11.5,
-    color: '#8E8E93',
-    marginTop: 2,
-  },
-
-  // Perfectly Centered Speedometer Container
-  gaugeWrapper: {
+  gaugeWrap: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    marginTop: 2,
   },
   dialBox: {
     width: DIAL_BOX_SIZE,
-    height: DIAL_BOX_SIZE,
+    height: 214,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   ambientGlow: {
     position: 'absolute',
-    width: OUTER_RING_SIZE + 8,
-    height: OUTER_RING_SIZE + 8,
-    borderRadius: (OUTER_RING_SIZE + 8) / 2,
-    opacity: 0.25,
+    width: 174,
+    height: 174,
+    borderRadius: 87,
+    top: 37,
   },
-  scaleNumberWrap: {
+  scaleLabelBox: {
     position: 'absolute',
     width: 28,
-    height: 18,
+    height: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scaleNumberText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 10,
-    color: '#64748B',
+  scaleLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 9.5,
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
-  radialRayWrapper: {
+  tickRay: {
     position: 'absolute',
     width: OUTER_RING_SIZE,
     height: OUTER_RING_SIZE,
+    top: (DIAL_BOX_SIZE - OUTER_RING_SIZE) / 2,
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
-  radialBandSlice: {
-    width: 3,
-    height: 18,
-    borderRadius: 1.5,
+  tickBar: {
+    width: 1.8,
+    height: 8,
+    borderRadius: 1,
+    marginTop: 5,
   },
-  majorSpokeSlice: {
+  tickBarMid: {
     width: 2,
-    height: 20,
+    height: 11,
+    marginTop: 2,
   },
-  outerThinArcRing: {
-    position: 'absolute',
-    width: OUTER_RING_SIZE,
-    height: OUTER_RING_SIZE,
-    borderRadius: OUTER_RING_SIZE / 2,
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.20)',
-    borderBottomColor: 'transparent',
+  tickBarMajor: {
+    width: 2.8,
+    height: 15,
+    borderRadius: 1.4,
+    marginTop: 0,
   },
   needleAnchor: {
     position: 'absolute',
     width: OUTER_RING_SIZE,
     height: OUTER_RING_SIZE,
+    top: (DIAL_BOX_SIZE - OUTER_RING_SIZE) / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  needleBody: {
+  needleTipWrap: {
     position: 'absolute',
-    top: 1,
+    top: -4,
     alignItems: 'center',
   },
-  needleTip: {
-    width: 3.5,
-    height: 21,
-    borderRadius: 2,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.95,
-    shadowRadius: 7,
-    elevation: 5,
+  needlePip: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginBottom: 2,
   },
-  innerWhiteRing: {
+  needleTip: {
+    width: 3,
+    height: 15,
+    borderRadius: 1.5,
+  },
+  centerCore: {
+    position: 'absolute',
+    top: (DIAL_BOX_SIZE - INNER_RING_SIZE) / 2,
     width: INNER_RING_SIZE,
     height: INNER_RING_SIZE,
     borderRadius: INNER_RING_SIZE / 2,
-    backgroundColor: '#0B0F17',
-    borderWidth: 1.8,
-    borderColor: 'rgba(255, 255, 255, 0.88)',
-    borderBottomColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 18,
+    elevation: 6,
   },
-  healthModeLabel: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 9.5,
-    color: '#8A99AD',
-  },
-  healthModeSelectorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  modeTriangle: {
-    fontSize: 7,
-    color: '#E2E8F0',
-    marginHorizontal: 4,
-  },
-  healthModeValue: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9.5,
-    letterSpacing: 0.7,
+  centerEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 8.5,
+    letterSpacing: 1.2,
+    marginBottom: 2,
   },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'center',
-    marginTop: 2,
   },
-  centerGiantScore: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 42,
-    lineHeight: 46,
-    color: '#FFFFFF',
-    letterSpacing: -1,
+  scoreValue: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 44,
+    lineHeight: 48,
+    letterSpacing: -1.6,
+    fontVariant: ['tabular-nums'],
   },
-  centerPercentSign: {
-    fontFamily: 'Outfit-Bold',
+  scorePct: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 16,
-    color: '#94A3B8',
     marginLeft: 2,
   },
-  centerUnitLabel: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-    color: '#94A3B8',
-    marginTop: -1,
-  },
-
-  // Bottom Status Strip
-  bottomStrip: {
+  summaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 12,
+    justifyContent: 'center',
     marginTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
   },
-  statusBadgeWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    paddingRight: 8,
-  },
-  bottomBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 0.8,
-  },
-  statusDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    marginRight: 5,
-  },
-  statusText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9.5,
-    letterSpacing: 0.5,
-  },
-  bulletDivider: {
-    marginHorizontal: 6,
-    fontSize: 11,
-    color: '#8E8E93',
-  },
-  statusSubtext: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: '#8E8E93',
-    flexShrink: 1,
-  },
-  viewDetailsText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 11,
-    color: '#8E8E93',
+  summaryText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12.5,
   },
 });
 
-export default VehicleHealthSpeedometer;
+export default React.memo(VehicleHealthSpeedometer);

@@ -15,14 +15,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import apiClient from '../api/apiClient';
+import RevMascot from '../components/RevMascot';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
+import {
+  BRAND,
+  STUDIO_INK_DARK,
+  STUDIO_LIME,
+  STUDIO_PAPER,
+} from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const FEEDBACK_CATEGORIES = [
-  { id: 'general', label: 'General Feedback', icon: 'chat' },
+  { id: 'general', label: 'General', icon: 'chat' },
   { id: 'feature', label: 'Feature Request', icon: 'auto-awesome' },
-  { id: 'accuracy', label: 'AI Accuracy', icon: 'psychology' },
-  { id: 'usability', label: 'App Usability', icon: 'touch-app' },
+  { id: 'accuracy', label: 'Revy Accuracy', icon: 'psychology' },
+  { id: 'usability', label: 'Usability', icon: 'touch-app' },
   { id: 'performance', label: 'Performance', icon: 'speed' },
   { id: 'other', label: 'Other', icon: 'more-horiz' },
 ];
@@ -31,6 +39,7 @@ const STORAGE_KEY = '@vehicare_feedback_submissions';
 
 const SendFeedbackScreen = ({ navigation }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { user } = useAuth();
 
   const [category, setCategory] = useState('general');
@@ -41,6 +50,10 @@ const SendFeedbackScreen = ({ navigation }) => {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
+
+  const activePillBg = isDark ? STUDIO_PAPER : STUDIO_INK_DARK;
+  const activePillText = isDark ? STUDIO_INK_DARK : '#FFFFFF';
+  const inputBg = isDark ? '#16161B' : '#F3F4F6';
 
   const handleSubmit = async () => {
     setErrorMessage(null);
@@ -72,14 +85,12 @@ const SendFeedbackScreen = ({ navigation }) => {
     };
 
     try {
-      // 1. Attempt to sync with backend endpoint
       try {
         await apiClient.post('/feedback', feedbackPayload);
       } catch {
         // Keep an offline copy when the backend cannot be reached.
       }
 
-      // 2. Persist to local AsyncStorage for durability
       const existing = await AsyncStorage.getItem(STORAGE_KEY);
       const parsed = existing ? JSON.parse(existing) : [];
       parsed.unshift(feedbackPayload);
@@ -108,26 +119,8 @@ const SendFeedbackScreen = ({ navigation }) => {
       edges={['top', 'bottom']}
       style={[styles.container, { backgroundColor: theme.background }]}
     >
-      {/* HEADER */}
-      <View style={[styles.header, { borderBottomColor: theme.border }]}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.75}
-        >
-          <Icon name="arrow-back" size={20} color={theme.text} />
-        </TouchableOpacity>
-
-        <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerEyebrow, { color: theme.accent }]}>SUPPORT</Text>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Send Feedback</Text>
-        </View>
-
-        <View style={styles.headerPlaceholder} />
-      </View>
-
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
@@ -135,62 +128,66 @@ const SendFeedbackScreen = ({ navigation }) => {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          {submitted ? (
-            /* SUCCESS CONFIRMATION STATE */
-            <View style={[styles.successCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={[styles.successIconWrap, { backgroundColor: 'rgba(50, 213, 131, 0.12)' }]}>
-                <Icon name="check-circle" size={48} color="#32D583" />
-              </View>
+          <SplitScreenHeader
+            eyebrow="SUPPORT"
+            titleTop="Send"
+            titleBottom="Feedback"
+            onBack={() => navigation.goBack()}
+          />
 
+          {submitted ? (
+            <View style={styles.successWrap}>
+              <RevMascot pose="clear" size={118} />
+
+              <Text style={[styles.successEyebrow, { color: STUDIO_LIME }]}>
+                RECEIVED
+              </Text>
               <Text style={[styles.successTitle, { color: theme.text }]}>
-                Thank You for Your Feedback!
+                Thanks for sharing
               </Text>
 
               <Text style={[styles.successMessage, { color: theme.textSecondary }]}>
-                Your insights help us continuously refine VehiCare's AI diagnostics,
-                maintenance tracking, and user experience.
+                Your notes help us sharpen Revy's diagnostics, maintenance tracking,
+                and everyday garage experience.
               </Text>
 
               <View style={styles.successActions}>
                 <TouchableOpacity
-                  style={[styles.primaryButton, { backgroundColor: theme.accent }]}
+                  style={styles.primaryPill}
                   activeOpacity={0.85}
                   onPress={() => navigation.goBack()}
                 >
-                  <Text style={styles.primaryButtonText}>Done</Text>
+                  <Text style={styles.primaryPillText}>Done</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.secondaryButton, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
+                  style={[styles.secondaryPill, { backgroundColor: inputBg }]}
                   activeOpacity={0.8}
                   onPress={handleReset}
                 >
-                  <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
+                  <Text style={[styles.secondaryPillText, { color: theme.text }]}>
                     Send Another Response
                   </Text>
                 </TouchableOpacity>
               </View>
             </View>
           ) : (
-            /* FEEDBACK FORM */
             <>
               <Text style={[styles.formIntro, { color: theme.textSecondary }]}>
-                Have a suggestion or thought on how we can improve VehiCare? We'd love to hear from you.
+                Have an idea or thought on how we can improve VehiCare? We'd love to hear it.
               </Text>
 
               {errorMessage ? (
-                <View style={[styles.errorBox, { backgroundColor: 'rgba(239, 68, 68, 0.10)', borderColor: '#EF4444' }]}>
-                  <Icon name="error-outline" size={18} color="#EF4444" style={{ marginRight: 8 }} />
-                  <Text style={[styles.errorText, { color: '#EF4444' }]}>
-                    {errorMessage}
-                  </Text>
+                <View style={[styles.errorStrip, { backgroundColor: 'rgba(239, 68, 68, 0.08)' }]}>
+                  <Icon name="error-outline" size={17} color="#EF4444" style={styles.errorIcon} />
+                  <Text style={styles.errorText}>{errorMessage}</Text>
                 </View>
               ) : null}
 
-              {/* 1. CATEGORY */}
+              {/* CATEGORY */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  Feedback Category
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  CATEGORY
                 </Text>
 
                 <View style={styles.categoryGrid}>
@@ -200,25 +197,24 @@ const SendFeedbackScreen = ({ navigation }) => {
                       <TouchableOpacity
                         key={cat.id}
                         style={[
-                          styles.categoryChip,
+                          styles.categoryPill,
                           {
-                            backgroundColor: isSelected ? theme.accentSoft : theme.surface,
-                            borderColor: isSelected ? theme.accent : theme.border,
+                            backgroundColor: isSelected ? activePillBg : inputBg,
                           },
                         ]}
-                        activeOpacity={0.75}
+                        activeOpacity={0.8}
                         onPress={() => setCategory(cat.id)}
                       >
                         <Icon
                           name={cat.icon}
-                          size={16}
-                          color={isSelected ? theme.accent : theme.textSecondary}
-                          style={{ marginRight: 6 }}
+                          size={15}
+                          color={isSelected ? activePillText : theme.textSecondary}
+                          style={styles.pillIcon}
                         />
                         <Text
                           style={[
-                            styles.categoryChipText,
-                            { color: isSelected ? theme.accent : theme.text },
+                            styles.categoryPillText,
+                            { color: isSelected ? activePillText : theme.text },
                           ]}
                         >
                           {cat.label}
@@ -229,60 +225,63 @@ const SendFeedbackScreen = ({ navigation }) => {
                 </View>
               </View>
 
-              {/* 2. RATING */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  How would you rate your experience?
+              {/* RATING */}
+              <View style={[styles.fieldGroup, styles.ratingBlock, { borderColor: theme.border }]}>
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  EXPERIENCE
                 </Text>
 
                 <View style={styles.ratingRow}>
-                  {[1, 2, 3, 4, 5].map(star => (
-                    <TouchableOpacity
-                      key={star}
-                      activeOpacity={0.7}
-                      onPress={() => setRating(star)}
-                      style={styles.starTouch}
-                    >
-                      <Icon
-                        name={star <= rating ? 'star' : 'star-border'}
-                        size={32}
-                        color={star <= rating ? '#F59E0B' : theme.textSecondary}
-                      />
-                    </TouchableOpacity>
-                  ))}
-                  <Text style={[styles.ratingLabel, { color: theme.textSecondary }]}>
-                    {rating === 5 ? 'Excellent' : rating === 4 ? 'Good' : rating === 3 ? 'Average' : rating === 2 ? 'Needs Work' : 'Poor'}
+                  <View style={styles.starsWrap}>
+                    {[1, 2, 3, 4, 5].map(star => (
+                      <TouchableOpacity
+                        key={star}
+                        activeOpacity={0.7}
+                        onPress={() => setRating(star)}
+                        style={styles.starTouch}
+                      >
+                        <Icon
+                          name={star <= rating ? 'star' : 'star-border'}
+                          size={30}
+                          color={star <= rating ? BRAND : theme.textSecondary}
+                        />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <Text style={[styles.ratingLabel, { color: theme.text }]}>
+                    {rating === 5
+                      ? 'Excellent'
+                      : rating === 4
+                      ? 'Good'
+                      : rating === 3
+                      ? 'Average'
+                      : rating === 2
+                      ? 'Needs work'
+                      : 'Poor'}
                   </Text>
                 </View>
               </View>
 
-              {/* 3. SUBJECT */}
+              {/* SUBJECT */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  Subject *
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  SUBJECT *
                 </Text>
                 <TextInput
                   value={subject}
                   onChangeText={setSubject}
                   placeholder="e.g. Diagnostic accuracy for motorcycles"
                   placeholderTextColor={theme.textSecondary}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      color: theme.text,
-                    },
-                  ]}
+                  style={[styles.input, { backgroundColor: inputBg, color: theme.text }]}
                   maxLength={100}
                 />
               </View>
 
-              {/* 4. MESSAGE */}
+              {/* MESSAGE */}
               <View style={styles.fieldGroup}>
                 <View style={styles.labelRow}>
-                  <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                    Your Message *
+                  <Text style={[styles.sectionEyebrow, { color: theme.textSecondary, marginBottom: 0 }]}>
+                    YOUR MESSAGE *
                   </Text>
                   <Text style={[styles.charCount, { color: theme.textSecondary }]}>
                     {message.length} / 1000
@@ -291,27 +290,20 @@ const SendFeedbackScreen = ({ navigation }) => {
                 <TextInput
                   value={message}
                   onChangeText={setMessage}
-                  placeholder="Tell us what you liked or how we can make VehiCare better for your vehicles..."
+                  placeholder="Tell us what worked well or how we can make VehiCare better..."
                   placeholderTextColor={theme.textSecondary}
                   multiline
                   numberOfLines={5}
                   textAlignVertical="top"
-                  style={[
-                    styles.textArea,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      color: theme.text,
-                    },
-                  ]}
+                  style={[styles.textArea, { backgroundColor: inputBg, color: theme.text }]}
                   maxLength={1000}
                 />
               </View>
 
-              {/* 5. EMAIL (OPTIONAL / CONTACT) */}
+              {/* EMAIL */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  Contact Email (Optional)
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  CONTACT EMAIL (OPTIONAL)
                 </Text>
                 <TextInput
                   value={email}
@@ -320,36 +312,23 @@ const SendFeedbackScreen = ({ navigation }) => {
                   placeholderTextColor={theme.textSecondary}
                   keyboardType="email-address"
                   autoCapitalize="none"
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      color: theme.text,
-                    },
-                  ]}
+                  style={[styles.input, { backgroundColor: inputBg, color: theme.text }]}
                 />
               </View>
 
-              {/* SUBMIT BUTTON */}
+              {/* SUBMIT */}
               <TouchableOpacity
-                style={[
-                  styles.submitButton,
-                  {
-                    backgroundColor: theme.accent,
-                    opacity: submitting ? 0.7 : 1,
-                  },
-                ]}
+                style={[styles.primaryPill, { opacity: submitting ? 0.7 : 1, marginTop: 8 }]}
                 activeOpacity={0.85}
                 onPress={handleSubmit}
                 disabled={submitting}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <ActivityIndicator color={STUDIO_INK_DARK} size="small" />
                 ) : (
                   <>
-                    <Icon name="send" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-                    <Text style={styles.submitButtonText}>Submit Feedback</Text>
+                    <Icon name="send" size={17} color={STUDIO_INK_DARK} style={styles.btnIcon} />
+                    <Text style={styles.primaryPillText}>Submit Feedback</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -365,202 +344,173 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleWrap: {
-    alignItems: 'center',
-  },
-  headerEyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-    letterSpacing: 0.8,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-  },
-  headerPlaceholder: {
-    width: 40,
+  flex: {
+    flex: 1,
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 44,
   },
   formIntro: {
     fontSize: 14,
-    lineHeight: 20,
-    fontFamily: 'Inter-Regular',
-    marginBottom: 18,
+    lineHeight: 21,
+    fontFamily: 'Inter_18pt-Regular',
+    marginBottom: 22,
   },
-  errorBox: {
+  errorStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    marginBottom: 16,
+    borderLeftWidth: 2,
+    borderLeftColor: '#EF4444',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    marginBottom: 18,
+  },
+  errorIcon: {
+    marginRight: 8,
   },
   errorText: {
     flex: 1,
     fontSize: 13,
-    fontFamily: 'Inter-Medium',
+    lineHeight: 18,
+    color: '#EF4444',
+    fontFamily: 'Inter_18pt-Medium',
   },
   fieldGroup: {
-    marginBottom: 18,
+    marginBottom: 22,
   },
-  fieldLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-    marginBottom: 8,
+  sectionEyebrow: {
+    fontSize: 11,
+    letterSpacing: 1.4,
+    fontFamily: 'Inter_18pt-SemiBold',
+    marginBottom: 10,
   },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   charCount: {
     fontSize: 12,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
   },
   categoryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  categoryChip: {
+  categoryPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 999,
   },
-  categoryChipText: {
+  pillIcon: {
+    marginRight: 6,
+  },
+  categoryPillText: {
     fontSize: 13,
-    fontWeight: '600',
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
+  },
+  ratingBlock: {
+    paddingVertical: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   ratingRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  starsWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
-    marginTop: 4,
   },
   starTouch: {
     padding: 2,
   },
   ratingLabel: {
-    marginLeft: 10,
     fontSize: 13,
-    fontWeight: '600',
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
   },
   input: {
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    height: 52,
+    borderRadius: 16,
+    paddingHorizontal: 16,
     fontSize: 14,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
   },
   textArea: {
-    minHeight: 120,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    minHeight: 124,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     fontSize: 14,
-    fontFamily: 'Inter-Regular',
+    lineHeight: 20,
+    fontFamily: 'Inter_18pt-Regular',
   },
-  submitButton: {
+  primaryPill: {
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: BRAND,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 50,
-    borderRadius: 14,
-    marginTop: 10,
+    width: '100%',
   },
-  submitButtonText: {
-    color: '#FFFFFF',
+  btnIcon: {
+    marginRight: 8,
+  },
+  primaryPillText: {
+    color: STUDIO_INK_DARK,
     fontSize: 15,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
   },
-  successCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 24,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  successIconWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  secondaryPill: {
+    height: 52,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    width: '100%',
+  },
+  secondaryPillText: {
+    fontSize: 14,
+    fontFamily: 'Inter_18pt-SemiBold',
+  },
+  successWrap: {
+    alignItems: 'center',
+    paddingTop: 24,
+    paddingBottom: 20,
+  },
+  successEyebrow: {
+    fontSize: 11,
+    letterSpacing: 1.8,
+    fontFamily: 'Inter_18pt-Bold',
+    marginTop: 14,
+    marginBottom: 6,
   },
   successTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
+    fontSize: 26,
+    fontFamily: 'Inter_24pt-Bold',
+    letterSpacing: -0.5,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   successMessage: {
     fontSize: 14,
     lineHeight: 21,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: 28,
+    paddingHorizontal: 12,
   },
   successActions: {
     width: '100%',
     gap: 10,
-  },
-  primaryButton: {
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-  },
-  secondaryButton: {
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Outfit-SemiBold',
   },
 });
 

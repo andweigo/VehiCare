@@ -1,32 +1,42 @@
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
-    Animated,
-    Modal,
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  Animated,
+  Modal,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialIcons';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
+import RevMascot from './RevMascot';
 
-const LOGO_SOURCE = require('../assets/logo.png');
 const WINDOW_HEIGHT = 700;
 
-const DiagnosisLimitModal = ({ visible, onClose, onCreateAccount, onSignIn, onMaybeLater }) => {
+const DiagnosisLimitModal = ({
+  visible,
+  onClose,
+  onCreateAccount,
+  onSignIn,
+  onMaybeLater,
+}) => {
+  const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
+  const accent = theme?.accent || BRAND;
   const slideY = useRef(new Animated.Value(WINDOW_HEIGHT)).current;
 
   useEffect(() => {
     if (visible) {
       Animated.timing(slideY, {
         toValue: 0,
-        duration: 260,
+        duration: 240,
         useNativeDriver: true,
       }).start();
     }
   }, [visible, slideY]);
 
-  const hide = callback => {
+  const hide = (callback) => {
     Animated.timing(slideY, {
       toValue: WINDOW_HEIGHT,
       duration: 180,
@@ -42,32 +52,73 @@ const DiagnosisLimitModal = ({ visible, onClose, onCreateAccount, onSignIn, onMa
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={() => hide(onClose)}>
+      onRequestClose={() => hide(onClose)}
+    >
       <View style={styles.backdrop}>
-        <TouchableOpacity style={styles.backdropTouchable} activeOpacity={1} onPress={() => hide(onClose)} />
+        <TouchableOpacity
+          style={styles.backdropTouchable}
+          activeOpacity={1}
+          onPress={() => hide(onClose)}
+        />
 
-        <Animated.View style={[styles.sheet, { transform: [{ translateY: slideY }] }]}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: isDark ? '#141419' : '#FFFFFF',
+              borderTopColor: theme.border,
+              transform: [{ translateY: slideY }],
+            },
+          ]}
+        >
           <SafeAreaView style={styles.content}>
-            <View style={styles.topMarker} />
-            <View style={styles.iconWrapper}>
-              <Icon name="insights" size={32} color="#F63B05" />
-            </View>
-            <Text style={styles.title}>You've used your 5 free diagnoses</Text>
-            <Text style={styles.subtitle}>
-              You've already seen what VehiCare can do.
-              Create a free account to keep your diagnostic history and get more personalized vehicle assistance.
+            <View
+              style={[
+                styles.topMarker,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(16,16,20,0.14)' },
+              ]}
+            />
+
+            <RevMascot pose="alert" size={76} style={styles.mascot} />
+
+            <Text style={[styles.eyebrow, { color: theme.muted }]}>
+              GUEST LIMIT REACHED
             </Text>
 
-            <TouchableOpacity style={styles.primaryButton} activeOpacity={0.85} onPress={onCreateAccount}>
+            <Text style={[styles.title, { color: theme.text }]}>
+              You've used 5 guest diagnoses
+            </Text>
+
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              Create a free account to keep your vehicle history and unlock 20 monthly Revy consultations.
+            </Text>
+
+            <TouchableOpacity
+              style={[styles.primaryButton, { backgroundColor: accent }]}
+              activeOpacity={0.86}
+              onPress={onCreateAccount}
+            >
               <Text style={styles.primaryButtonText}>Create Free Account</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.secondaryButton} activeOpacity={0.85} onPress={onSignIn}>
-              <Text style={styles.secondaryButtonText}>Sign In</Text>
+            <TouchableOpacity
+              style={[styles.secondaryButton, { backgroundColor: theme.subtleFill }]}
+              activeOpacity={0.82}
+              onPress={onSignIn}
+            >
+              <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
+                Sign In
+              </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.maybeLaterButton} activeOpacity={0.85} onPress={onMaybeLater || onClose}>
-              <Text style={styles.maybeLaterText}>Maybe Later</Text>
+            <TouchableOpacity
+              style={styles.maybeLaterButton}
+              activeOpacity={0.78}
+              onPress={onMaybeLater || onClose}
+            >
+              <Text style={[styles.maybeLaterText, { color: theme.textSecondary }]}>
+                Maybe later
+              </Text>
             </TouchableOpacity>
           </SafeAreaView>
         </Animated.View>
@@ -79,7 +130,7 @@ const DiagnosisLimitModal = ({ visible, onClose, onCreateAccount, onSignIn, onMa
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.62)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     justifyContent: 'flex-end',
   },
   backdropTouchable: {
@@ -87,84 +138,79 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%',
-    backgroundColor: '#0A0A0A',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingBottom: 22,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 24,
     overflow: 'hidden',
   },
   content: {
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingTop: 18,
+    paddingTop: 12,
   },
   topMarker: {
-    width: 48,
+    width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#4D4D4D',
     marginBottom: 18,
   },
-  iconWrapper: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    backgroundColor: 'rgba(246, 59, 5, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 18,
+  mascot: {
+    marginBottom: 10,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+    marginBottom: 6,
   },
   title: {
-    fontFamily: 'Outfit-ExtraBold',
-    color: '#FFFFFF',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 22,
+    letterSpacing: -0.5,
     textAlign: 'center',
-    marginBottom: 14,
+    marginBottom: 8,
   },
   subtitle: {
-    fontFamily: 'Inter-Regular',
-    color: '#D3B8AE',
-    fontSize: 14,
-    lineHeight: 22,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
     textAlign: 'center',
-    marginBottom: 26,
+    marginBottom: 24,
+    paddingHorizontal: 6,
   },
   primaryButton: {
     width: '100%',
-    backgroundColor: '#F63B05',
-    borderRadius: 16,
-    paddingVertical: 16,
+    height: 52,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   primaryButtonText: {
-    fontFamily: 'Outfit-SemiBold',
-    color: '#FFFFFF',
-    fontSize: 15,
+    fontFamily: 'Inter_18pt-Bold',
+    color: STUDIO_INK_DARK,
+    fontSize: 14.5,
+    letterSpacing: -0.2,
   },
   secondaryButton: {
     width: '100%',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#F63B05',
-    paddingVertical: 16,
+    height: 48,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   secondaryButtonText: {
-    fontFamily: 'Outfit-SemiBold',
-    color: '#F63B05',
-    fontSize: 15,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
   maybeLaterButton: {
-    paddingVertical: 14,
+    paddingVertical: 10,
   },
   maybeLaterText: {
-    fontFamily: 'Inter-Regular',
-    color: '#B5B5B5',
-    fontSize: 14,
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13.5,
   },
 });
 

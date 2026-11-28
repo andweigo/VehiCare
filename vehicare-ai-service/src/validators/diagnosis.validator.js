@@ -123,6 +123,8 @@ export const diagnosisInputSchema = z.object({
   diagnosis: z.object({
 
     symptoms: z.string().max(2000),
+    root_symptom: z.string().max(2000).optional(),
+    analysis_depth: z.enum(['quick', 'balanced', 'deep']).optional().default('balanced'),
     input_type: z.enum(['text', 'image', 'voice', 'video', 'audio']).optional().default('text'),
     media_base64: z.string().optional().nullable(),
     media_mime: z.string().optional(),

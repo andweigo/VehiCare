@@ -9,6 +9,7 @@ import {
 import Feather from 'react-native-vector-icons/Feather';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useAIUsage } from '../context/AIUsageContext';
+import { BRAND, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import AIUsageDonut from './AIUsageDonut';
 
@@ -26,14 +27,14 @@ const formatShortDate = (isoString) => {
   }
 };
 
-const AIUsageCard = ({
+const AIUsageCard = React.memo(({
   onPress,
   onViewDetails,
-  onUpgrade,
   style,
   testID = 'ai-usage-card',
 }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { usage, loading, error, refreshUsage, openDetailsModal } = useAIUsage();
 
   const handlePress = () => {
@@ -49,83 +50,70 @@ const AIUsageCard = ({
   const plan = usage?.plan || 'free';
   const isGuest = plan === 'guest';
   const isPremium = plan === 'premium';
-  const limit = typeof usage?.limit === 'number' ? usage.limit : (isPremium ? 100 : isGuest ? 5 : 20);
+  const limit =
+    typeof usage?.limit === 'number'
+      ? usage.limit
+      : isPremium
+      ? 100
+      : isGuest
+      ? 5
+      : 20;
   const used = typeof usage?.used === 'number' ? usage.used : 0;
-  const remaining = typeof usage?.remaining === 'number' ? usage.remaining : Math.max(0, limit - used);
+  const remaining =
+    typeof usage?.remaining === 'number'
+      ? usage.remaining
+      : Math.max(0, limit - used);
   const exhausted = Boolean(usage?.exhausted || remaining <= 0 || used >= limit);
 
-  const planBadgeText = isPremium ? 'Premium Plan' : isGuest ? 'Guest Mode' : 'Free Plan';
-  const planBadgeColor = isPremium ? '#F59E0B' : '#F5501C';
-
+  const planLabel = isPremium ? 'PREMIUM' : isGuest ? 'GUEST' : 'FREE';
   const resetShortDate = formatShortDate(usage?.reset_at);
   const summaryText = exhausted
     ? isGuest
-      ? '0 left — guest allowance used'
-      : `0 left — resets ${resetShortDate || 'next month'}`
-    : isGuest
-    ? `${remaining} guest consultation${remaining === 1 ? '' : 's'} remaining`
-    : `${remaining} consultation${remaining === 1 ? '' : 's'} left this month`;
+      ? '0 left · guest limit reached'
+      : `0 left · resets ${resetShortDate || 'next month'}`
+    : `${remaining} consultation${remaining === 1 ? '' : 's'} left`;
 
   const sublineText = isGuest
-    ? '5 total consultations allowance'
+    ? '5 guest consultations total'
     : resetShortDate
-    ? `Monthly quota • Resets ${resetShortDate}`
-    : 'Monthly quota • Resets 1st of month';
+    ? `Resets ${resetShortDate}`
+    : 'Resets on the 1st of next month';
 
-  const isDark = theme?.name === 'dark';
-  const cardBg = theme?.glassSurface || (isDark ? 'rgba(20, 21, 25, 0.90)' : '#18181B');
-  const cardBorder = exhausted
-    ? '#F5501C'
-    : (theme?.glassBorder || (isDark ? 'rgba(255, 255, 255, 0.14)' : '#2E2F35'));
+  const accent = theme?.accent || BRAND;
+  const surfaceBg = theme?.surface || '#16161B';
 
-  // Loading skeleton / placeholder
   if (loading && !usage?.limit) {
     return (
       <View
         testID="ai-usage-card-loading"
-        style={[
-          styles.card,
-          {
-            backgroundColor: cardBg,
-            borderColor: cardBorder,
-          },
-          style,
-        ]}
+        style={[styles.card, { backgroundColor: surfaceBg }, style]}
       >
         <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color="#F5501C" />
-          <Text style={[styles.loadingText, { color: '#8E8E93' }]}>
-            Loading AI consultation quota...
+          <ActivityIndicator size="small" color={accent} />
+          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+            Syncing Revy quota...
           </Text>
         </View>
       </View>
     );
   }
 
-  // Error fallback state
   if (error && !usage?.limit) {
     return (
       <View
         testID="ai-usage-card-error"
-        style={[
-          styles.card,
-          {
-            backgroundColor: cardBg,
-            borderColor: cardBorder,
-          },
-          style,
-        ]}
+        style={[styles.card, { backgroundColor: surfaceBg }, style]}
       >
         <View style={styles.errorRow}>
-          <Feather name="alert-circle" size={20} color="#F5501C" />
-          <Text style={[styles.errorText, { color: '#8E8E93' }]}>
-            Unable to sync AI quota
+          <Feather name="alert-circle" size={18} color={accent} />
+          <Text style={[styles.errorText, { color: theme.textSecondary }]}>
+            Unable to sync quota
           </Text>
           <TouchableOpacity
-            style={[styles.retryButton, { borderColor: '#F5501C' }]}
+            style={[styles.retryButton, { backgroundColor: theme.subtleFill }]}
             onPress={() => refreshUsage()}
           >
-            <Text style={[styles.retryText, { color: '#F5501C' }]}>Retry</Text>
+            <Text style={[styles.retryText, { color: theme.text }]}>Retry</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -135,83 +123,48 @@ const AIUsageCard = ({
   return (
     <TouchableOpacity
       testID={testID}
-      style={[
-        styles.card,
-        {
-          backgroundColor: cardBg,
-          borderColor: cardBorder,
-        },
-        style,
-      ]}
-      activeOpacity={0.88}
+      style={[styles.card, { backgroundColor: surfaceBg }, style]}
+      activeOpacity={0.86}
       onPress={handlePress}
     >
-      {/* Top Header Row */}
-      <View style={styles.cardHeader}>
-        <View style={styles.headerLeft}>
-          <View style={[styles.sparkDot, { backgroundColor: '#F5501C' }]} />
-          <Text style={[styles.cardTag, { color: '#8E8E93' }]}>
-            AI CONSULTATION USAGE
-          </Text>
-        </View>
-
-        <View style={[styles.planBadge, { backgroundColor: planBadgeColor + '18', borderColor: planBadgeColor + '40' }]}>
-          <Text style={[styles.planBadgeText, { color: planBadgeColor }]}>
-            {planBadgeText}
-          </Text>
-        </View>
-      </View>
-
-      {/* Main Content: Donut + Details */}
       <View style={styles.bodyRow}>
-        <View style={styles.donutContainer}>
-          <AIUsageDonut
-            used={used}
-            limit={limit}
-            size={76}
-            strokeWidth={7}
-            isExhausted={exhausted}
-            activeColor="#F5501C"
-            trackColor="rgba(255, 255, 255, 0.12)"
-            textColor="#FFFFFF"
-            exhaustedColor="#F5501C"
-            testID="dashboard-donut-ring"
-          />
-        </View>
+        <AIUsageDonut
+          used={used}
+          limit={limit}
+          size={66}
+          strokeWidth={6}
+          isExhausted={exhausted}
+          activeColor={exhausted ? '#EF4444' : isDark ? STUDIO_LIME : accent}
+          trackColor={theme.subtleFill}
+          textColor={theme.text}
+          exhaustedColor="#EF4444"
+          testID="dashboard-donut-ring"
+        />
 
         <View style={styles.textDetails}>
+          <Text style={[styles.eyebrow, { color: theme.muted }]}>
+            REVY · {planLabel}
+          </Text>
           <Text
             style={[
               styles.summaryTitle,
-              { color: exhausted ? '#F5501C' : '#FFFFFF' },
+              { color: exhausted ? '#EF4444' : theme.text },
             ]}
             numberOfLines={1}
-            adjustsFontSizeToFit
           >
             {summaryText}
           </Text>
-
           <Text
-            style={[styles.subline, { color: '#8E8E93' }]}
+            style={[styles.subline, { color: theme.textSecondary }]}
             numberOfLines={1}
           >
             {sublineText}
           </Text>
-
-          <View style={styles.actionRow}>
-            <Text style={[styles.viewDetailsText, { color: '#F5501C' }]}>
-              View details
-            </Text>
-            <MaterialIcons
-              name="chevron-right"
-              size={18}
-              color="#F5501C"
-            />
-          </View>
         </View>
+
+        <MaterialIcons name="chevron-right" size={20} color={theme.muted} />
       </View>
 
-      {/* Visually hidden container preserving test IDs for automated suites without duplicating charts */}
       <View style={styles.hiddenTestContainer} testID="ai-usage-progress-bar">
         <View
           testID="ai-usage-progress-fill"
@@ -219,164 +172,81 @@ const AIUsageCard = ({
             styles.progressBarFill,
             {
               width: `${Math.min(100, Math.max(used > 0 ? 3 : 0, Math.round(limit > 0 ? (used / limit) * 100 : 0)))}%`,
-              backgroundColor: exhausted ? '#F5501C' : (used / limit >= 0.8 ? '#F59E0B' : (theme.accent || '#F5501C')),
+              backgroundColor: exhausted ? '#EF4444' : accent,
             },
           ]}
         />
       </View>
     </TouchableOpacity>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.32,
-    shadowRadius: 14,
-    elevation: 5,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     marginBottom: 14,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  sparkDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  cardTag: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    fontFamily: 'Inter-SemiBold',
-    textTransform: 'uppercase',
-  },
-  planBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  planBadgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    fontFamily: 'Inter-SemiBold',
-    letterSpacing: 0.3,
   },
   bodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-  },
-  donutContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
+    gap: 15,
   },
   textDetails: {
     flex: 1,
-    justifyContent: 'center',
+    minWidth: 0,
   },
-  summaryTitle: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    fontFamily: 'Outfit-Bold',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
-    lineHeight: 19,
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1,
     marginBottom: 3,
   },
+  summaryTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15.5,
+    letterSpacing: -0.25,
+    marginBottom: 2,
+  },
   subline: {
-    fontSize: 11,
-    fontFamily: 'Inter-Regular',
-    color: '#8E8E93',
-    lineHeight: 15,
-    marginBottom: 8,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  viewDetailsText: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
-    fontWeight: '700',
-    fontFamily: 'Inter-SemiBold',
   },
   loadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
+    paddingVertical: 10,
     gap: 10,
   },
   loadingText: {
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 13,
-    fontFamily: 'Inter-Medium',
   },
   errorRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    paddingVertical: 4,
+    gap: 10,
   },
   errorText: {
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 13,
-    fontFamily: 'Inter-Medium',
     flex: 1,
-    marginLeft: 8,
   },
   retryButton: {
     paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
   retryText: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
-    fontWeight: '600',
-    fontFamily: 'Inter-SemiBold',
-  },
-  progressBarWrapper: {
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  progressBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-    width: '100%',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 3,
-  },
-  progressBarMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  progressCountText: {
-    fontSize: 10,
-    fontFamily: 'Inter-Medium',
-  },
-  progressPercentText: {
-    fontSize: 10,
-    fontFamily: 'Inter-SemiBold',
-    fontWeight: '700',
   },
   hiddenTestContainer: {
     height: 0,

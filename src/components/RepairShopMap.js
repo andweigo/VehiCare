@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useTheme } from '../theme/ThemeContext';
 
-const BRAND = '#F63B05';
+const BRAND = '#FF5D2E';
 const TILE_SIZE = 256;
 
 // Mercator Projection Math
@@ -667,7 +667,7 @@ const RepairShopMap = ({
     >
       <SafeAreaView
         edges={['top', 'bottom']}
-        style={[styles.expandedModal, { backgroundColor: theme.background || '#0A0A0A' }]}
+        style={[styles.expandedModal, { backgroundColor: theme.background || '#0D0D10' }]}
       >
         {mapContent}
       </SafeAreaView>
@@ -720,7 +720,7 @@ const styles = StyleSheet.create({
     maxWidth: 180,
   },
   selectedPinCalloutText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 10,
     color: '#FFFFFF',
   },
@@ -907,7 +907,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255,255,255,0.1)',
   },
   shopPickerRowSelected: {
-    backgroundColor: 'rgba(246, 59, 5, 0.18)',
+    backgroundColor: 'rgba(255, 93, 46, 0.18)',
   },
   shopPickerName: {
     color: '#FFFFFF',
@@ -987,7 +987,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   locationCardName: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13,
     marginTop: 2,
   },
@@ -1002,7 +1002,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   useThisLocationText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 11.5,
     color: '#FFFFFF',
   },

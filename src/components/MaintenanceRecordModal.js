@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,15 +13,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
+import { BRAND, STUDIO_INK_DARK, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const toDateInput = value => {
+const toDateInput = (value) => {
   if (!value) return '';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
 };
 
-const isValidDateInput = value => {
+const isValidDateInput = (value) => {
   if (!value) return true;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -36,6 +38,7 @@ const MaintenanceRecordModal = ({
   onSaved,
 }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -59,7 +62,7 @@ const MaintenanceRecordModal = ({
       return;
     }
     if (!isValidDateInput(dueDate)) {
-      setError('Enter a valid date using YYYY-MM-DD, or leave it blank.');
+      setError('Use YYYY-MM-DD for the date, or leave it blank.');
       return;
     }
     if (!vehicleId) {
@@ -77,9 +80,10 @@ const MaintenanceRecordModal = ({
         service_type: record?.service_type || 'General Inspection',
         status,
         due_date: dueDate ? `${dueDate}T00:00:00.000Z` : null,
-        performed_at: status === 'completed'
-          ? (record?.performed_at || new Date().toISOString())
-          : null,
+        performed_at:
+          status === 'completed'
+            ? record?.performed_at || new Date().toISOString()
+            : null,
       };
       const result = record?.id
         ? await vehicleApi.updateMaintenanceRecord(record.id, payload)
@@ -87,85 +91,178 @@ const MaintenanceRecordModal = ({
       onSaved?.(result?.data || result);
       onClose?.();
     } catch (saveError) {
-      setError(saveError?.response?.data?.message || 'Could not save this maintenance record. Check your connection and try again.');
+      setError(
+        saveError?.response?.data?.message ||
+          'Could not save this maintenance record. Please try again.',
+      );
     } finally {
       setSaving(false);
     }
   };
 
+  const activePillBg = isDark ? STUDIO_PAPER : '#101014';
+  const activePillInk = isDark ? STUDIO_INK_DARK : '#FFFFFF';
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={styles.backdrop}>
-        <SafeAreaView style={[styles.sheet, { backgroundColor: theme.surface || '#161616', borderColor: theme.border }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <SafeAreaView
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: isDark ? '#141419' : '#FFFFFF',
+              borderTopColor: theme.border,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.dragHandle,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(255,255,255,0.16)'
+                  : 'rgba(16,16,20,0.14)',
+              },
+            ]}
+          />
+
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.eyebrow, { color: theme.accent }]}>MAINTENANCE</Text>
+              <Text style={[styles.eyebrow, { color: theme.muted }]}>
+                MAINTENANCE LOG
+              </Text>
               <Text style={[styles.heading, { color: theme.text }]}>
-                {record ? 'Edit maintenance' : status === 'pending' ? 'Schedule maintenance' : 'Log completed service'}
+                {record
+                  ? 'Edit entry'
+                  : status === 'pending'
+                  ? 'Schedule service'
+                  : 'Log service'}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityLabel="Close maintenance form">
-              <Icon name="close" size={22} color={theme.textSecondary} />
+            <TouchableOpacity
+              style={[styles.closeBtn, { backgroundColor: theme.subtleFill }]}
+              onPress={onClose}
+              hitSlop={10}
+              accessibilityLabel="Close maintenance form"
+            >
+              <Icon name="close" size={18} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-            <Text style={[styles.label, { color: theme.text }]}>Task or service</Text>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.content}
+          >
+            <Text style={[styles.label, { color: theme.muted }]}>
+              TASK OR SERVICE
+            </Text>
             <TextInput
               value={title}
               onChangeText={setTitle}
-              placeholder="e.g. Oil change"
-              placeholderTextColor={theme.placeholder || '#888'}
-              style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
+              placeholder="e.g. Engine oil change"
+              placeholderTextColor={theme.placeholder}
+              style={[
+                styles.input,
+                { color: theme.text, backgroundColor: theme.surface },
+              ]}
               maxLength={255}
               accessibilityLabel="Maintenance task or service name"
             />
 
-            <Text style={[styles.label, { color: theme.text }]}>Status</Text>
-            <View style={styles.statusRow}>
+            <Text style={[styles.label, { color: theme.muted }]}>STATUS</Text>
+            <View
+              style={[styles.statusTrack, { backgroundColor: theme.surface }]}
+            >
               {[
                 { value: 'pending', label: 'Scheduled' },
                 { value: 'completed', label: 'Completed' },
-              ].map(option => (
-                <TouchableOpacity
-                  key={option.value}
-                  style={[styles.statusOption, { borderColor: status === option.value ? theme.accent : theme.border, backgroundColor: status === option.value ? theme.accentSoft : theme.background }]}
-                  onPress={() => setStatus(option.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: status === option.value }}
-                >
-                  <Text style={{ color: status === option.value ? theme.accent : theme.textSecondary, fontWeight: '600' }}>{option.label}</Text>
-                </TouchableOpacity>
-              ))}
+              ].map((option) => {
+                const selected = status === option.value;
+                return (
+                  <TouchableOpacity
+                    key={option.value}
+                    style={[
+                      styles.statusOption,
+                      selected && { backgroundColor: activePillBg },
+                    ]}
+                    onPress={() => setStatus(option.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                  >
+                    <Text
+                      style={[
+                        styles.statusOptionText,
+                        { color: selected ? activePillInk : theme.textSecondary },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            <Text style={[styles.label, { color: theme.text }]}>Due date (optional)</Text>
+            <Text style={[styles.label, { color: theme.muted }]}>
+              DUE DATE (OPTIONAL)
+            </Text>
             <TextInput
               value={dueDate}
               onChangeText={setDueDate}
               placeholder="YYYY-MM-DD"
-              placeholderTextColor={theme.placeholder || '#888'}
-              style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
+              placeholderTextColor={theme.placeholder}
+              style={[
+                styles.input,
+                { color: theme.text, backgroundColor: theme.surface },
+              ]}
               keyboardType="numbers-and-punctuation"
               maxLength={10}
               accessibilityLabel="Maintenance due date"
             />
 
-            <Text style={[styles.label, { color: theme.text }]}>Notes (optional)</Text>
+            <Text style={[styles.label, { color: theme.muted }]}>
+              NOTES (OPTIONAL)
+            </Text>
             <TextInput
               value={description}
               onChangeText={setDescription}
-              placeholder="Add service details or a reminder note"
-              placeholderTextColor={theme.placeholder || '#888'}
-              style={[styles.input, styles.notesInput, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
+              placeholder="Parts used, mileage, or shop notes"
+              placeholderTextColor={theme.placeholder}
+              style={[
+                styles.input,
+                styles.notesInput,
+                { color: theme.text, backgroundColor: theme.surface },
+              ]}
               multiline
               maxLength={2000}
               accessibilityLabel="Maintenance notes"
             />
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
-            <TouchableOpacity style={[styles.saveButton, { backgroundColor: theme.accent }]} onPress={save} disabled={saving} activeOpacity={0.85}>
-              {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveText}>{record ? 'Save changes' : status === 'pending' ? 'Schedule task' : 'Save service record'}</Text>}
+
+            <TouchableOpacity
+              style={[styles.saveButton, { backgroundColor: BRAND }]}
+              onPress={save}
+              disabled={saving}
+              activeOpacity={0.86}
+            >
+              {saving ? (
+                <ActivityIndicator color={STUDIO_INK_DARK} />
+              ) : (
+                <Text style={styles.saveText}>
+                  {record
+                    ? 'Save changes'
+                    : status === 'pending'
+                    ? 'Schedule task'
+                    : 'Save record'}
+                </Text>
+              )}
             </TouchableOpacity>
           </ScrollView>
         </SafeAreaView>
@@ -175,20 +272,108 @@ const MaintenanceRecordModal = ({
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.64)' },
-  sheet: { maxHeight: '92%', borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, overflow: 'hidden' },
-  header: { minHeight: 70, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1 },
-  eyebrow: { fontSize: 10, letterSpacing: 1, fontWeight: '700' },
-  heading: { fontSize: 19, fontWeight: '700', marginTop: 3 },
-  content: { padding: 20, paddingBottom: 30 },
-  label: { marginBottom: 7, marginTop: 12, fontSize: 13, fontWeight: '600' },
-  input: { minHeight: 46, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 14 },
-  notesInput: { minHeight: 84, paddingTop: 12, textAlignVertical: 'top' },
-  statusRow: { flexDirection: 'row', gap: 10 },
-  statusOption: { minHeight: 42, borderWidth: 1, borderRadius: 11, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  error: { color: '#EF4444', fontSize: 13, marginTop: 12 },
-  saveButton: { minHeight: 48, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
-  saveText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  backdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+  },
+  sheet: {
+    maxHeight: '90%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    overflow: 'hidden',
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 2,
+  },
+  heading: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    letterSpacing: -0.4,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 32,
+  },
+  label: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1,
+    marginBottom: 7,
+    marginTop: 14,
+  },
+  input: {
+    minHeight: 48,
+    borderRadius: 16,
+    paddingHorizontal: 15,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14.5,
+  },
+  notesInput: {
+    minHeight: 88,
+    paddingTop: 13,
+    textAlignVertical: 'top',
+  },
+  statusTrack: {
+    flexDirection: 'row',
+    borderRadius: 999,
+    padding: 4,
+  },
+  statusOption: {
+    flex: 1,
+    height: 38,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusOptionText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
+  },
+  error: {
+    color: '#EF4444',
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13,
+    marginTop: 12,
+  },
+  saveButton: {
+    height: 52,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 22,
+  },
+  saveText: {
+    color: STUDIO_INK_DARK,
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
+  },
 });
 
 export default MaintenanceRecordModal;

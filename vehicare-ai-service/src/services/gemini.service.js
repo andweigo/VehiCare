@@ -568,6 +568,7 @@ export const callGemini = async (params, client = null) => {
     requestId,
     requestType = 'diagnostic',
     inputType = 'text',
+    analysisDepth = 'balanced',
     startTime = Date.now(),
     totalBudgetMs: explicitBudgetMs,
     clientSignal = null,
@@ -583,9 +584,12 @@ export const callGemini = async (params, client = null) => {
     : config.gemini.fallbackModel;
 
   const requestDeadline = startTime + totalBudgetMs;
-  const maxOutputTokens = isConversation
+  const baseMaxTokens = isConversation
     ? (config.gemini.maxOutputTokens?.conversation || 1024)
     : (config.gemini.maxOutputTokens?.diagnostic || 2048);
+  const normalizedDepth = String(analysisDepth || 'balanced').toLowerCase();
+  const depthMultiplier = normalizedDepth === 'quick' ? 0.65 : normalizedDepth === 'deep' ? 1.5 : 1;
+  const maxOutputTokens = Math.min(4096, Math.max(512, Math.round(baseMaxTokens * depthMultiplier)));
 
   const media = mediaBase64
     ? validateAndDecodeMedia(

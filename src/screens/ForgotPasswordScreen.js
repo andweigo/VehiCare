@@ -16,7 +16,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { sendOtp } from '../api/authApi';
 import CustomToast from '../components/CustomToast';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { formatApiMessage } from './OtpVerificationScreen';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const ForgotPasswordScreen = ({ navigation }) => {
@@ -149,20 +151,6 @@ const ForgotPasswordScreen = ({ navigation }) => {
       />
       <CustomToast toast={toast} onHide={hideToast} />
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-        activeOpacity={0.7}
-      >
-        <Ionicons
-          name="arrow-back"
-          size={21}
-          color={theme.text}
-        />
-      </TouchableOpacity>
-
-      <Text style={[styles.logo, { color: theme.text }]}>VehiCare</Text>
-
       <KeyboardAvoidingView
         style={styles.flexOne}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -172,27 +160,26 @@ const ForgotPasswordScreen = ({ navigation }) => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.text }]}>Forgot password</Text>
-            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-              Enter your email to receive a 6-digit verification code.
-            </Text>
-          </View>
+          <SplitScreenHeader
+            onBack={() => navigation.goBack()}
+            topLabel="Forgot"
+            bottomLabel="password"
+          />
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Enter your email to receive a 6-digit verification code.
+          </Text>
 
           <View style={styles.inputGroup}>
-            <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Email</Text>
+            <Text style={[styles.inputLabel, { color: theme.muted }]}>EMAIL</Text>
             <View
               style={[
                 styles.inputWrapper,
-                {
-                  backgroundColor: theme.surfaceAlt,
-                  borderColor: theme.border,
-                },
+                { backgroundColor: theme.surface },
               ]}
             >
               <Ionicons
                 name="mail-outline"
-                size={19}
+                size={18}
                 color={theme.textSecondary}
                 style={styles.inputIcon}
               />
@@ -200,7 +187,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
                 style={[styles.input, { color: theme.text }]}
                 value={email}
                 onChangeText={setEmail}
-                placeholder="Enter your email"
+                placeholder="name@example.com"
                 placeholderTextColor={theme.placeholder}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -213,15 +200,15 @@ const ForgotPasswordScreen = ({ navigation }) => {
           <TouchableOpacity
             style={[
               styles.button,
-              { backgroundColor: theme.accent },
+              { backgroundColor: BRAND },
               loading && styles.buttonDisabled,
             ]}
-            activeOpacity={0.85}
+            activeOpacity={0.86}
             onPress={handleSendCode}
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={STUDIO_INK_DARK} />
             ) : (
               <Text style={styles.buttonText}>Send Verification Code</Text>
             )}
@@ -234,7 +221,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
           >
             <Text style={[styles.footer, { color: theme.textSecondary }]}>
               Remember your password?{' '}
-              <Text style={[styles.orange, { color: theme.accent }]}>Sign In</Text>
+              <Text style={[styles.orange, { color: BRAND }]}>Sign In</Text>
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -260,48 +247,36 @@ const styles = StyleSheet.create({
   logo: {
     alignSelf: 'center',
     marginTop: -38,
-    fontFamily: 'Outfit-ExtraBold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 18,
     letterSpacing: -0.3,
   },
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 48,
+    paddingHorizontal: 22,
     paddingBottom: 28,
   },
-  header: {
-    marginBottom: 30,
-  },
-  title: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -0.8,
-  },
   subtitle: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 14,
     lineHeight: 21,
-    marginTop: 8,
+    marginBottom: 28,
   },
   inputGroup: {
-    marginBottom: 20,
+    marginBottom: 22,
   },
   inputLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
     marginBottom: 8,
-    letterSpacing: 0.2,
+    letterSpacing: 1,
   },
   inputWrapper: {
-    height: 56,
-    borderRadius: 15,
-    borderWidth: 1,
+    height: 54,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 15,
+    paddingLeft: 16,
   },
   inputIcon: {
     marginRight: 10,
@@ -311,38 +286,37 @@ const styles = StyleSheet.create({
     height: '100%',
     paddingHorizontal: 2,
     paddingVertical: 0,
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14.5,
   },
   button: {
     height: 54,
-    borderRadius: 15,
+    borderRadius: 999,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 4,
   },
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
   buttonText: {
-    color: '#FFFFFF',
-    fontFamily: 'Inter-SemiBold',
+    color: STUDIO_INK_DARK,
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 15,
-    letterSpacing: 0.2,
   },
   footerContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 28,
+    marginTop: 26,
   },
   footer: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
   },
   orange: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
 });
 

@@ -17,28 +17,36 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
+import CharacterAvatarPicker from '../components/CharacterAvatarPicker';
 import ConfirmSignOutModal from '../components/ConfirmSignOutModal';
 import LanguageSelectorModal from '../components/LanguageSelectorModal';
 import PasswordSecurityCard from '../components/PasswordSecurityCard';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
+import { useAIUsage } from '../context/AIUsageContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
+  DEFAULT_CHARACTER_AVATAR,
+  getDefaultCharacterSource,
   PROFILE_PHOTO_PICKER_OPTIONS,
+  resolveProfileImageSource,
   resolveProfilePhoto,
   toPersistablePhoto,
 } from '../utils/profilePhoto';
 
-const ORANGE = '#F5501C';
+const ORANGE = BRAND;
 
 const ProfileScreen = ({ navigation }) => {
   const { theme, themeName, setThemeName, toggleTheme } = useTheme();
   const isDark = themeName === 'dark';
   const { openSidebar } = useSidebar();
   const { user, logout, updateProfile, refreshUser } = useAuth();
+  const { usage } = useAIUsage();
   const { language } = useLanguage();
   const { vehicles } = useVehicle();
 
@@ -76,12 +84,12 @@ const ProfileScreen = ({ navigation }) => {
   }, [navigation]);
 
   const isGuest = !user;
-  const plan = user?.subscription_plan || 'premium';
+  const plan = user?.subscription_plan || 'free';
   const isPremium = plan === 'premium';
   const vehicleLimit = user?.vehicle_limit ?? (isPremium ? 5 : 1);
 
   const nonArchivedVehicles = (vehicles || []).filter(v => !v.isArchived);
-  const activeVehicleCount = nonArchivedVehicles.length > 0 ? nonArchivedVehicles.length : 3;
+  const activeVehicleCount = nonArchivedVehicles.length;
 
   const profilePhoto = resolveProfilePhoto(user);
   const [photoLoadFailed, setPhotoLoadFailed] = useState(false);
@@ -90,16 +98,24 @@ const ProfileScreen = ({ navigation }) => {
     setPhotoLoadFailed(false);
   }, [profilePhoto]);
 
-  const showProfilePhoto = Boolean(profilePhoto) && !photoLoadFailed;
+  const profileAvatarSource = photoLoadFailed
+    ? getDefaultCharacterSource(user)
+    : resolveProfileImageSource(user, { fallbackToCharacter: true });
+
+  const editAvatarPreviewSource = resolveProfileImageSource(
+    editPhotoURL || user || DEFAULT_CHARACTER_AVATAR,
+    { fallbackToCharacter: true },
+  );
 
   const displayName =
     user?.displayName ||
     user?.name ||
-    'Test';
+    user?.full_name ||
+    'Guest Rider';
 
   const email =
     user?.email ||
-    'weigo599@gmail.com';
+    'Sign in to sync your garage';
 
   const initial =
     displayName
@@ -185,10 +201,10 @@ const ProfileScreen = ({ navigation }) => {
         edges={['top']}
         style={[
           styles.container,
-          { backgroundColor: isDark ? '#0A0A0A' : theme.background },
+          { backgroundColor: isDark ? '#0D0D10' : theme.background },
         ]}
       >
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0A0A0A' : theme.background} />
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0D0D10' : theme.background} />
         <SkeletonLoader variant="profile" />
       </SafeAreaView>
     );
@@ -199,19 +215,20 @@ const ProfileScreen = ({ navigation }) => {
       edges={['top']}
       style={[
         styles.container,
-        { backgroundColor: isDark ? '#0A0A0A' : theme.background },
+        { backgroundColor: theme.background },
       ]}
     >
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0A0A0A' : theme.background} />
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
 
-      {/* EDIT MODAL */}
+      {/* EDIT MODAL — Studio Bottom Sheet */}
       <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
+        statusBarTranslucent
         visible={editModalVisible}
         onRequestClose={() => setEditModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={styles.sheetOverlay}>
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
@@ -219,29 +236,25 @@ const ProfileScreen = ({ navigation }) => {
           />
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.keyboardWrap}
+            style={styles.sheetKeyboardWrap}
           >
             <View
               style={[
-                styles.modalContainer,
-                {
-                  backgroundColor: isDark ? '#16161A' : '#FFFFFF',
-                  borderColor: isDark ? '#232328' : '#E2E8F0',
-                },
+                styles.sheetContainer,
+                { backgroundColor: isDark ? '#141419' : '#FFFFFF' },
               ]}
             >
+              <View
+                style={[
+                  styles.sheetGrabber,
+                  { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(16,16,20,0.14)' },
+                ]}
+              />
+
               <View style={styles.modalHeaderRow}>
-                <View
-                  style={[
-                    styles.modalBadgePill,
-                    { backgroundColor: 'rgba(245, 80, 28, 0.15)' },
-                  ]}
-                >
-                  <Icon name="edit" size={13} color={ORANGE} />
-                  <Text style={[styles.modalBadgeText, { color: ORANGE }]}>
-                    EDIT PROFILE
-                  </Text>
-                </View>
+                <Text style={[styles.sheetEyebrow, { color: ORANGE }]}>
+                  EDIT PROFILE
+                </Text>
 
                 <TouchableOpacity
                   onPress={() => setEditModalVisible(false)}
@@ -249,63 +262,59 @@ const ProfileScreen = ({ navigation }) => {
                   activeOpacity={0.7}
                   style={[
                     styles.closeCircleBtn,
-                    { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
+                    { backgroundColor: isDark ? '#222228' : '#F1F5F9' },
                   ]}
                 >
-                  <Icon name="close" size={16} color={isDark ? '#A1A1AA' : '#64748B'} />
+                  <Icon name="close" size={16} color={theme.textSecondary} />
                 </TouchableOpacity>
               </View>
 
-              <Text style={[styles.modalTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>Edit Profile</Text>
-              <Text style={[styles.modalSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                Update your name and profile picture from your gallery.
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Edit Profile</Text>
+              <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
+                Update your name or pick a VehiCare character avatar.
               </Text>
 
-              <View style={[styles.modalDivider, { backgroundColor: isDark ? '#232328' : '#F1F5F9' }]} />
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={{ maxHeight: 420 }}
+                keyboardShouldPersistTaps="handled"
+              >
+                <View style={styles.editPreviewRow}>
+                  <Image
+                    source={editAvatarPreviewSource}
+                    style={styles.editAvatarPreview}
+                    resizeMode="cover"
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Display Name</Text>
+                    <TextInput
+                      value={editName}
+                      onChangeText={setEditName}
+                      placeholder="Your display name"
+                      placeholderTextColor={theme.muted}
+                      style={[
+                        styles.modalInput,
+                        {
+                          backgroundColor: isDark ? '#1E1E24' : '#F3F4F6',
+                          color: theme.text,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
 
-              <View style={styles.modalField}>
-                <Text style={[styles.modalLabel, { color: isDark ? '#FFFFFF' : theme.text }]}>Display Name</Text>
-                <TextInput
-                  value={editName}
-                  onChangeText={setEditName}
-                  placeholder="Your display name"
-                  placeholderTextColor={isDark ? '#8E8E93' : theme.textSecondary}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: isDark ? '#202025' : theme.surfaceAlt,
-                      color: isDark ? '#FFFFFF' : theme.text,
-                      borderColor: isDark ? '#2C2C35' : theme.border,
-                    },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.modalField}>
-                <Text style={[styles.modalLabel, { color: isDark ? '#FFFFFF' : theme.text }]}>Profile Photo</Text>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={handlePickPhoto}
-                  style={[
-                    styles.photoPicker,
-                    {
-                      backgroundColor: isDark ? '#202025' : theme.surfaceAlt,
-                      borderColor: isDark ? '#2C2C35' : theme.border,
-                    },
-                  ]}
-                >
-                  {editPhotoURL ? (
-                    <Image source={{ uri: editPhotoURL }} style={styles.photoPreview} />
-                  ) : (
-                    <View style={styles.photoPlaceholder}>
-                      <Icon name="photo-camera" size={22} color={isDark ? '#8E8E93' : theme.textSecondary} />
-                      <Text style={[styles.photoPlaceholderText, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                        Tap to select an image
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
+                <View style={styles.modalField}>
+                  <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>
+                    Choose Your Character
+                  </Text>
+                  <CharacterAvatarPicker
+                    selectedUri={editPhotoURL}
+                    onSelect={avatarId => setEditPhotoURL(avatarId)}
+                    onPickGallery={handlePickPhoto}
+                    compact
+                  />
+                </View>
+              </ScrollView>
 
               <View style={styles.modalActions}>
                 <TouchableOpacity
@@ -313,13 +322,10 @@ const ProfileScreen = ({ navigation }) => {
                   onPress={() => setEditModalVisible(false)}
                   style={[
                     styles.modalCancelBtn,
-                    {
-                      borderColor: isDark ? '#2C2C35' : theme.border,
-                      backgroundColor: isDark ? '#1C1C1E' : '#F8FAFC',
-                    },
+                    { backgroundColor: isDark ? '#1E1E24' : '#F3F4F6' },
                   ]}
                 >
-                  <Text style={[styles.modalCancelBtnText, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
+                  <Text style={[styles.modalCancelBtnText, { color: theme.textSecondary }]}>
                     Cancel
                   </Text>
                 </TouchableOpacity>
@@ -350,15 +356,15 @@ const ProfileScreen = ({ navigation }) => {
         onClose={() => setLanguageModalVisible(false)}
       />
 
-      {/* Appearance Theme Selector Modal */}
+      {/* Appearance Theme Selector Modal — Studio Bottom Sheet */}
       <Modal
         visible={appearanceModalVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         statusBarTranslucent
         onRequestClose={() => setAppearanceModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={styles.sheetOverlay}>
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
@@ -366,25 +372,21 @@ const ProfileScreen = ({ navigation }) => {
           />
           <View
             style={[
-              styles.themeModalCard,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#232328' : theme.border,
-              },
+              styles.sheetContainer,
+              { backgroundColor: isDark ? '#141419' : '#FFFFFF' },
             ]}
           >
+            <View
+              style={[
+                styles.sheetGrabber,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(16,16,20,0.14)' },
+              ]}
+            />
+
             <View style={styles.modalHeaderRow}>
-              <View
-                style={[
-                  styles.modalBadgePill,
-                  { backgroundColor: 'rgba(245, 80, 28, 0.15)' },
-                ]}
-              >
-                <Icon name="palette" size={13} color={ORANGE} />
-                <Text style={[styles.modalBadgeText, { color: ORANGE }]}>
-                  APPEARANCE
-                </Text>
-              </View>
+              <Text style={[styles.sheetEyebrow, { color: ORANGE }]}>
+                APPEARANCE
+              </Text>
 
               <TouchableOpacity
                 onPress={() => setAppearanceModalVisible(false)}
@@ -392,34 +394,32 @@ const ProfileScreen = ({ navigation }) => {
                 activeOpacity={0.7}
                 style={[
                   styles.closeCircleBtn,
-                  { backgroundColor: isDark ? '#222226' : '#F1F5F9' },
+                  { backgroundColor: isDark ? '#222228' : '#F1F5F9' },
                 ]}
               >
-                <Icon name="close" size={16} color={isDark ? '#A1A1AA' : '#64748B'} />
+                <Icon name="close" size={16} color={theme.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.modalTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
               Theme Preference
             </Text>
-            <Text style={[styles.modalSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
+            <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
               Choose how VehiCare should look on your device.
             </Text>
-
-            <View style={[styles.modalDivider, { backgroundColor: isDark ? '#232328' : '#F1F5F9' }]} />
 
             <View style={styles.themeOptionsContainer}>
               {[
                 {
                   id: 'dark',
                   label: 'Dark mode',
-                  desc: 'High contrast dark appearance',
+                  desc: 'High contrast studio dark appearance',
                   icon: 'dark-mode',
                 },
                 {
                   id: 'light',
                   label: 'Light mode',
-                  desc: 'Clean light appearance',
+                  desc: 'Crisp high-legibility light canvas',
                   icon: 'light-mode',
                 },
               ].map(opt => {
@@ -436,9 +436,8 @@ const ProfileScreen = ({ navigation }) => {
                       styles.themeOptionRow,
                       {
                         backgroundColor: isSelected
-                          ? 'rgba(245, 80, 28, 0.12)'
-                          : (isDark ? '#202025' : '#F3F4F6'),
-                        borderColor: isSelected ? ORANGE : (isDark ? '#2A2A30' : theme.border),
+                          ? 'rgba(255, 93, 46, 0.12)'
+                          : (isDark ? '#1E1E24' : '#F3F4F6'),
                       },
                     ]}
                   >
@@ -453,7 +452,7 @@ const ProfileScreen = ({ navigation }) => {
                       <Icon
                         name={opt.icon}
                         size={18}
-                        color={isSelected ? '#FFFFFF' : (isDark ? '#8E8E93' : theme.textSecondary)}
+                        color={isSelected ? '#FFFFFF' : theme.textSecondary}
                       />
                     </View>
 
@@ -462,8 +461,8 @@ const ProfileScreen = ({ navigation }) => {
                         style={[
                           styles.themeOptionLabel,
                           {
-                            color: isDark ? '#FFFFFF' : theme.text,
-                            fontFamily: isSelected ? 'Outfit-Bold' : 'Inter-SemiBold',
+                            color: theme.text,
+                            fontFamily: isSelected ? 'Inter_18pt-Bold' : 'Inter_18pt-SemiBold',
                           },
                         ]}
                       >
@@ -472,21 +471,18 @@ const ProfileScreen = ({ navigation }) => {
                       <Text
                         style={[
                           styles.themeOptionDesc,
-                          { color: isDark ? '#8E8E93' : theme.textSecondary },
+                          { color: theme.textSecondary },
                         ]}
                       >
                         {opt.desc}
                       </Text>
                     </View>
 
-                    <View
-                      style={[
-                        styles.radioCircle,
-                        { borderColor: isSelected ? ORANGE : (isDark ? '#404048' : '#D1D5DB') },
-                      ]}
-                    >
-                      {isSelected && <View style={styles.radioInnerCircle} />}
-                    </View>
+                    <Icon
+                      name={isSelected ? 'check-circle' : 'radio-button-unchecked'}
+                      size={20}
+                      color={isSelected ? ORANGE : theme.muted}
+                    />
                   </TouchableOpacity>
                 );
               })}
@@ -497,403 +493,187 @@ const ProfileScreen = ({ navigation }) => {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={styles.studioScrollContent}
       >
-        {/* ==================================================
-            1. TOP HEADER
-        ================================================== */}
-        <View style={styles.header}>
-          <View style={styles.headerLeftGroup}>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={() => navigation.goBack()}
-              style={[
-                styles.backButton,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#24242A' : theme.border,
-                },
-              ]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Icon name="arrow-back" size={22} color={isDark ? '#FFFFFF' : theme.text} />
-            </TouchableOpacity>
+        <SplitScreenHeader
+          onBack={() => navigation.goBack()}
+          onMenu={openSidebar}
+          topLabel="Account"
+          bottomLabel="profile"
+        />
 
-            <View style={styles.headerText}>
-              <Text style={styles.eyebrow}>YOUR ACCOUNT</Text>
-              <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                Profile
-              </Text>
-            </View>
-          </View>
-
+        {/* Open User Identity Row (No Enclosing Card Box) */}
+        <View style={styles.studioIdentityRow}>
           <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={openSidebar}
-            style={[
-              styles.menuButton,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#24242A' : theme.border,
-              },
-            ]}
-            accessibilityLabel="Open Sidebar Menu"
+            activeOpacity={0.82}
+            onPress={handleEdit}
+            style={styles.studioIdentityLeft}
           >
-            <Icon name="menu" size={22} color={isDark ? '#FFFFFF' : theme.text} />
-          </TouchableOpacity>
-        </View>
-
-        {/* ==================================================
-            2. USER HERO CARD
-        ================================================== */}
-        <View
-          style={[
-            styles.userHeroCard,
-            {
-              backgroundColor: isDark ? '#16161A' : theme.surface,
-              borderColor: isDark ? '#232328' : theme.border,
-            },
-          ]}
-        >
-          {/* Top Row: Avatar + Name + Email + Edit Pencil */}
-          <View style={styles.userTopRow}>
-            <View style={styles.avatarWrap}>
-              {showProfilePhoto ? (
-                <Image
-                  source={{ uri: profilePhoto }}
-                  style={styles.avatarImage}
-                  onError={() => setPhotoLoadFailed(true)}
-                />
-              ) : (
-                <View style={styles.avatarPlaceholderBox}>
-                  <Text style={styles.avatarInitialText}>{initial}</Text>
-                </View>
-              )}
+            <View
+              style={[
+                styles.studioAvatarWrap,
+                { backgroundColor: isDark ? '#1D1D24' : '#F1F2F6' },
+              ]}
+            >
+              <Image
+                source={profileAvatarSource}
+                style={styles.studioAvatarImg}
+                resizeMode="cover"
+                onError={() => setPhotoLoadFailed(true)}
+              />
             </View>
 
-            <View style={styles.userInfoCol}>
-              <Text style={[styles.userNameText, { color: isDark ? '#FFFFFF' : theme.text }]} numberOfLines={1}>
+            <View style={styles.studioIdentityText}>
+              <Text style={[styles.studioDisplayName, { color: theme.text }]} numberOfLines={1}>
                 {displayName}
               </Text>
-              <Text style={[styles.userEmailText, { color: isDark ? '#8E8E93' : theme.textSecondary }]} numberOfLines={1}>
+              <Text style={[styles.studioEmail, { color: theme.textSecondary }]} numberOfLines={1}>
                 {email}
               </Text>
             </View>
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={handleEdit}
-              style={styles.editPencilBtn}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Icon name="edit" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Divider */}
-          <View
-            style={[
-              styles.userDivider,
-              { backgroundColor: isDark ? '#232328' : theme.border },
-            ]}
-          />
-
-          {/* 3-Column Stats Row */}
-          <View style={styles.statsRow}>
-            <View style={styles.statCol}>
-              <Text style={[styles.statValueText, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                {vehicleLimit}
-              </Text>
-              <Text style={[styles.statLabelText, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                Vehicle limit
-              </Text>
-            </View>
-
-            <View style={styles.statCol}>
-              <Text style={[styles.statValueText, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                Full
-              </Text>
-              <Text style={[styles.statLabelText, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                Access
-              </Text>
-            </View>
-
-            <View style={styles.statCol}>
-              <Text style={[styles.statValueText, { color: ORANGE }]}>
-                Active
-              </Text>
-              <Text style={[styles.statLabelText, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                Status
-              </Text>
-            </View>
-          </View>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={handleEdit}
+            style={[styles.studioEditPill, { backgroundColor: theme.subtleFill }]}
+          >
+            <Text style={[styles.studioEditText, { color: theme.text }]}>Edit</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* ==================================================
-            3. PLAN CARD
-        ================================================== */}
+        {/* Flat Borderless Subscription Block */}
+        <View style={[styles.studioPlanBlock, { backgroundColor: theme.surface }]}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={[styles.studioPlanEyebrow, { color: theme.textSecondary }]}>
+              Subscription
+            </Text>
+            <Text style={[styles.studioPlanName, { color: theme.text }]}>
+              {isPremium ? 'Premium Plan' : 'Free Plan'}
+            </Text>
+            <Text
+              style={[
+                styles.studioPlanQuota,
+                { color: isDark ? STUDIO_LIME : '#16A34A' },
+              ]}
+            >
+              {typeof usage?.remaining === 'number' && typeof usage?.limit === 'number'
+                ? `${usage.remaining} / ${usage.limit} consultations left`
+                : `${activeVehicleCount} of ${vehicleLimit} vehicles`}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={handleManagePlan}
+            style={[
+              styles.studioManageBtn,
+              { backgroundColor: isDark ? STUDIO_PAPER : ORANGE },
+            ]}
+          >
+            <Text
+              style={[
+                styles.studioManageBtnText,
+                { color: isDark ? STUDIO_INK_DARK : '#FFFFFF' },
+              ]}
+            >
+              Manage
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Open Hairline Account Menu List */}
         <View
           style={[
-            styles.planCard,
-            {
-              backgroundColor: isDark ? '#16161A' : theme.surface,
-              borderColor: isDark ? '#232328' : theme.border,
-            },
+            styles.studioMenuList,
+            { borderTopColor: theme.border, borderBottomColor: theme.border },
           ]}
         >
-          <View style={styles.planTopRow}>
-            <View style={styles.planTitleGroup}>
-              <Icon name="verified" size={20} color={ORANGE} />
-              <Text style={[styles.planTitleText, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                {isPremium ? 'Premium Plan' : 'Free Plan'}
+          {[
+            {
+              label: 'Personal information',
+              val: displayName,
+              onPress: () => navigation.navigate('PersonalInformation'),
+            },
+            {
+              label: 'Password & security',
+              val: 'Protected',
+              onPress: () => setPasswordModalVisible(true),
+            },
+            {
+              label: 'Appearance',
+              val: isDark ? 'Dark' : 'Light',
+              onPress: () => setAppearanceModalVisible(true),
+            },
+            {
+              label: 'Language',
+              val: languageLabel,
+              onPress: () => setLanguageModalVisible(true),
+            },
+            {
+              label: 'Notifications',
+              val: 'Preferences',
+              onPress: () => navigation.navigate('NotificationPreferences'),
+            },
+            {
+              label: 'App settings',
+              val: 'Preferences & legal',
+              onPress: () => navigation.navigate('Settings'),
+            },
+            {
+              label: 'Help & support',
+              val: 'FAQs',
+              onPress: () => navigation.navigate('HelpSupport'),
+            },
+          ].map((row, idx, arr) => (
+            <TouchableOpacity
+              key={row.label}
+              activeOpacity={0.74}
+              onPress={row.onPress}
+              style={[
+                styles.studioMenuRow,
+                idx < arr.length - 1 && {
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+            >
+              <Text style={[styles.studioMenuLabel, { color: theme.text }]}>
+                {row.label}
               </Text>
-            </View>
-
-            <View style={styles.activePill}>
-              <Text style={styles.activePillText}>Active</Text>
-            </View>
-          </View>
-
-          <View style={styles.planBottomRow}>
-            <Text style={[styles.planVehicleCountText, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-              {activeVehicleCount} of {vehicleLimit} vehicles
-            </Text>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={handleManagePlan}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Text style={styles.managePlanLink}>Manage Plan ↗</Text>
+              <View style={styles.studioMenuRight}>
+                <Text
+                  style={[styles.studioMenuValue, { color: theme.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {row.val}
+                </Text>
+                <Icon name="chevron-right" size={18} color={theme.muted} />
+              </View>
             </TouchableOpacity>
-          </View>
+          ))}
         </View>
 
-        {/* ==================================================
-            4. ACCOUNT SECTION
-        ================================================== */}
-        <View style={styles.sectionWrap}>
-          <Text style={styles.sectionHeading}>ACCOUNT</Text>
-
-          <View
-            style={[
-              styles.cardGroup,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#232328' : theme.border,
-              },
-            ]}
-          >
-            {/* Personal Information */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('PersonalInformation')}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="person-outline" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Personal Information
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  Name, email & profile
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-
-            <View style={[styles.cardDivider, { backgroundColor: isDark ? '#232328' : theme.border }]} />
-
-            {/* Password & Security */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => setPasswordModalVisible(true)}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="lock-outline" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Password & Security
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  Sign-in & account protection
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* ==================================================
-            5. PREFERENCES SECTION
-        ================================================== */}
-        <View style={styles.sectionWrap}>
-          <Text style={styles.sectionHeading}>PREFERENCES</Text>
-
-          <View
-            style={[
-              styles.cardGroup,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#232328' : theme.border,
-              },
-            ]}
-          >
-            {/* Appearance */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => setAppearanceModalVisible(true)}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="palette" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Appearance
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  {isDark ? 'Dark theme' : 'Light theme'}
-                </Text>
-              </View>
-
-              <View style={styles.rightValueRow}>
-                <Text style={styles.appearanceValueText}>
-                  {isDark ? 'Dark' : 'Light'}
-                </Text>
-                <Icon name="chevron-right" size={18} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-            </TouchableOpacity>
-
-            <View style={[styles.cardDivider, { backgroundColor: isDark ? '#232328' : theme.border }]} />
-
-            {/* Language Preference */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => setLanguageModalVisible(true)}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="language" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Language
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  App interface & diagnostics
-                </Text>
-              </View>
-
-              <View style={styles.rightValueRow}>
-                <Text style={styles.appearanceValueText}>
-                  {languageLabel}
-                </Text>
-                <Icon name="chevron-right" size={18} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-            </TouchableOpacity>
-
-            <View style={[styles.cardDivider, { backgroundColor: isDark ? '#232328' : theme.border }]} />
-
-            {/* Notifications */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('NotificationPreferences')}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="notifications-none" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Notifications
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  Alerts, reminders & quiet hours
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-
-            <View style={[styles.cardDivider, { backgroundColor: isDark ? '#232328' : theme.border }]} />
-
-            {/* Settings */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('Settings')}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="tune" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Settings
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  Help, support & app information
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* ==================================================
-            6. SIGN OUT (When authenticated)
-        ================================================== */}
-        {!isGuest && (
+        {/* Clean Open Sign Out Action */}
+        {!isGuest ? (
           <TouchableOpacity
-            activeOpacity={0.8}
+            activeOpacity={0.76}
             onPress={() => setSignOutModalVisible(true)}
-            style={styles.signOutButton}
+            style={styles.studioSignOutLink}
           >
-            <Icon name="logout" size={18} color="#EF4444" />
-            <Text style={styles.signOutText}>Sign Out</Text>
+            <Text style={[styles.studioSignOutText, { color: ORANGE }]}>
+              Sign out of VehiCare
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.76}
+            onPress={() => navigation.navigate('Login')}
+            style={styles.studioSignOutLink}
+          >
+            <Text style={[styles.studioSignOutText, { color: ORANGE }]}>
+              Sign in to sync your garage
+            </Text>
           </TouchableOpacity>
         )}
 
@@ -959,7 +739,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   headerTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 26,
     letterSpacing: -0.3,
   },
@@ -989,12 +769,12 @@ const styles = StyleSheet.create({
   avatarPlaceholderBox: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#2A1A14',
+    backgroundColor: 'rgba(255, 93, 46, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitialText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 22,
     color: ORANGE,
   },
@@ -1003,7 +783,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   userNameText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 17,
   },
   userEmailText: {
@@ -1029,7 +809,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statValueText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 18,
   },
   statLabelText: {
@@ -1057,7 +837,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   planTitleText: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
   },
   activePill: {
@@ -1081,7 +861,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   managePlanLink: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13,
     color: ORANGE,
   },
@@ -1122,7 +902,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   settingTitle: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 15,
   },
   settingSubtitle: {
@@ -1160,89 +940,94 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   signOutText: {
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
     color: '#EF4444',
   },
 
-  /* MODAL */
-  modalOverlay: {
+  /* STUDIO BOTTOM SHEET MODALS */
+  sheetOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.62)',
+    justifyContent: 'flex-end',
   },
-  keyboardWrap: {
+  sheetKeyboardWrap: {
     width: '100%',
-    maxWidth: 420,
   },
-  modalContainer: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 20,
+  sheetContainer: {
+    width: '100%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 26,
+  },
+  sheetGrabber: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  sheetEyebrow: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.4,
   },
   modalHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  modalBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  modalBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-    letterSpacing: 0.8,
+    marginBottom: 8,
   },
   closeCircleBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    letterSpacing: -0.4,
     marginBottom: 4,
   },
   modalSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    marginBottom: 14,
-  },
-  modalDivider: {
-    height: 1,
-    marginBottom: 16,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 18,
   },
   modalField: {
     marginBottom: 14,
   },
+  editPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginBottom: 16,
+  },
+  editAvatarPreview: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+  },
   modalLabel: {
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
     marginBottom: 6,
   },
   modalInput: {
-    borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontFamily: 'Inter-Regular',
+    paddingVertical: 12,
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 14,
   },
   photoPicker: {
-    height: 110,
-    borderWidth: 1,
-    borderRadius: 14,
-    borderStyle: 'dashed',
+    height: 112,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -1258,95 +1043,199 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   photoPlaceholderText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
   },
   modalActions: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 8,
+    marginTop: 10,
   },
   modalCancelBtn: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderRadius: 999,
+    paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalCancelBtnText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 13,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
   modalSaveBtn: {
     flex: 1,
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderRadius: 999,
+    paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalSaveBtnText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 13,
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13.5,
     color: '#FFFFFF',
   },
 
-  /* THEME MODAL */
-  themeModalCard: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 12,
-  },
+  /* THEME MODAL OPTIONS */
   themeOptionsContainer: {
     gap: 10,
   },
   themeOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 18,
+    padding: 15,
   },
   themeOptionIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 13,
   },
   themeOptionTextCol: {
     flex: 1,
   },
   themeOptionLabel: {
-    fontSize: 14,
+    fontSize: 14.5,
     marginBottom: 2,
   },
   themeOptionDesc: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11.5,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
   },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
+  // ── Dark Minimalist Studio Styles ──
+  studioScrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 112,
+  },
+  studioIdentityRow: {
+    marginTop: 6,
+    marginBottom: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  studioIdentityLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    flex: 1,
+    minWidth: 0,
+  },
+  studioAvatarWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  studioAvatarImg: {
+    width: '100%',
+    height: '100%',
+  },
+  studioAvatarFallback: {
+    width: '100%',
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 10,
   },
-  radioInnerCircle: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: ORANGE,
+  studioAvatarInitial: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 19,
+  },
+  studioIdentityText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  studioDisplayName: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 16.5,
+    letterSpacing: -0.2,
+  },
+  studioEmail: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  studioEditPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  studioEditText: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+  },
+  studioPlanBlock: {
+    borderRadius: 22,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  studioPlanEyebrow: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
+  },
+  studioPlanName: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 16.5,
+    marginTop: 2,
+  },
+  studioPlanQuota: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 11.5,
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  studioManageBtn: {
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  studioManageBtnText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+  },
+  studioMenuList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 20,
+  },
+  studioMenuRow: {
+    paddingVertical: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  studioMenuLabel: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 14,
+  },
+  studioMenuRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: '50%',
+  },
+  studioMenuValue: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    flexShrink: 1,
+  },
+  studioSignOutLink: {
+    paddingVertical: 10,
+  },
+  studioSignOutText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
 });
 

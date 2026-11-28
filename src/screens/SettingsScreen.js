@@ -1,4 +1,5 @@
-import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useState } from 'react';
 import {
   ScrollView,
   StatusBar,
@@ -9,25 +10,54 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useSidebar } from '../context/SidebarContext';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const ORANGE = '#F5501C';
+const SETTINGS_STORAGE_KEY = '@vehicare_app_preferences_v1';
+
+const DEFAULT_PREFS = {
+  diagAlerts: true,
+  autoLog: true,
+  offlineCache: true,
+};
 
 const SettingsScreen = ({ navigation }) => {
   const { theme, themeName } = useTheme();
   const isDark = themeName === 'dark';
   const { openSidebar } = useSidebar();
+  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
+
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem(SETTINGS_STORAGE_KEY)
+      .then(raw => {
+        if (!mounted || !raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          setPrefs(prev => ({ ...prev, ...parsed }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const updatePref = (key, value) => {
+    setPrefs(prev => {
+      const next = { ...prev, [key]: value };
+      AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  };
 
   const navigateToHelpSupport = () => {
     let root = navigation;
-    while (
-      root &&
-      root.getParent &&
-      root.getParent() &&
-      root.getParent() !== root
-    ) {
+    while (root && root.getParent && root.getParent() && root.getParent() !== root) {
       const parent = root.getParent();
       if (!parent) break;
       root = parent;
@@ -44,292 +74,148 @@ const SettingsScreen = ({ navigation }) => {
 
   if (showSkeleton) {
     return (
-      <SafeAreaView
-        edges={['top']}
-        style={[
-          styles.container,
-          { backgroundColor: isDark ? '#0A0A0A' : theme.background },
-        ]}
-      >
+      <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar
           barStyle={isDark ? 'light-content' : 'dark-content'}
-          backgroundColor={isDark ? '#0A0A0A' : theme.background}
+          backgroundColor={theme.background}
         />
         <SkeletonLoader variant="settings" />
       </SafeAreaView>
     );
   }
 
+  const toggleItems = [
+    {
+      key: 'diagAlerts',
+      title: 'Diagnostic push alerts',
+      desc: 'Immediate notice for high-severity findings',
+    },
+    {
+      key: 'autoLog',
+      title: 'Auto-log completed checks',
+      desc: 'Archive inspected tasks to vehicle history',
+    },
+    {
+      key: 'offlineCache',
+      title: 'Offline vehicle cache',
+      desc: 'Keep specs and guides available without signal',
+    },
+  ];
+
+  const linkItems = [
+    { title: 'Notification preferences', onPress: () => navigation.navigate('NotificationPreferences') },
+    { title: 'Help & support', onPress: navigateToHelpSupport },
+    { title: 'Send feedback', onPress: () => navigation.navigate('SendFeedback') },
+    { title: 'Report a problem', onPress: () => navigation.navigate('ReportProblem') },
+    { title: 'About VehiCare', rightText: 'v1.0.0', onPress: () => navigation.navigate('About') },
+    { title: 'Terms & conditions', onPress: () => navigation.navigate('Terms') },
+    { title: 'Privacy policy', onPress: () => navigation.navigate('Privacy') },
+  ];
+
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[
-        styles.container,
-        { backgroundColor: isDark ? '#0A0A0A' : theme.background },
-      ]}
-    >
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#0A0A0A' : theme.background}
+        backgroundColor={theme.background}
       />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ==================================================
-            1. TOP HEADER
-        ================================================== */}
-        <View style={styles.header}>
-          <View style={styles.headerLeftGroup}>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={() => navigation.goBack()}
-              style={[
-                styles.backButton,
-                {
-                  backgroundColor: isDark ? '#16161A' : theme.surface,
-                  borderColor: isDark ? '#24242A' : theme.border,
-                },
-              ]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Icon name="arrow-back" size={22} color={isDark ? '#FFFFFF' : theme.text} />
-            </TouchableOpacity>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <SplitScreenHeader
+          onBack={() => navigation.goBack()}
+          onMenu={openSidebar}
+          topLabel="App"
+          bottomLabel="settings"
+        />
 
-            <View style={styles.headerText}>
-              <Text style={styles.eyebrow}>SUPPORT & INFORMATION</Text>
-              <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                Settings
-              </Text>
-            </View>
-          </View>
+        {/* Open Hairline Toggle Switches */}
+        <View
+          style={[
+            styles.hairlineSection,
+            { borderTopColor: theme.border, borderBottomColor: theme.border },
+          ]}
+        >
+          {toggleItems.map((item, idx) => {
+            const on = Boolean(prefs[item.key]);
+            const isLast = idx === toggleItems.length - 1;
+            return (
+              <View
+                key={item.key}
+                style={[
+                  styles.switchRow,
+                  !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
+                ]}
+              >
+                <View style={styles.switchTextCol}>
+                  <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
+                  <Text style={[styles.rowSub, { color: theme.textSecondary }]}>{item.desc}</Text>
+                </View>
 
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={openSidebar}
-            style={[
-              styles.menuButton,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#24242A' : theme.border,
-              },
-            ]}
-            accessibilityLabel="Open Sidebar Menu"
-          >
-            <Icon name="menu" size={22} color={isDark ? '#FFFFFF' : theme.text} />
-          </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  onPress={() => updatePref(item.key, !on)}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={item.title}
+                  style={[
+                    styles.toggleTrack,
+                    {
+                      backgroundColor: on
+                        ? (isDark ? STUDIO_LIME : '#16A34A')
+                        : (isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(16, 16, 20, 0.14)'),
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.toggleThumb,
+                      {
+                        backgroundColor: on ? STUDIO_INK_DARK : '#8E8E98',
+                        transform: [{ translateX: on ? 20 : 0 }],
+                      },
+                    ]}
+                  />
+                </TouchableOpacity>
+              </View>
+            );
+          })}
         </View>
 
-        {/* ==================================================
-            2. SUPPORT SECTION
-        ================================================== */}
-        <View style={styles.sectionWrap}>
-          <Text style={styles.sectionHeading}>SUPPORT</Text>
-
-          <View
-            style={[
-              styles.cardGroup,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#232328' : theme.border,
-              },
-            ]}
-          >
-            {/* Help & Support */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={navigateToHelpSupport}
-            >
-              <View
+        {/* Open Hairline Support & Legal Links */}
+        <View
+          style={[
+            styles.hairlineSection,
+            { borderTopColor: theme.border, borderBottomColor: theme.border },
+          ]}
+        >
+          {linkItems.map((row, idx) => {
+            const isLast = idx === linkItems.length - 1;
+            return (
+              <TouchableOpacity
+                key={row.title}
+                activeOpacity={0.74}
+                onPress={row.onPress}
                 style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
+                  styles.linkRow,
+                  !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
                 ]}
               >
-                <Icon name="help-outline" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Help & Support
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  Find answers & get in touch
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-
-            <View style={[styles.cardDivider, { backgroundColor: isDark ? '#232328' : theme.border }]} />
-
-            {/* Send Feedback */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('SendFeedback')}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="chat-bubble-outline" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Send Feedback
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  Share an idea
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-
-            <View style={[styles.cardDivider, { backgroundColor: isDark ? '#232328' : theme.border }]} />
-
-            {/* Report a Problem */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('ReportProblem')}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="warning-amber" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Report a Problem
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-                  Tell us what went wrong
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>{row.title}</Text>
+                {row.rightText ? (
+                  <Text style={[styles.rightMeta, { color: theme.muted }]}>{row.rightText}</Text>
+                ) : (
+                  <Icon name="chevron-right" size={18} color={theme.muted} />
+                )}
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        {/* ==================================================
-            3. ABOUT SECTION
-        ================================================== */}
-        <View style={styles.sectionWrap}>
-          <Text style={styles.sectionHeading}>ABOUT</Text>
-
-          <View
-            style={[
-              styles.cardGroup,
-              {
-                backgroundColor: isDark ? '#16161A' : theme.surface,
-                borderColor: isDark ? '#232328' : theme.border,
-              },
-            ]}
-          >
-            {/* About VehiCare */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('About')}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="info-outline" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  About VehiCare
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-
-            <View style={[styles.cardDivider, { backgroundColor: isDark ? '#232328' : theme.border }]} />
-
-            {/* Terms & Conditions */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('Terms')}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="description" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Terms & Conditions
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-
-            <View style={[styles.cardDivider, { backgroundColor: isDark ? '#232328' : theme.border }]} />
-
-            {/* Privacy Policy */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('Privacy')}
-            >
-              <View
-                style={[
-                  styles.settingIconBox,
-                  { backgroundColor: isDark ? '#202025' : '#F3F4F6' },
-                ]}
-              >
-                <Icon name="shield" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-              </View>
-
-              <View style={styles.settingTextCol}>
-                <Text style={[styles.settingTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-                  Privacy Policy
-                </Text>
-              </View>
-
-              <Icon name="chevron-right" size={20} color={isDark ? '#8E8E93' : theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* ==================================================
-            4. BRANDING LOGO & FOOTER
-        ================================================== */}
+        {/* Minimal Revy Brand Footer */}
         <View style={styles.brandFooter}>
-          <View style={styles.brandIconBox}>
-            <Icon name="directions-car" size={22} color={ORANGE} />
-          </View>
-
-          <Text style={[styles.brandTitle, { color: isDark ? '#FFFFFF' : theme.text }]}>
-            VehiCare
-          </Text>
-
-          <Text style={[styles.brandTagline, { color: isDark ? '#8E8E93' : theme.textSecondary }]}>
-            Intelligent Vehicle Care
+          <RevMascot pose="wave" size={46} />
+          <Text style={[styles.brandName, { color: theme.text }]}>VehiCare</Text>
+          <Text style={[styles.brandTag, { color: theme.muted }]}>
+            Intelligent Vehicle Care · v1.0.0
           </Text>
         </View>
       </ScrollView>
@@ -343,130 +229,72 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 110,
+    paddingTop: 8,
+    paddingBottom: 60,
   },
-
-  /* HEADER */
-  header: {
+  hairlineSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginTop: 6,
+    marginBottom: 24,
+  },
+  switchRow: {
+    paddingVertical: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 12,
-    paddingBottom: 20,
+    gap: 14,
   },
-  headerLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  menuButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerText: {
-    flex: 1,
-  },
-  eyebrow: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 10,
-    letterSpacing: 1.5,
-    color: '#8E8E93',
-    textTransform: 'uppercase',
-    marginBottom: 2,
-  },
-  headerTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 26,
-    letterSpacing: -0.3,
-  },
-
-  /* SECTION WRAP */
-  sectionWrap: {
-    marginBottom: 22,
-  },
-  sectionHeading: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: '#8E8E93',
-    textTransform: 'uppercase',
-    marginBottom: 8,
-  },
-  cardGroup: {
-    borderRadius: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  settingIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  settingTextCol: {
+  switchTextCol: {
     flex: 1,
     minWidth: 0,
   },
-  settingTitle: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 15,
+  rowTitle: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 14,
   },
-  settingSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+  rowSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
     marginTop: 2,
   },
-  cardDivider: {
-    height: 1,
-    marginLeft: 70,
+  toggleTrack: {
+    width: 44,
+    height: 24,
+    borderRadius: 999,
+    padding: 2,
+    justifyContent: 'center',
+    flexShrink: 0,
   },
-
-  /* BRAND FOOTER */
+  toggleThumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+  },
+  linkRow: {
+    paddingVertical: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rightMeta: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
   brandFooter: {
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 20,
-    marginBottom: 30,
-  },
-  brandIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#2A1A14',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
     marginTop: 10,
+    gap: 4,
   },
-  brandTagline: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    marginTop: 2,
+  brandName: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 15,
+    marginTop: 4,
+  },
+  brandTag: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
   },
 });
 

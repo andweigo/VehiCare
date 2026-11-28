@@ -16,6 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { resetPassword as resetPasswordApi } from '../api/authApi';
 import CustomToast from '../components/CustomToast';
+import SplitScreenHeader from '../components/SplitScreenHeader';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
   doPasswordsMatch,
@@ -128,20 +130,6 @@ const ResetPasswordScreen = ({ route, navigation }) => {
       />
       <CustomToast toast={toast} onHide={hideToast} />
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-        activeOpacity={0.7}
-      >
-        <Ionicons
-          name="arrow-back"
-          size={21}
-          color={theme.text}
-        />
-      </TouchableOpacity>
-
-      <Text style={[styles.logo, { color: theme.text }]}>VehiCare</Text>
-
       <KeyboardAvoidingView
         style={styles.flexOne}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -151,13 +139,15 @@ const ResetPasswordScreen = ({ route, navigation }) => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.text }]}>Set new password</Text>
-            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-              Create a new secure password for{' '}
-              <Text style={{ color: theme.accent, fontFamily: 'Inter-SemiBold' }}>{email}</Text>.
-            </Text>
-          </View>
+          <SplitScreenHeader
+            onBack={() => navigation.goBack()}
+            topLabel="Set new"
+            bottomLabel="password"
+          />
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Create a new secure password for{' '}
+            <Text style={{ color: BRAND, fontFamily: 'Inter_18pt-SemiBold' }}>{email}</Text>.
+          </Text>
 
           {/* NEW PASSWORD INPUT */}
           <View style={styles.inputGroup}>
@@ -394,48 +384,38 @@ const styles = StyleSheet.create({
   logo: {
     alignSelf: 'center',
     marginTop: -38,
-    fontFamily: 'Outfit-ExtraBold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 18,
     letterSpacing: -0.3,
   },
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 48,
+    paddingHorizontal: 22,
     paddingBottom: 28,
   },
-  header: {
-    marginBottom: 28,
-  },
-  title: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -0.8,
-  },
   subtitle: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 14,
     lineHeight: 21,
-    marginTop: 8,
+    marginBottom: 26,
   },
   inputGroup: {
-    marginBottom: 17,
+    marginBottom: 16,
   },
   inputLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10.5,
     marginBottom: 8,
-    letterSpacing: 0.2,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
   inputWrapper: {
-    height: 56,
-    borderRadius: 15,
-    borderWidth: 1,
+    height: 54,
+    borderRadius: 16,
+    borderWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 15,
+    paddingLeft: 16,
   },
   inputIcon: {
     marginRight: 10,
@@ -567,20 +547,19 @@ const styles = StyleSheet.create({
   /* BUTTON */
   button: {
     height: 54,
-    borderRadius: 15,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 10,
     marginBottom: 16,
   },
   buttonDisabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   buttonText: {
-    color: '#FFFFFF',
-    fontFamily: 'Inter-SemiBold',
+    color: STUDIO_INK_DARK,
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 15,
-    letterSpacing: 0.2,
   },
 });
 

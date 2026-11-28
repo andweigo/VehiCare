@@ -1,13 +1,18 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { BRAND, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const PossibleCauseCard = ({ cause, index }) => {
+const PossibleCauseCard = React.memo(({ cause, index }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
 
   if (!cause) return null;
 
-  const causeTitle = typeof cause === 'string' ? cause : (cause?.cause || cause?.name || `Possible cause ${index + 1}`);
+  const causeTitle =
+    typeof cause === 'string'
+      ? cause
+      : cause?.cause || cause?.name || `Possible cause ${index + 1}`;
   const likelihood = String(cause?.likelihood || 'LOW').toUpperCase();
 
   let score = Number(cause?.likelihood_score || cause?.score);
@@ -22,112 +27,99 @@ const PossibleCauseCard = ({ cause, index }) => {
   }
   score = Math.max(0, Math.min(100, Math.round(score)));
 
-  const getLikelihoodColor = () => {
-    if (likelihood === 'HIGH') return '#FF5757';
-    if (likelihood === 'MEDIUM' || likelihood === 'MODERATE') return '#F5B942';
-    return '#32D583';
-  };
+  const color =
+    likelihood === 'HIGH'
+      ? BRAND
+      : likelihood === 'MEDIUM' || likelihood === 'MODERATE'
+      ? '#F5B942'
+      : isDark
+      ? STUDIO_LIME
+      : '#16A34A';
 
-  const color = getLikelihoodColor();
   const reason = typeof cause === 'object' ? cause?.reason : '';
 
   return (
-    <View style={[styles.causeCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-      <View style={styles.causeHeader}>
-        <View style={[styles.causeNumber, { backgroundColor: theme.surfaceAlt }]}>
-          <Text style={[styles.causeNumberText, { color: theme.textSecondary }]}>
-            {String(index + 1).padStart(2, '0')}
-          </Text>
+    <View
+      style={[
+        styles.row,
+        { borderBottomColor: theme.border },
+      ]}
+    >
+      <View style={styles.headerRow}>
+        <Text style={[styles.rankText, { color: theme.muted }]}>
+          {String(index + 1).padStart(2, '0')}
+        </Text>
+
+        <View style={styles.titleCol}>
+          <Text style={[styles.title, { color: theme.text }]}>{causeTitle}</Text>
         </View>
 
-        <View style={styles.causeTitleContainer}>
-          <Text style={[styles.causeTitle, { color: theme.text }]}>{causeTitle}</Text>
-
-          <View style={styles.causeLikelihoodRow}>
-            <View style={[styles.causeLikelihoodDot, { backgroundColor: color }]} />
-            <Text style={[styles.causeLikelihood, { color }]}>{likelihood}</Text>
-            <Text style={[styles.causeScore, { color: theme.textSecondary }]}>{score}%</Text>
-          </View>
-        </View>
+        <Text style={[styles.scoreText, { color }]}>{score}%</Text>
       </View>
 
-      <View style={[styles.causeProgressTrack, { backgroundColor: theme.surfaceAlt }]}>
-        <View style={[styles.causeProgressFill, { width: `${score}%`, backgroundColor: color }]} />
+      <View style={[styles.track, { backgroundColor: theme.subtleFill }]}>
+        <View
+          style={[styles.fill, { width: `${score}%`, backgroundColor: color }]}
+        />
       </View>
 
       {Boolean(reason) && (
-        <Text style={[styles.causeReason, { color: theme.textSecondary }]}>{reason}</Text>
+        <Text style={[styles.reason, { color: theme.textSecondary }]}>
+          {reason}
+        </Text>
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
-  causeCard: {
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 10,
+  row: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  causeHeader: {
+  headerRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
   },
-  causeNumber: {
-    width: 35,
-    height: 35,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
+  rankText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+    marginTop: 2,
+    width: 20,
   },
-  causeNumberText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 11,
-  },
-  causeTitleContainer: {
+  titleCol: {
     flex: 1,
+    minWidth: 0,
   },
-  causeTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    lineHeight: 19,
+  title: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
+    lineHeight: 20,
+    letterSpacing: -0.2,
   },
-  causeLikelihoodRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 5,
+  scoreText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13,
+    marginTop: 1,
   },
-  causeLikelihoodDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 6,
-    marginRight: 5,
-  },
-  causeLikelihood: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 8,
-    letterSpacing: 0.5,
-  },
-  causeScore: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 8,
-    marginLeft: 6,
-  },
-  causeProgressTrack: {
-    height: 5,
-    borderRadius: 5,
+  track: {
+    height: 4,
+    borderRadius: 999,
     overflow: 'hidden',
-    marginTop: 13,
-  },
-  causeProgressFill: {
-    height: '100%',
-    borderRadius: 5,
-  },
-  causeReason: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-    lineHeight: 16,
     marginTop: 10,
+    marginLeft: 30,
+  },
+  fill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  reason: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: 8,
+    marginLeft: 30,
   },
 });
 

@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -8,17 +9,21 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { HELP_RESOURCES } from '../data/helpResources';
+import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const HelpArticleScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const articleId = route?.params?.articleId;
 
-  const article = useMemo(() => {
-    return HELP_RESOURCES.find(item => item.id === articleId) || HELP_RESOURCES[0];
-  }, [articleId]);
+  const article = useMemo(
+    () =>
+      HELP_RESOURCES.find((item) => item.id === articleId) || HELP_RESOURCES[0],
+    [articleId],
+  );
 
   const handleAction = () => {
     if (article?.actionScreen && navigation) {
@@ -31,134 +36,41 @@ const HelpArticleScreen = ({ navigation, route }) => {
   return (
     <SafeAreaView
       edges={['top', 'bottom']}
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.background,
-        },
-      ]}
+      style={[styles.container, { backgroundColor: theme.background }]}
     >
-      {/* HEADER */}
-      <View style={[styles.header, { borderBottomColor: theme.border }]}>
-        <TouchableOpacity
-          style={[
-            styles.backButton,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.75}
-          accessibilityLabel="Back"
-        >
-          <Icon name="arrow-back" size={20} color={theme.text} />
-        </TouchableOpacity>
-
-        <View style={styles.headerTitleWrap}>
-          <Text
-            style={[styles.headerEyebrow, { color: theme.accent }]}
-            numberOfLines={1}
-          >
-            {article.categoryTitle.toUpperCase()}
-          </Text>
-          <Text
-            style={[styles.headerTitle, { color: theme.text }]}
-            numberOfLines={1}
-          >
-            Help Guide
-          </Text>
-        </View>
-
-        <View style={styles.headerPlaceholder} />
-      </View>
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* HERO CARD */}
-        <View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <View style={styles.metaRow}>
-            <View
-              style={[
-                styles.categoryBadge,
-                {
-                  backgroundColor: theme.accentSoft,
-                },
-              ]}
-            >
-              <Text style={[styles.categoryBadgeText, { color: theme.accent }]}>
-                {article.categoryTitle}
-              </Text>
-            </View>
+        <SplitScreenHeader
+          onBack={() => navigation.goBack()}
+          topLabel={article.categoryTitle}
+          bottomLabel={article.title}
+          compact
+        />
 
-            <View style={styles.readTimeRow}>
-              <Icon
-                name="schedule"
-                size={14}
-                color={theme.textSecondary}
-                style={styles.readTimeIcon}
-              />
-              <Text style={[styles.readTimeText, { color: theme.textSecondary }]}>
-                {article.readTime}
-              </Text>
-            </View>
-          </View>
+        <Text style={[styles.readMeta, { color: theme.muted }]}>
+          {article.readTime}
+        </Text>
 
-          <View style={styles.titleRow}>
-            <View
-              style={[
-                styles.iconWrap,
-                {
-                  backgroundColor: theme.accentSoft,
-                },
-              ]}
-            >
-              <Icon name={article.icon} size={24} color={theme.accent} />
-            </View>
-            <Text style={[styles.articleTitle, { color: theme.text }]}>
-              {article.title}
-            </Text>
-          </View>
+        <Text style={[styles.summaryText, { color: theme.textSecondary }]}>
+          {article.summary}
+        </Text>
 
-          <Text style={[styles.summaryText, { color: theme.textSecondary }]}>
-            {article.summary}
-          </Text>
-        </View>
-
-        {/* SECTIONS */}
         {article.sections?.map((sec, secIdx) => (
           <View
             key={secIdx}
-            style={[
-              styles.sectionCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
-            ]}
+            style={[styles.sectionBlock, { borderTopColor: theme.border }]}
           >
             {sec.heading ? (
-              <View style={styles.sectionHeadingRow}>
-                <View
-                  style={[
-                    styles.sectionBullet,
-                    { backgroundColor: theme.accent },
-                  ]}
-                />
-                <Text style={[styles.sectionHeading, { color: theme.text }]}>
-                  {sec.heading}
-                </Text>
-              </View>
+              <Text style={[styles.sectionHeading, { color: theme.text }]}>
+                {sec.heading}
+              </Text>
             ) : null}
 
             {sec.text ? (
@@ -168,15 +80,8 @@ const HelpArticleScreen = ({ navigation, route }) => {
             ) : null}
 
             {sec.bullets?.map((bullet, bIdx) => (
-              <View key={bIdx} style={styles.bulletItem}>
-                <View
-                  style={[
-                    styles.bulletDot,
-                    {
-                      backgroundColor: theme.accent,
-                    },
-                  ]}
-                />
+              <View key={bIdx} style={styles.bulletRow}>
+                <View style={[styles.dot, { backgroundColor: BRAND }]} />
                 <Text
                   style={[styles.bulletText, { color: theme.textSecondary }]}
                 >
@@ -188,98 +93,61 @@ const HelpArticleScreen = ({ navigation, route }) => {
             {sec.tip ? (
               <View
                 style={[
-                  styles.calloutCard,
-                  styles.tipCard,
+                  styles.calloutStrip,
                   {
-                    backgroundColor: theme.surfaceAlt,
-                    borderColor: theme.accent,
+                    backgroundColor: theme.surface,
+                    borderLeftColor: BRAND,
                   },
                 ]}
               >
-                <Icon
-                  name="lightbulb-outline"
-                  size={18}
-                  color={theme.accent}
-                  style={styles.calloutIcon}
-                />
-                <View style={styles.calloutBody}>
-                  <Text style={[styles.calloutTitle, { color: theme.accent }]}>
-                    Pro Tip
-                  </Text>
-                  <Text
-                    style={[styles.calloutText, { color: theme.textSecondary }]}
-                  >
-                    {sec.tip}
-                  </Text>
-                </View>
+                <Text style={[styles.calloutLabel, { color: BRAND }]}>
+                  PRO TIP
+                </Text>
+                <Text style={[styles.calloutText, { color: theme.text }]}>
+                  {sec.tip}
+                </Text>
               </View>
             ) : null}
 
             {sec.warning ? (
               <View
                 style={[
-                  styles.calloutCard,
-                  styles.warningCard,
+                  styles.calloutStrip,
                   {
-                    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                    borderColor: '#EF4444',
+                    backgroundColor: 'rgba(239, 68, 68, 0.09)',
+                    borderLeftColor: '#EF4444',
                   },
                 ]}
               >
-                <Icon
-                  name="warning-amber"
-                  size={18}
-                  color="#EF4444"
-                  style={styles.calloutIcon}
-                />
-                <View style={styles.calloutBody}>
-                  <Text style={[styles.calloutTitle, { color: '#EF4444' }]}>
-                    Important Notice
-                  </Text>
-                  <Text
-                    style={[styles.calloutText, { color: theme.textSecondary }]}
-                  >
-                    {sec.warning}
-                  </Text>
-                </View>
+                <Text style={[styles.calloutLabel, { color: '#EF4444' }]}>
+                  IMPORTANT
+                </Text>
+                <Text style={[styles.calloutText, { color: theme.text }]}>
+                  {sec.warning}
+                </Text>
               </View>
             ) : null}
           </View>
         ))}
 
-        {/* BOTTOM ACTION */}
         <View style={styles.bottomActions}>
           {article.actionLabel && article.actionScreen ? (
             <TouchableOpacity
-              style={[
-                styles.primaryActionButton,
-                {
-                  backgroundColor: theme.accent,
-                },
-              ]}
-              activeOpacity={0.85}
+              style={[styles.primaryBtn, { backgroundColor: BRAND }]}
+              activeOpacity={0.86}
               onPress={handleAction}
             >
-              <Text style={styles.primaryActionText}>
-                {article.actionLabel}
-              </Text>
-              <Icon name="arrow-forward" size={18} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>{article.actionLabel}</Text>
+              <Icon name="arrow-forward" size={17} color={STUDIO_INK_DARK} />
             </TouchableOpacity>
           ) : null}
 
           <TouchableOpacity
-            style={[
-              styles.backToGuidesButton,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
-            ]}
+            style={[styles.secondaryBtn, { backgroundColor: theme.surface }]}
             activeOpacity={0.8}
             onPress={() => navigation.goBack()}
           >
-            <Icon name="arrow-back" size={16} color={theme.text} />
-            <Text style={[styles.backToGuidesText, { color: theme.text }]}>
+            <Text style={[styles.secondaryBtnText, { color: theme.text }]}>
               Back to Help & Support
             </Text>
           </TouchableOpacity>
@@ -290,213 +158,100 @@ const HelpArticleScreen = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleWrap: {
-    alignItems: 'center',
-  },
-  headerEyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-    letterSpacing: 0.8,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-  },
-  headerPlaceholder: {
-    width: 40,
-  },
+  container: { flex: 1 },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 48,
   },
-  heroCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 18,
-    marginBottom: 16,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  categoryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  categoryBadgeText: {
+  readMeta: {
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 12,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-  },
-  readTimeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  readTimeIcon: {
-    marginRight: 4,
-  },
-  readTimeText: {
-    fontSize: 12,
-    fontWeight: '500',
-    fontFamily: 'Inter-Medium',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     marginBottom: 10,
-  },
-  iconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  articleTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-    lineHeight: 26,
   },
   summaryText: {
-    fontSize: 14,
-    lineHeight: 21,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 15,
+    lineHeight: 23,
+    marginBottom: 22,
   },
-  sectionCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 14,
-  },
-  sectionHeadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  sectionBullet: {
-    width: 6,
-    height: 18,
-    borderRadius: 3,
-    marginRight: 8,
+  sectionBlock: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 18,
+    marginBottom: 20,
   },
   sectionHeading: {
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_24pt-SemiBold',
+    fontSize: 18,
+    letterSpacing: -0.3,
+    marginBottom: 8,
   },
   bodyText: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 14,
-    lineHeight: 21,
-    fontFamily: 'Inter-Regular',
+    lineHeight: 22,
     marginBottom: 10,
   },
-  bulletItem: {
+  bulletRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     marginBottom: 8,
+    gap: 10,
   },
-  bulletDot: {
+  dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    marginTop: 7,
-    marginRight: 10,
+    marginTop: 8,
   },
   bulletText: {
     flex: 1,
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 14,
-    lineHeight: 20,
-    fontFamily: 'Inter-Regular',
+    lineHeight: 21,
   },
-  calloutCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    marginTop: 10,
+  calloutStrip: {
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: 12,
   },
-  tipCard: {},
-  warningCard: {},
-  calloutIcon: {
-    marginRight: 10,
-    marginTop: 1,
-  },
-  calloutBody: {
-    flex: 1,
-  },
-  calloutTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-    marginBottom: 2,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  calloutLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1,
+    marginBottom: 4,
   },
   calloutText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
   },
   bottomActions: {
-    marginTop: 10,
+    marginTop: 12,
     gap: 10,
   },
-  primaryActionButton: {
+  primaryBtn: {
+    height: 52,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 14,
     gap: 8,
   },
-  primaryActionText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
+  primaryBtnText: {
+    color: STUDIO_INK_DARK,
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
   },
-  backToGuidesButton: {
-    flexDirection: 'row',
+  secondaryBtn: {
+    height: 48,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 13,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
   },
-  backToGuidesText: {
+  secondaryBtnText: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Outfit-SemiBold',
   },
 });
 

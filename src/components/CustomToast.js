@@ -9,22 +9,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { BRAND, STUDIO_CYAN, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const ICON_MAP = {
-  success: 'checkmark-circle-sharp',
-  error: 'alert-circle-sharp',
-  warning: 'warning-sharp',
-  info: 'information-circle-sharp',
-  notification: 'notifications-sharp',
-};
-
-const COLOR_MAP = {
-  success: '#10B981',
-  error: '#F63B05',
-  warning: '#F59E0B',
-  info: '#3B82F6',
-  notification: '#F63B05',
+  success: 'checkmark-circle',
+  error: 'alert-circle',
+  warning: 'warning',
+  info: 'information-circle',
+  notification: 'notifications',
 };
 
 const CustomToast = ({
@@ -38,6 +31,7 @@ const CustomToast = ({
   onPress,
 }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
 
   const isVisible =
     propVisible !== undefined
@@ -52,47 +46,40 @@ const CustomToast = ({
   const [mounted, setMounted] = useState(isVisible);
 
   const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(-30)).current;
+  const translateY = useRef(new Animated.Value(-24)).current;
   const translateX = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.94)).current;
   const onHideRef = useRef(onHide);
   onHideRef.current = onHide;
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_, gestureState) =>
-          Math.abs(gestureState.dx) > 8 || gestureState.dy < -6,
-        onPanResponderMove: (_, gestureState) => {
-          translateX.setValue(gestureState.dx);
-          if (gestureState.dy < 0) {
-            translateY.setValue(gestureState.dy);
-          }
+        onMoveShouldSetPanResponder: (_, g) =>
+          Math.abs(g.dx) > 8 || g.dy < -6,
+        onPanResponderMove: (_, g) => {
+          translateX.setValue(g.dx);
+          if (g.dy < 0) translateY.setValue(g.dy);
         },
-        onPanResponderRelease: (_, gestureState) => {
-          const swipedUp = gestureState.dy < -18 || gestureState.vy < -0.35;
+        onPanResponderRelease: (_, g) => {
+          const swipedUp = g.dy < -18 || g.vy < -0.35;
           const swipedHorizontally =
-            Math.abs(gestureState.dx) > 55 || Math.abs(gestureState.vx) > 0.45;
+            Math.abs(g.dx) > 55 || Math.abs(g.vx) > 0.45;
 
           if (swipedUp || swipedHorizontally) {
             Animated.parallel([
               Animated.timing(opacity, {
                 toValue: 0,
-                duration: 160,
+                duration: 150,
                 useNativeDriver: true,
               }),
               Animated.timing(translateY, {
-                toValue: swipedUp ? -90 : 0,
-                duration: 160,
+                toValue: swipedUp ? -80 : 0,
+                duration: 150,
                 useNativeDriver: true,
               }),
               Animated.timing(translateX, {
-                toValue: swipedHorizontally
-                  ? gestureState.dx > 0
-                    ? 360
-                    : -360
-                  : 0,
-                duration: 160,
+                toValue: swipedHorizontally ? (g.dx > 0 ? 360 : -360) : 0,
+                duration: 150,
                 useNativeDriver: true,
               }),
             ]).start(() => {
@@ -101,14 +88,8 @@ const CustomToast = ({
             });
           } else {
             Animated.parallel([
-              Animated.spring(translateX, {
-                toValue: 0,
-                useNativeDriver: true,
-              }),
-              Animated.spring(translateY, {
-                toValue: 0,
-                useNativeDriver: true,
-              }),
+              Animated.spring(translateX, { toValue: 0, useNativeDriver: true }),
+              Animated.spring(translateY, { toValue: 0, useNativeDriver: true }),
             ]).start();
           }
         },
@@ -118,9 +99,7 @@ const CustomToast = ({
 
   useEffect(() => {
     if (isVisible && toastDuration && typeof onHide === 'function') {
-      const timer = setTimeout(() => {
-        onHide();
-      }, toastDuration);
+      const timer = setTimeout(() => onHide(), toastDuration);
       return () => clearTimeout(timer);
     }
   }, [isVisible, toastDuration, onHide]);
@@ -128,28 +107,20 @@ const CustomToast = ({
   useEffect(() => {
     if (isVisible) {
       setMounted(true);
-
       opacity.setValue(0);
-      translateY.setValue(-30);
+      translateY.setValue(-24);
       translateX.setValue(0);
-      scale.setValue(0.94);
 
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 200,
+          duration: 180,
           useNativeDriver: true,
         }),
         Animated.spring(translateY, {
           toValue: 0,
           friction: 9,
-          tension: 80,
-          useNativeDriver: true,
-        }),
-        Animated.spring(scale, {
-          toValue: 1,
-          friction: 9,
-          tension: 80,
+          tension: 85,
           useNativeDriver: true,
         }),
       ]).start();
@@ -157,31 +128,35 @@ const CustomToast = ({
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: 0,
-          duration: 160,
+          duration: 150,
           useNativeDriver: true,
         }),
         Animated.timing(translateY, {
-          toValue: -20,
-          duration: 160,
+          toValue: -18,
+          duration: 150,
           useNativeDriver: true,
         }),
-        Animated.timing(scale, {
-          toValue: 0.95,
-          duration: 160,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        setMounted(false);
-      });
+      ]).start(() => setMounted(false));
     }
-  }, [isVisible, mounted, opacity, translateY, translateX, scale]);
+  }, [isVisible, mounted, opacity, translateY, translateX]);
 
-  if (!mounted) {
-    return null;
-  }
+  if (!mounted) return null;
 
   const iconName = ICON_MAP[type] || ICON_MAP.info;
-  const accentColor = COLOR_MAP[type] || theme.accent;
+  const accentColor =
+    type === 'success'
+      ? isDark
+        ? STUDIO_LIME
+        : '#16A34A'
+      : type === 'error'
+      ? '#EF4444'
+      : type === 'warning'
+      ? '#F5B942'
+      : type === 'info'
+      ? isDark
+        ? STUDIO_CYAN
+        : '#0284C7'
+      : BRAND;
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea} pointerEvents="box-none">
@@ -192,9 +167,9 @@ const CustomToast = ({
             styles.toast,
             {
               opacity,
-              backgroundColor: theme.surface || '#141414',
-              borderColor: `${accentColor}40`,
-              transform: [{ translateX }, { translateY }, { scale }],
+              backgroundColor: isDark ? '#1A1A22' : '#FFFFFF',
+              borderColor: theme.border,
+              transform: [{ translateX }, { translateY }],
             },
           ]}
         >
@@ -207,26 +182,22 @@ const CustomToast = ({
               onHide?.();
             }}
           >
-            {/* ACCENT BAR */}
-            <View style={[styles.accentBar, { backgroundColor: accentColor }]} />
-
-            {/* ICON BADGE */}
-            <View style={[styles.iconContainer, { backgroundColor: `${accentColor}1C` }]}>
-              <Ionicons name={iconName} size={20} color={accentColor} />
-            </View>
-
-            {/* TEXT CONTENT */}
+            <Ionicons
+              name={iconName}
+              size={20}
+              color={accentColor}
+              style={styles.icon}
+            />
             <View style={styles.textContainer}>
               {title ? (
                 <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
                   {title}
                 </Text>
               ) : null}
-
               <Text
                 style={[
                   styles.message,
-                  { color: theme.textSecondary, marginTop: title ? 2 : 0 },
+                  { color: theme.textSecondary, marginTop: title ? 1 : 0 },
                 ]}
                 numberOfLines={2}
               >
@@ -235,7 +206,6 @@ const CustomToast = ({
             </View>
           </TouchableOpacity>
 
-          {/* CLOSE BUTTON */}
           {onHide ? (
             <TouchableOpacity
               style={styles.closeButton}
@@ -243,7 +213,7 @@ const CustomToast = ({
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons name="close" size={18} color={theme.textSecondary} />
+              <Ionicons name="close" size={16} color={theme.muted} />
             </TouchableOpacity>
           ) : null}
         </Animated.View>
@@ -263,66 +233,50 @@ const styles = StyleSheet.create({
   },
   wrapper: {
     alignItems: 'center',
-    paddingTop: 12,
+    paddingTop: 10,
     paddingHorizontal: 16,
   },
   toast: {
     width: '100%',
     maxWidth: 400,
-    minHeight: 56,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 13,
+    paddingHorizontal: 15,
     flexDirection: 'row',
     alignItems: 'center',
     shadowColor: '#000000',
-    shadowOpacity: 0.25,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 16,
-    overflow: 'hidden',
+    shadowOpacity: 0.28,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 14,
   },
   toastMainTouchable: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
-  accentBar: {
-    width: 3.5,
-    height: 28,
-    borderRadius: 4,
-    marginRight: 12,
-  },
-  iconContainer: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
+  icon: {
+    marginRight: 11,
   },
   textContainer: {
     flex: 1,
-    justifyContent: 'center',
   },
   title: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    letterSpacing: 0.1,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
   message: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12.5,
     lineHeight: 17,
   },
   closeButton: {
     width: 28,
     height: 28,
-    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
+    marginLeft: 6,
   },
 });
 

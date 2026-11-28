@@ -3,6 +3,7 @@ import {
   Linking,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,15 +11,9 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const BRAND = '#F63B05';
-
-/**
- * RepairShopDetails Component
- * Modal bottom sheet displaying detailed OpenStreetMap repair shop reference information
- * and native map directions launch.
- */
 const RepairShopDetails = ({
   visible = false,
   shop = null,
@@ -29,26 +24,22 @@ const RepairShopDetails = ({
 
   if (!shop) return null;
 
-  const verifiedBg = isDark ? 'rgba(50, 213, 131, 0.12)' : '#DCFCE7';
-  const verifiedTextColor = isDark ? '#32D583' : '#16A34A';
-
-  const categoryBg = isDark ? 'rgba(246, 59, 5, 0.12)' : '#FEE4DA';
-  const categoryTextColor = isDark ? BRAND : '#C2410C';
-
-  const iconColor = isDark ? BRAND : '#C2410C';
-
-  const distanceText = shop.distance_formatted || (shop.distance_km ? `${shop.distance_km} km` : '1.2 km');
+  const distanceText =
+    shop.distance_formatted ||
+    (shop.distance_km ? `${shop.distance_km} km` : '1.2 km');
 
   const rawCategory = shop.vehicle_category;
-  const categoryString = typeof rawCategory === 'object' && rawCategory !== null
-    ? (rawCategory.name || rawCategory.type || 'CAR & VEHICLE REPAIR')
-    : (rawCategory ? String(rawCategory) : 'CAR & VEHICLE REPAIR');
+  const categoryString =
+    typeof rawCategory === 'object' && rawCategory !== null
+      ? rawCategory.name || rawCategory.type || 'Vehicle repair'
+      : rawCategory
+      ? String(rawCategory)
+      : 'Vehicle repair';
 
   const handleOpenDirections = () => {
     const lat = shop.latitude;
     const lng = shop.longitude;
     const label = encodeURIComponent(shop.name || 'Repair Shop');
-
     if (!lat || !lng) return;
 
     const latLng = `${lat},${lng}`;
@@ -58,20 +49,28 @@ const RepairShopDetails = ({
     });
 
     Linking.openURL(url).catch(() => {
-      Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${latLng}`);
+      Linking.openURL(
+        `https://www.google.com/maps/search/?api=1&query=${latLng}`,
+      );
     });
   };
 
   const handleCallShop = () => {
     if (shop.phone) {
-      Linking.openURL(`tel:${shop.phone}`).catch(err => console.warn('Cannot open dialer:', err));
+      Linking.openURL(`tel:${shop.phone}`).catch((err) =>
+        console.warn('Cannot open dialer:', err),
+      );
     }
   };
 
   const handleOpenWebsite = () => {
     if (shop.website) {
-      const url = shop.website.startsWith('http') ? shop.website : `https://${shop.website}`;
-      Linking.openURL(url).catch(err => console.warn('Cannot open website:', err));
+      const url = shop.website.startsWith('http')
+        ? shop.website
+        : `https://${shop.website}`;
+      Linking.openURL(url).catch((err) =>
+        console.warn('Cannot open website:', err),
+      );
     }
   };
 
@@ -80,48 +79,59 @@ const RepairShopDetails = ({
       visible={visible}
       transparent
       animationType="slide"
+      statusBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <TouchableOpacity
-          style={styles.backdrop}
-          activeOpacity={1}
-          onPress={onClose}
-        />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
         <View
           style={[
-            styles.modalCard,
+            styles.sheet,
             {
-              backgroundColor: theme.surface || '#151515',
-              borderColor: theme.border || '#292929',
+              backgroundColor: isDark ? '#141419' : '#FFFFFF',
+              borderTopColor: theme.border,
             },
           ]}
         >
-          {/* Header Bar */}
-          <View style={[styles.header, { borderBottomColor: theme.border || '#292929' }]}>
+          <View
+            style={[
+              styles.dragHandle,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(255,255,255,0.16)'
+                  : 'rgba(16,16,20,0.14)',
+              },
+            ]}
+          />
+
+          <View style={[styles.header, { borderBottomColor: theme.border }]}>
             <View style={styles.titleWrap}>
+              <Text style={[styles.eyebrow, { color: theme.muted }]}>
+                {categoryString.toUpperCase()} · {distanceText.toUpperCase()} AWAY
+              </Text>
               <View style={styles.nameRow}>
-                <Text style={[styles.shopName, { color: theme.text }]} numberOfLines={1}>
+                <Text
+                  style={[styles.shopName, { color: theme.text }]}
+                  numberOfLines={2}
+                >
                   {shop.name}
                 </Text>
                 {shop.verified && (
-                  <View style={[styles.verifiedBadge, { backgroundColor: verifiedBg }]}>
-                    <Icon name="check" size={11} color={verifiedTextColor} />
-                    <Text style={[styles.verifiedText, { color: verifiedTextColor }]}>Verified</Text>
-                  </View>
+                  <Icon
+                    name="verified"
+                    size={17}
+                    color={isDark ? STUDIO_LIME : '#16A34A'}
+                  />
                 )}
               </View>
-              <Text style={[styles.metaSubtitle, { color: theme.textSecondary }]}>
-                {distanceText} away • VehiCare Repair Directory
-              </Text>
             </View>
 
             <TouchableOpacity
-              style={[styles.closeButton, { backgroundColor: theme.background }]}
+              style={[styles.closeButton, { backgroundColor: theme.subtleFill }]}
               onPress={onClose}
             >
-              <Icon name="close" size={20} color={theme.textSecondary} />
+              <Icon name="close" size={18} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -129,88 +139,103 @@ const RepairShopDetails = ({
             contentContainerStyle={styles.bodyContent}
             showsVerticalScrollIndicator={false}
           >
-            {/* Category Badge */}
-            <View style={styles.badgeRow}>
-              <View style={[styles.categoryBadge, { backgroundColor: categoryBg }]}>
-                <Icon name="directions-car" size={13} color={categoryTextColor} />
-                <Text style={[styles.categoryBadgeText, { color: categoryTextColor }]}>
-                  {categoryString.toUpperCase()}
+            <View
+              style={[styles.detailRow, { borderBottomColor: theme.border }]}
+            >
+              <Icon name="place" size={18} color={BRAND} style={styles.rowIcon} />
+              <View style={styles.rowTextCol}>
+                <Text style={[styles.rowLabel, { color: theme.muted }]}>
+                  ADDRESS
+                </Text>
+                <Text style={[styles.rowValue, { color: theme.text }]}>
+                  {shop.address || 'Near listed coordinates'}
                 </Text>
               </View>
             </View>
 
-            {/* Address Section */}
-            <View style={[styles.infoBlock, { backgroundColor: isDark ? theme.background : '#F9FAFB' }]}>
-              <Text style={[styles.blockTitle, { color: theme.textSecondary }]}>
-                LOCATION / ADDRESS
-              </Text>
-              <View style={styles.infoLine}>
-                <Icon name="place" size={16} color={iconColor} />
-                <Text style={[styles.infoText, { color: theme.text }]}>
-                  {shop.address || 'Near current location coordinates'}
+            <View
+              style={[styles.detailRow, { borderBottomColor: theme.border }]}
+            >
+              <Icon
+                name="schedule"
+                size={18}
+                color={theme.textSecondary}
+                style={styles.rowIcon}
+              />
+              <View style={styles.rowTextCol}>
+                <Text style={[styles.rowLabel, { color: theme.muted }]}>
+                  HOURS
+                </Text>
+                <Text style={[styles.rowValue, { color: theme.text }]}>
+                  {shop.opening_hours || 'Hours not listed'}
                 </Text>
               </View>
             </View>
 
-            {/* Contact & Hours Section */}
-            <View style={[styles.infoBlock, { backgroundColor: isDark ? theme.background : '#F9FAFB' }]}>
-              <Text style={[styles.blockTitle, { color: theme.textSecondary }]}>
-                CONTACT & OPENING HOURS
-              </Text>
-              
-              <View style={styles.infoLine}>
-                <Icon name="access-time" size={16} color={iconColor} />
-                <Text style={[styles.infoText, { color: theme.text }]}>
-                  {shop.opening_hours || 'Opening hours not listed'}
-                </Text>
-              </View>
-
-              {shop.phone && (
-                <TouchableOpacity style={[styles.infoLine, { marginTop: 8 }]} onPress={handleCallShop}>
-                  <Icon name="phone" size={16} color={iconColor} />
-                  <Text style={[styles.infoText, { color: BRAND }]}>
-                    {shop.phone} (Tap to call)
+            {shop.phone ? (
+              <TouchableOpacity
+                style={[styles.detailRow, { borderBottomColor: theme.border }]}
+                activeOpacity={0.76}
+                onPress={handleCallShop}
+              >
+                <Icon
+                  name="phone"
+                  size={18}
+                  color={BRAND}
+                  style={styles.rowIcon}
+                />
+                <View style={styles.rowTextCol}>
+                  <Text style={[styles.rowLabel, { color: theme.muted }]}>
+                    PHONE
                   </Text>
-                </TouchableOpacity>
-              )}
+                  <Text style={[styles.rowValue, { color: BRAND }]}>
+                    {shop.phone}
+                  </Text>
+                </View>
+                <Icon name="call-made" size={16} color={theme.muted} />
+              </TouchableOpacity>
+            ) : null}
 
-              {shop.website && (
-                <TouchableOpacity style={[styles.infoLine, { marginTop: 8 }]} onPress={handleOpenWebsite}>
-                  <Icon name="language" size={16} color={iconColor} />
-                  <Text style={[styles.infoText, { color: BRAND }]} numberOfLines={1}>
+            {shop.website ? (
+              <TouchableOpacity
+                style={[styles.detailRow, { borderBottomColor: theme.border }]}
+                activeOpacity={0.76}
+                onPress={handleOpenWebsite}
+              >
+                <Icon
+                  name="language"
+                  size={18}
+                  color={BRAND}
+                  style={styles.rowIcon}
+                />
+                <View style={styles.rowTextCol}>
+                  <Text style={[styles.rowLabel, { color: theme.muted }]}>
+                    WEBSITE
+                  </Text>
+                  <Text
+                    style={[styles.rowValue, { color: BRAND }]}
+                    numberOfLines={1}
+                  >
                     {shop.website}
                   </Text>
-                </TouchableOpacity>
-              )}
-            </View>
+                </View>
+                <Icon name="call-made" size={16} color={theme.muted} />
+              </TouchableOpacity>
+            ) : null}
 
-            {/* QUICK DIRECTIONS ACTION BUTTON */}
             <TouchableOpacity
-              style={styles.directionsBtn}
-              activeOpacity={0.85}
+              style={[styles.directionsBtn, { backgroundColor: BRAND }]}
+              activeOpacity={0.86}
               onPress={handleOpenDirections}
             >
-              <Icon name="directions" size={18} color="#FFFFFF" />
-              <Text style={styles.directionsBtnText}>
-                Get Directions in Maps App
-              </Text>
+              <Icon name="directions" size={18} color={STUDIO_INK_DARK} />
+              <Text style={styles.directionsBtnText}>Open in Maps</Text>
             </TouchableOpacity>
 
-            {/* General Reference Info */}
-            <Text style={[styles.sectionHeading, { color: theme.text }]}>
-              Directory Establishment Information
+            <Text style={[styles.disclaimerText, { color: theme.muted }]}>
+              Listed in the VehiCare directory ({Number(shop.latitude).toFixed(4)},{' '}
+              {Number(shop.longitude).toFixed(4)}). Independent third-party shop.
             </Text>
-            <Text style={[styles.generalInfoText, { color: theme.textSecondary }]}>
-              This repair shop is listed in the administrator-managed VehiCare repair shop directory. Coordinates: {Number(shop.latitude).toFixed(4)}, {Number(shop.longitude).toFixed(4)}.
-            </Text>
-
-            {/* MANDATORY DISCLAIMER */}
-            <View style={[styles.disclaimerBox, { borderColor: theme.border || '#292929', backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F9FAFB' }]}>
-              <Icon name="info" size={15} color={theme.textSecondary} style={{ marginTop: 1 }} />
-              <Text style={[styles.disclaimerText, { color: theme.textSecondary }]}>
-                VehiCare provides an administrator-managed directory of repair shops and uses the user's location to display nearby listed establishments. Listed shops are independent third parties.
-              </Text>
-            </View>
           </ScrollView>
         </View>
       </View>
@@ -222,148 +247,106 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
   },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  modalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderBottomWidth: 0,
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
     maxHeight: '82%',
+    paddingTop: 12,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingBottom: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   titleWrap: {
     flex: 1,
-    marginRight: 10,
+    marginRight: 12,
+  },
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    marginBottom: 4,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   shopName: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-    flex: 1,
-  },
-  verifiedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  verifiedText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-  },
-  metaSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    marginTop: 2,
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 21,
+    letterSpacing: -0.4,
+    flexShrink: 1,
   },
   closeButton: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bodyContent: {
-    padding: 20,
-    paddingBottom: 36,
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 32,
   },
-  badgeRow: {
+  detailRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  categoryBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+  rowIcon: {
+    marginTop: 2,
   },
-  categoryBadgeText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 10,
-    letterSpacing: 0.5,
-  },
-  infoBlock: {
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  blockTitle: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 9,
-    letterSpacing: 0.8,
-    marginBottom: 6,
-  },
-  infoLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  infoText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
+  rowTextCol: {
     flex: 1,
   },
+  rowLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 0.9,
+    marginBottom: 3,
+  },
+  rowValue: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 14,
+    lineHeight: 20,
+  },
   directionsBtn: {
+    height: 52,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: BRAND,
-    paddingVertical: 12,
-    borderRadius: 12,
-    marginVertical: 10,
-  },
-  directionsBtnText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    color: '#FFFFFF',
-  },
-  sectionHeading: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    marginTop: 10,
-    marginBottom: 6,
-  },
-  generalInfoText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 18,
+    marginTop: 22,
     marginBottom: 14,
   },
-  disclaimerBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 6,
+  directionsBtnText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
+    color: STUDIO_INK_DARK,
   },
   disclaimerText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    lineHeight: 16,
-    flex: 1,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
+    lineHeight: 17,
   },
 });
 

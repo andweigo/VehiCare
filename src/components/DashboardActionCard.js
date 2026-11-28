@@ -30,7 +30,7 @@ const DashboardActionCard = ({
         <Icon
           name={iconName || 'build'}
           size={26}
-          color="#F5501C"
+          color="#FF5D2E"
         />
 
         <Icon
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   title: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',

@@ -1,44 +1,31 @@
-
-import { useEffect, useRef } from 'react';
-import {
-    Animated,
-    StyleSheet,
-    Text,
-    View,
-} from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { BRAND } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import RevMascot from './RevMascot';
 
-const OnboardingSlide = ({
+const OnboardingSlide = React.memo(({
   icon,
+  pose,
+  eyebrow,
+  titleTop,
+  titleBottom,
   title,
   description,
   isActive = true,
 }) => {
   const { theme } = useTheme();
 
-  const iconScale = useRef(
-    new Animated.Value(0.88),
-  ).current;
-
-  const iconOpacity = useRef(
-    new Animated.Value(0),
-  ).current;
-
-  const textOpacity = useRef(
-    new Animated.Value(0),
-  ).current;
-
-  const textTranslateY = useRef(
-    new Animated.Value(14),
-  ).current;
+  const iconScale = useRef(new Animated.Value(0.9)).current;
+  const iconOpacity = useRef(new Animated.Value(0)).current;
+  const textOpacity = useRef(new Animated.Value(0)).current;
+  const textTranslateY = useRef(new Animated.Value(14)).current;
 
   useEffect(() => {
-    if (!isActive) {
-      return;
-    }
+    if (!isActive) return;
 
-    iconScale.setValue(0.88);
+    iconScale.setValue(0.9);
     iconOpacity.setValue(0);
     textOpacity.setValue(0);
     textTranslateY.setValue(14);
@@ -50,163 +37,122 @@ const OnboardingSlide = ({
         tension: 70,
         useNativeDriver: true,
       }),
-
       Animated.timing(iconOpacity, {
         toValue: 1,
-        duration: 350,
+        duration: 320,
         useNativeDriver: true,
       }),
-
       Animated.timing(textOpacity, {
         toValue: 1,
-        duration: 400,
+        duration: 380,
         delay: 40,
         useNativeDriver: true,
       }),
-
       Animated.timing(textTranslateY, {
         toValue: 0,
-        duration: 400,
+        duration: 380,
         delay: 40,
         useNativeDriver: true,
       }),
     ]).start();
-  }, [
-    isActive,
-    iconOpacity,
-    iconScale,
-    textOpacity,
-    textTranslateY,
-  ]);
+  }, [isActive, iconOpacity, iconScale, textOpacity, textTranslateY]);
 
   return (
-    <View
-      style={[
-        styles.slide,
-        {
-          backgroundColor: theme.background,
-        },
-      ]}
-    >
-      {/* ICON */}
+    <View style={[styles.slide, { backgroundColor: theme.background }]}>
       <Animated.View
         style={[
-          styles.iconWrapper,
+          styles.mascotWrap,
           {
             opacity: iconOpacity,
-            transform: [
-              {
-                scale: iconScale,
-              },
-            ],
+            transform: [{ scale: iconScale }],
           },
         ]}
       >
-        <MaterialIcons
-          name={icon}
-          size={58}
-          color={theme.accent}
-        />
+        {pose ? (
+          <RevMascot pose={pose} size={148} animated={isActive} />
+        ) : (
+          <MaterialIcons name={icon} size={64} color={BRAND} />
+        )}
       </Animated.View>
 
-      {/* TEXT */}
       <Animated.View
         style={[
-          styles.textContainer,
+          styles.textBlock,
           {
             opacity: textOpacity,
-            transform: [
-              {
-                translateY: textTranslateY,
-              },
-            ],
+            transform: [{ translateY: textTranslateY }],
           },
         ]}
       >
-        <Text
-          style={[
-            styles.eyebrow,
-            {
-              color: theme.accent,
-            },
-          ]}
-        >
-          VEHICARE FEATURE
-        </Text>
+        {eyebrow ? (
+          <Text style={[styles.eyebrow, { color: BRAND }]}>{eyebrow}</Text>
+        ) : null}
 
-        <Text
-          style={[
-            styles.title,
-            {
-              color: theme.text,
-            },
-          ]}
-        >
-          {title}
-        </Text>
+        {titleTop && titleBottom ? (
+          <View style={styles.splitHeading}>
+            <Text style={[styles.titleLight, { color: theme.textSecondary }]}>
+              {titleTop}
+            </Text>
+            <Text style={[styles.titleBold, { color: theme.text }]}>
+              {titleBottom}
+            </Text>
+          </View>
+        ) : (
+          <Text style={[styles.titleBold, { color: theme.text }]}>{title}</Text>
+        )}
 
-        <Text
-          style={[
-            styles.description,
-            {
-              color: theme.textSecondary,
-            },
-          ]}
-        >
+        <Text style={[styles.description, { color: theme.textSecondary }]}>
           {description}
         </Text>
       </Animated.View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   slide: {
     flex: 1,
     width: '100%',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
     paddingHorizontal: 28,
-    paddingBottom: 20,
+    paddingBottom: 16,
   },
-
-  iconWrapper: {
-    width: 100,
-    height: 100,
+  mascotWrap: {
+    alignSelf: 'center',
+    marginBottom: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 34,
   },
-
-  textContainer: {
+  textBlock: {
     width: '100%',
-    alignItems: 'center',
   },
-
   eyebrow: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 10,
-    letterSpacing: 1.6,
-    marginBottom: 11,
-    textAlign: 'center',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10.5,
+    letterSpacing: 1.4,
+    marginBottom: 12,
   },
-
-  title: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 28,
-    lineHeight: 36,
-    letterSpacing: -0.5,
-    textAlign: 'center',
-    maxWidth: 330,
+  splitHeading: {
     marginBottom: 14,
   },
-
+  titleLight: {
+    fontFamily: 'Inter_24pt-Light',
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -1,
+  },
+  titleBold: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -1.1,
+  },
   description: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'center',
-    maxWidth: 330,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 15,
+    lineHeight: 23,
+    marginTop: 4,
   },
 });
 

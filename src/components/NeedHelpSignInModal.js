@@ -1,51 +1,37 @@
-import { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
   Dimensions,
-  Image,
   Modal,
   PanResponder,
+  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
+import { BRAND, STUDIO_INK_DARK, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { getDisplayValue } from '../utils/vehicleDisplay';
-
-const LOGO_SOURCE = require('../assets/logo.png');
+import RevMascot from './RevMascot';
 
 const WINDOW_HEIGHT = Dimensions.get('window').height;
 const CLOSE_THRESHOLD = 140;
 
-const getVehicleIconName = vehicleType => {
+const getVehicleIconName = (vehicleType) => {
   const text = `${vehicleType || ''}`.toLowerCase();
-
-  if (
-    text.includes('moto') ||
-    text.includes('bike') ||
-    text.includes('scooter')
-  ) {
-    return 'motorcycle';
+  if (text.includes('moto') || text.includes('scooter')) return 'motorcycle';
+  if (text.includes('bicycle') || text.includes('bike') || text.includes('cycle')) {
+    return 'directions-bike';
   }
-
-  if (text.includes('bus')) {
-    return 'directions-bus';
-  }
-
-  if (
-    text.includes('truck') ||
-    text.includes('van') ||
-    text.includes('pickup')
-  ) {
+  if (text.includes('bus')) return 'directions-bus';
+  if (text.includes('truck') || text.includes('van') || text.includes('pickup')) {
     return 'local-shipping';
   }
-
   return 'directions-car';
 };
 
@@ -60,50 +46,18 @@ const NeedHelpSignInModal = ({
   vehicleType,
 }) => {
   const { theme } = useTheme();
-
-  const panY = useRef(
-    new Animated.Value(WINDOW_HEIGHT),
-  ).current;
-
-  const accent = theme.accent || '#F63B05';
-  const background = theme.surface || '#0A0A0A';
-  const cardBackground =
-    theme.surfaceAlt || '#17110E';
-  const border =
-    theme.border || '#30251F';
-  const textPrimary =
-    theme.text || '#FFFFFF';
-  const textSecondary =
-    theme.textSecondary || '#AFA19C';
-  const accentSoft =
-    theme.accentSoft ||
-    'rgba(246, 59, 5, 0.14)';
+  const isDark = theme?.name === 'dark';
+  const panY = useRef(new Animated.Value(WINDOW_HEIGHT)).current;
 
   const vehicleProfile = {
-    name: getDisplayValue(
-      vehicleName,
-      'Your Vehicle',
-    ),
-    meta: getDisplayValue(
-      vehicleMeta,
-      'Vehicle details unavailable',
-    ),
-    type: getDisplayValue(
-      vehicleType,
-      '',
-    ),
+    name: getDisplayValue(vehicleName, 'Your Vehicle'),
+    meta: getDisplayValue(vehicleMeta, 'Saved when you sign in'),
+    type: getDisplayValue(vehicleType, ''),
   };
 
   const vehicleIcon = useMemo(
-    () =>
-      getVehicleIconName(
-        vehicleProfile.type ||
-          vehicleProfile.meta,
-      ),
-    [
-      vehicleProfile.type,
-      vehicleProfile.meta,
-    ],
+    () => getVehicleIconName(vehicleProfile.type || vehicleProfile.meta),
+    [vehicleProfile.type, vehicleProfile.meta],
   );
 
   const openSheet = () => {
@@ -116,69 +70,43 @@ const NeedHelpSignInModal = ({
     }).start();
   };
 
-  const closeSheet = callback => {
+  const closeSheet = (callback) => {
     Animated.timing(panY, {
       toValue: WINDOW_HEIGHT,
-      duration: 220,
+      duration: 210,
       useNativeDriver: true,
     }).start(() => {
-      if (typeof callback === 'function') {
-        callback();
-      }
+      if (typeof callback === 'function') callback();
     });
   };
 
   useEffect(() => {
-    if (visible) {
-      openSheet();
-    }
+    if (visible) openSheet();
   }, [visible]);
 
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
-
-      onMoveShouldSetPanResponder: (
-        _,
-        gestureState,
-      ) =>
-        Math.abs(gestureState.dy) > 6 &&
-        Math.abs(gestureState.dx) < 12,
-
-      onPanResponderMove: (
-        _,
-        gestureState,
-      ) => {
-        if (gestureState.dy > 0) {
-          panY.setValue(
-            gestureState.dy,
-          );
-        }
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dy) > 6 && Math.abs(g.dx) < 12,
+      onPanResponderMove: (_, g) => {
+        if (g.dy > 0) panY.setValue(g.dy);
       },
-
-      onPanResponderRelease: (
-        _,
-        gestureState,
-      ) => {
-        if (
-          gestureState.dy >
-            CLOSE_THRESHOLD ||
-          gestureState.vy > 0.5
-        ) {
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > CLOSE_THRESHOLD || g.vy > 0.5) {
           closeSheet(onClose);
         } else {
           openSheet();
         }
       },
-
-      onPanResponderTerminate: () => {
-        openSheet();
-      },
-
-      onPanResponderTerminationRequest:
-        () => true,
+      onPanResponderTerminate: () => openSheet(),
+      onPanResponderTerminationRequest: () => true,
     }),
   ).current;
+
+  const sheetBg = isDark ? '#141419' : '#FFFFFF';
+  const paperBg = isDark ? STUDIO_PAPER : '#101014';
+  const paperInk = isDark ? STUDIO_INK_DARK : '#FFFFFF';
 
   return (
     <Modal
@@ -187,303 +115,114 @@ const NeedHelpSignInModal = ({
       transparent
       statusBarTranslucent
       presentationStyle="overFullScreen"
-      onRequestClose={() =>
-        closeSheet(onClose)
-      }
+      onRequestClose={() => closeSheet(onClose)}
     >
       <View style={styles.overlay}>
-        <TouchableOpacity
-          style={styles.backdrop}
-          activeOpacity={1}
-          onPress={() =>
-            closeSheet(onClose)
-          }
-        />
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => closeSheet(onClose)} />
 
         <Animated.View
           {...panResponder.panHandlers}
           style={[
             styles.sheet,
             {
-              backgroundColor:
-                background,
-              borderColor: border,
-              transform: [
-                {
-                  translateY: panY,
-                },
-              ],
+              backgroundColor: sheetBg,
+              borderTopColor: theme.border,
+              transform: [{ translateY: panY }],
             },
           ]}
         >
-          <SafeAreaView
-            style={[
-              styles.content,
-              {
-                backgroundColor:
-                  background,
-              },
-            ]}
-          >
-            {/* Handle */}
-            <View style={styles.handle}>
-              <View
-                style={[
-                  styles.handleBar,
-                  {
-                    backgroundColor:
-                      textSecondary,
-                  },
-                ]}
-              />
-            </View>
-
-            {/* Logo */}
+          <SafeAreaView style={styles.content}>
             <View
               style={[
-                styles.logoContainer,
+                styles.handleBar,
                 {
-                  backgroundColor:
-                    accentSoft,
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.16)'
+                    : 'rgba(16,16,20,0.14)',
                 },
               ]}
-            >
-              <Image
-                source={LOGO_SOURCE}
-                style={styles.logo}
-                resizeMode="cover"
-              />
-            </View>
+            />
 
-            {/* Title */}
-            <Text
-              style={[
-                styles.title,
-                {
-                  color: textPrimary,
-                },
-              ]}
-            >
+            <RevMascot pose="wave" size={76} style={styles.mascot} />
+
+            <Text style={[styles.eyebrow, { color: theme.muted }]}>
+              UNLOCK FULL ACCESS
+            </Text>
+            <Text style={[styles.title, { color: theme.text }]}>
               Sign in to continue
             </Text>
-
-            <Text
-              style={[
-                styles.subtitle,
-                {
-                  color: textSecondary,
-                },
-              ]}
-            >
-              Save your vehicle and unlock
-              personalized assistance.
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              Save your vehicle profile, track maintenance, and unlock 20 monthly Revy consultations.
             </Text>
 
-            {/* Vehicle */}
+            {/* Open hairline vehicle row */}
             <View
               style={[
-                styles.vehicleCard,
+                styles.vehicleRow,
                 {
-                  backgroundColor:
-                    cardBackground,
-                  borderColor: border,
+                  borderTopColor: theme.border,
+                  borderBottomColor: theme.border,
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.vehicleIcon,
-                  {
-                    backgroundColor:
-                      accentSoft,
-                  },
-                ]}
-              >
-                <Icon
-                  name={vehicleIcon}
-                  size={22}
-                  color={accent}
-                />
+              <View style={[styles.vehicleIconWrap, { backgroundColor: theme.surface }]}>
+                <Icon name={vehicleIcon} size={22} color={BRAND} />
               </View>
-
-              <View
-                style={styles.vehicleInfo}
-              >
+              <View style={styles.vehicleInfo}>
                 <Text
                   numberOfLines={1}
-                  style={[
-                    styles.vehicleName,
-                    {
-                      color:
-                        textPrimary,
-                    },
-                  ]}
+                  style={[styles.vehicleName, { color: theme.text }]}
                 >
                   {vehicleProfile.name}
                 </Text>
-
                 <Text
                   numberOfLines={1}
-                  style={[
-                    styles.vehicleMeta,
-                    {
-                      color:
-                        textSecondary,
-                    },
-                  ]}
+                  style={[styles.vehicleMeta, { color: theme.textSecondary }]}
                 >
                   {vehicleProfile.meta}
                 </Text>
               </View>
             </View>
 
-            {/* Google Sign In */}
             <TouchableOpacity
-              style={[
-                styles.primaryButton,
-                {
-                  backgroundColor:
-                    accent,
-                },
-              ]}
-              activeOpacity={0.85}
+              style={[styles.primaryBtn, { backgroundColor: BRAND }]}
+              activeOpacity={0.86}
               onPress={onGoogleSignIn}
             >
-              <View
-                style={
-                  styles.buttonContent
-                }
-              >
-                <MaterialCommunityIcons
-                  name="google"
-                  size={18}
-                  color="#FFFFFF"
-                  style={
-                    styles.buttonIcon
-                  }
-                />
-
-                <Text
-                  style={
-                    styles.primaryButtonText
-                  }
-                >
-                  Continue with Google
-                </Text>
-              </View>
+              <MaterialCommunityIcons
+                name="google"
+                size={18}
+                color={STUDIO_INK_DARK}
+              />
+              <Text style={styles.primaryBtnText}>Continue with Google</Text>
             </TouchableOpacity>
 
-            {/* Divider */}
-            <View
-              style={styles.dividerRow}
-            >
-              <View
-                style={[
-                  styles.divider,
-                  {
-                    backgroundColor:
-                      border,
-                  },
-                ]}
-              />
-
-              <Text
-                style={[
-                  styles.dividerText,
-                  {
-                    color:
-                      textSecondary,
-                  },
-                ]}
-              >
-                OR
-              </Text>
-
-              <View
-                style={[
-                  styles.divider,
-                  {
-                    backgroundColor:
-                      border,
-                  },
-                ]}
-              />
-            </View>
-
-            {/* Create Account */}
             <TouchableOpacity
-              style={[
-                styles.secondaryButton,
-                {
-                  borderColor: accent,
-                },
-              ]}
-              activeOpacity={0.85}
+              style={[styles.secondaryBtn, { backgroundColor: paperBg }]}
+              activeOpacity={0.86}
               onPress={onSignUpPress}
             >
-              <Text
-                style={[
-                  styles.secondaryButtonText,
-                  {
-                    color: accent,
-                  },
-                ]}
-              >
-                Create an account
+              <Text style={[styles.secondaryBtnText, { color: paperInk }]}>
+                Create free account
               </Text>
             </TouchableOpacity>
 
-            {/* Existing Account */}
-            <View
-              style={styles.accountRow}
-            >
-              <Text
-                style={[
-                  styles.accountText,
-                  {
-                    color:
-                      textSecondary,
-                  },
-                ]}
-              >
+            <View style={styles.accountRow}>
+              <Text style={[styles.accountText, { color: theme.textSecondary }]}>
                 Already have an account?
               </Text>
-
-              <TouchableOpacity
-                onPress={onSignInPress}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.link,
-                    {
-                      color: accent,
-                    },
-                  ]}
-                >
-                  Sign in
-                </Text>
+              <TouchableOpacity onPress={onSignInPress} activeOpacity={0.7}>
+                <Text style={[styles.link, { color: BRAND }]}>Sign in</Text>
               </TouchableOpacity>
             </View>
 
-            {/* Continue as Guest */}
             <TouchableOpacity
-              onPress={() =>
-                closeSheet(onClose)
-              }
-              style={styles.laterButton}
+              onPress={() => closeSheet(onClose)}
+              style={styles.laterBtn}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.laterText,
-                  {
-                    color:
-                      textSecondary,
-                  },
-                ]}
-              >
-                Later
+              <Text style={[styles.laterText, { color: theme.muted }]}>
+                Not now
               </Text>
             </TouchableOpacity>
           </SafeAreaView>
@@ -497,197 +236,130 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor:
-      'rgba(0, 0, 0, 0.58)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
   },
-
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-
   sheet: {
     width: '100%',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
-
   content: {
     paddingHorizontal: 22,
-    paddingTop: 8,
-    paddingBottom: 18,
+    paddingTop: 12,
+    paddingBottom: 22,
     alignItems: 'center',
   },
-
-  handle: {
-    width: '100%',
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-
   handleBar: {
-    width: 42,
+    width: 38,
     height: 4,
-    borderRadius: 10,
-    opacity: 0.45,
+    borderRadius: 2,
+    marginBottom: 16,
   },
-
-  logoContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
+  mascot: {
+    marginBottom: 10,
   },
-
-  logo: {
-    width: '100%',
-    height: '100%',
-  },
-
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    textAlign: 'center',
+  eyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.2,
     marginBottom: 5,
-    letterSpacing: -0.3,
   },
-
-  subtitle: {
-    fontSize: 13,
-    lineHeight: 18,
+  title: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 22,
+    letterSpacing: -0.5,
     textAlign: 'center',
-    maxWidth: 290,
+    marginBottom: 6,
+  },
+  subtitle: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13.5,
+    lineHeight: 20,
+    textAlign: 'center',
+    maxWidth: 310,
     marginBottom: 18,
   },
-
-  vehicleCard: {
+  vehicleRow: {
     width: '100%',
-    minHeight: 64,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 18,
+    gap: 12,
   },
-
-  vehicleIcon: {
+  vehicleIconWrap: {
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 11,
   },
-
   vehicleInfo: {
     flex: 1,
+    minWidth: 0,
   },
-
   vehicleName: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 2,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14.5,
   },
-
   vehicleMeta: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 2,
   },
-
-  primaryButton: {
+  primaryBtn: {
     width: '100%',
-    minHeight: 50,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-    paddingHorizontal: 16,
-  },
-
-  buttonContent: {
+    height: 52,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    marginBottom: 10,
   },
-
-  buttonIcon: {
-    marginRight: 10,
+  primaryBtnText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
+    color: STUDIO_INK_DARK,
   },
-
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-
-  dividerRow: {
+  secondaryBtn: {
     width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-
-  divider: {
-    flex: 1,
-    height: 1,
-  },
-
-  dividerText: {
-    fontSize: 10,
-    fontWeight: '700',
-    marginHorizontal: 12,
-    letterSpacing: 0.5,
-  },
-
-  secondaryButton: {
-    width: '100%',
-    minHeight: 50,
-    borderRadius: 15,
-    borderWidth: 1,
+    height: 50,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
-    paddingHorizontal: 16,
   },
-
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '800',
+  secondaryBtnText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
   },
-
   accountRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    gap: 6,
+    marginBottom: 8,
   },
-
   accountText: {
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
-    marginRight: 6,
-    opacity: 1,
   },
-
   link: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 13,
-    fontWeight: '800',
   },
-
-  laterButton: {
-    paddingVertical: 4,
-    paddingHorizontal: 12,
+  laterBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 14,
   },
-
   laterText: {
-    fontSize: 12,
-    opacity: 0.65,
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 13,
   },
 });
 

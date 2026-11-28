@@ -1,15 +1,16 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
@@ -17,17 +18,15 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
 import CustomToast from '../components/CustomToast';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
+import {
+  BRAND,
+  STUDIO_INK_DARK,
+  STUDIO_PAPER,
+} from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { getDisplayValue } from '../utils/vehicleDisplay';
-
-const ORANGE = '#F63B05';
-const BACKGROUND = '#0A0A0A';
-const CARD = '#151515';
-const CARD_LIGHT = '#1C1C1C';
-const BORDER = '#292929';
-const TEXT = '#FFFFFF';
-const MUTED = '#858585';
-const RED = '#F87171';
 
 const FIELDS = [
   {
@@ -71,28 +70,38 @@ const ISSUE_OPTIONS = [
   },
 ];
 
-const VehicleCorrectionRequestScreen = ({
-  navigation,
-  route,
-}) => {
+const VehicleCorrectionRequestScreen = ({ navigation, route }) => {
+  const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const vehicle = route?.params?.vehicle;
 
   const [selectedFields, setSelectedFields] = useState([]);
   const [requestedValues, setRequestedValues] = useState({});
-  const [selectedReasonOption, setSelectedReasonOption] =
-    useState('');
-  const [otherReasonDetail, setOtherReasonDetail] =
-    useState('');
+  const [selectedReasonOption, setSelectedReasonOption] = useState('');
+  const [otherReasonDetail, setOtherReasonDetail] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [fetchingActiveRequest, setFetchingActiveRequest] = useState(true);
   const [activeRequest, setActiveRequest] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [issueMessage, setIssueMessage] = useState(null);
+  const [, setIssueMessage] = useState(null);
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   const { isAuthenticated } = useAuth();
+
+  const inputBg = isDark ? '#18181F' : '#F3F4F6';
+  const subtleBorder = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(16, 16, 20, 0.16)';
+  const vehicleTitle = getDisplayValue(
+    vehicle?.name ||
+      [
+        getDisplayValue(vehicle?.custom_brand ?? vehicle?.vehicle_brand ?? vehicle?.vehicleBrand, ''),
+        getDisplayValue(vehicle?.custom_model ?? vehicle?.vehicle_model ?? vehicle?.vehicleModel, ''),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    'Selected vehicle',
+  );
 
   const currentValues = useMemo(() => {
     if (!vehicle) {
@@ -101,30 +110,18 @@ const VehicleCorrectionRequestScreen = ({
 
     return {
       vehicle_brand_id: getDisplayValue(
-        vehicle?.vehicle_brand ??
-          vehicle?.vehicleBrand ??
-          vehicle?.custom_brand,
+        vehicle?.vehicle_brand ?? vehicle?.vehicleBrand ?? vehicle?.custom_brand,
         'Not available',
       ),
-
       vehicle_model_id: getDisplayValue(
-        vehicle?.vehicle_model ??
-          vehicle?.vehicleModel ??
-          vehicle?.custom_model,
+        vehicle?.vehicle_model ?? vehicle?.vehicleModel ?? vehicle?.custom_model,
         'Not available',
       ),
-
       vehicle_year_id: getDisplayValue(
-        vehicle?.vehicle_year ??
-          vehicle?.vehicleYear ??
-          vehicle?.custom_year,
+        vehicle?.vehicle_year ?? vehicle?.vehicleYear ?? vehicle?.custom_year,
         'Not available',
       ),
-
-      model_number: getDisplayValue(
-        vehicle?.model_number,
-        'Not available',
-      ),
+      model_number: getDisplayValue(vehicle?.model_number, 'Not available'),
     };
   }, [vehicle]);
 
@@ -167,7 +164,6 @@ const VehicleCorrectionRequestScreen = ({
         const request = await vehicleApi.getVehicleCorrectionRequestForVehicle(vehicle.id);
         setActiveRequest(request && request.id ? request : null);
       } catch (error) {
-        // Ignore 404 / no active request states
         if (!error?.response?.status || error.response.status !== 404) {
           console.error('Error checking active correction request:', error);
         }
@@ -223,45 +219,47 @@ const VehicleCorrectionRequestScreen = ({
     }
 
     for (const field of selectedFields) {
-      const requestedValue = String(
-        requestedValues[field] ?? '',
-      ).trim();
+      const requestedValue = String(requestedValues[field] ?? '').trim();
 
       if (!requestedValue) {
-        return `Please enter the correct ${field === 'vehicle_brand_id'
-          ? 'brand'
-          : field === 'vehicle_model_id'
-          ? 'model'
-          : field === 'vehicle_year_id'
-          ? 'year'
-          : 'Vehicle Identification Number (VIN)'
+        return `Please enter the correct ${
+          field === 'vehicle_brand_id'
+            ? 'brand'
+            : field === 'vehicle_model_id'
+            ? 'model'
+            : field === 'vehicle_year_id'
+            ? 'year'
+            : 'Vehicle Identification Number (VIN)'
         }.`;
       }
 
       if (field === 'model_number') {
-        const typeStr = String(vehicle?.vehicle_type?.name || vehicle?.vehicleType?.name || vehicle?.vehicle_type || '').toLowerCase();
+        const typeStr = String(
+          vehicle?.vehicle_type?.name ||
+            vehicle?.vehicleType?.name ||
+            vehicle?.vehicle_type ||
+            '',
+        ).toLowerCase();
         const isBicycle = typeStr.includes('bicycle') || typeStr === 'bike';
         if (!isBicycle && !/^[A-HJ-NPR-Z0-9]{17}$/i.test(requestedValue)) {
           return 'Vehicle Identification Number (VIN) must be 17 alphanumeric characters (excluding I, O, and Q).';
         }
       }
 
-      const currentValue = String(
-        currentValues[field] ?? '',
-      ).trim();
+      const currentValue = String(currentValues[field] ?? '').trim();
 
       if (
         currentValue !== 'Not available' &&
-        requestedValue.toLowerCase() ===
-          currentValue.toLowerCase()
+        requestedValue.toLowerCase() === currentValue.toLowerCase()
       ) {
-        return `The corrected ${field === 'vehicle_brand_id'
-          ? 'brand'
-          : field === 'vehicle_model_id'
-          ? 'model'
-          : field === 'vehicle_year_id'
-          ? 'year'
-          : 'Vehicle Identification Number (VIN)'
+        return `The corrected ${
+          field === 'vehicle_brand_id'
+            ? 'brand'
+            : field === 'vehicle_model_id'
+            ? 'model'
+            : field === 'vehicle_year_id'
+            ? 'year'
+            : 'Vehicle Identification Number (VIN)'
         } must be different from the current value.`;
       }
     }
@@ -270,17 +268,14 @@ const VehicleCorrectionRequestScreen = ({
       return 'Please select why this information needs correction.';
     }
 
-    if (
-      selectedReasonOption === 'other' &&
-      !otherReasonDetail.trim()
-    ) {
+    if (selectedReasonOption === 'other' && !otherReasonDetail.trim()) {
       return 'Please describe the issue when selecting Other.';
     }
 
     return null;
   };
 
-  const showToast = (msg) => {
+  const showToast = msg => {
     setToastMessage(msg);
     setToastVisible(true);
     setTimeout(() => {
@@ -319,21 +314,14 @@ const VehicleCorrectionRequestScreen = ({
 
     selectedFields.forEach(key => {
       requestedFields.push(key);
-
-      currentValuesPayload[key] =
-        currentValues[key] ?? null;
-
-      requestedValuesPayload[key] =
-        requestedValues[key]?.trim() ?? null;
+      currentValuesPayload[key] = currentValues[key] ?? null;
+      requestedValuesPayload[key] = requestedValues[key]?.trim() ?? null;
     });
 
     const reasonText =
       selectedReasonOption === 'other'
         ? otherReasonDetail.trim()
-        : ISSUE_OPTIONS.find(
-            option =>
-              option.key === selectedReasonOption,
-          )?.label || '';
+        : ISSUE_OPTIONS.find(option => option.key === selectedReasonOption)?.label || '';
 
     try {
       await vehicleApi.submitVehicleCorrectionRequest({
@@ -351,10 +339,7 @@ const VehicleCorrectionRequestScreen = ({
       }, 2200);
     } catch (error) {
       if (error?.response?.status !== 422) {
-        console.error(
-          'Vehicle correction request error:',
-          error,
-        );
+        console.error('Vehicle correction request error:', error);
       }
 
       const message =
@@ -368,11 +353,14 @@ const VehicleCorrectionRequestScreen = ({
     }
   };
 
-  const showSkeleton = useScreenSkeleton(loading || fetchingActiveRequest, 'VehicleCorrectionRequest');
+  const showSkeleton = useScreenSkeleton(
+    loading || fetchingActiveRequest,
+    'VehicleCorrectionRequest',
+  );
 
   if (showSkeleton) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
         <SkeletonLoader variant="vehicleCorrection" />
       </SafeAreaView>
     );
@@ -380,339 +368,247 @@ const VehicleCorrectionRequestScreen = ({
 
   return (
     <SafeAreaView
-      style={styles.safeArea}
-      edges={['top']}
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
+      edges={['top', 'bottom']}
     >
       <StatusBar
-        barStyle="light-content"
-        backgroundColor={BACKGROUND}
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
       />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
-            activeOpacity={0.8}
-            disabled={submitting}
-          >
-            <Icon
-              name="arrow-back"
-              size={22}
-              color={TEXT}
-            />
-          </TouchableOpacity>
-
-          <View style={styles.headerTextContainer}>
-            <Text style={styles.eyebrow}>
-              VEHICLE PROFILE
-            </Text>
-
-            <Text style={styles.title}>
-              Request Correction
-            </Text>
-
-            <Text style={styles.subtitle}>
-              Tell us which information is incorrect.
-              Your request will be reviewed by a VehiCare
-              administrator.
-            </Text>
-          </View>
-        </View>
-
-        {/* Protected Notice */}
-        <View style={styles.protectedCard}>
-          <View style={styles.protectedIcon}>
-            <Icon
-              name="lock-outline"
-              size={20}
-              color={ORANGE}
-            />
-          </View>
-
-          <View style={styles.protectedContent}>
-            <Text style={styles.protectedTitle}>
-              Profile Protected
-            </Text>
-
-            <Text style={styles.protectedText}>
-              Vehicle information cannot be directly
-              edited. Submit a correction request if
-              something was entered incorrectly.
-            </Text>
-          </View>
-        </View>
-
-        {/* Step 1 */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.stepBadge}>
-              <Text style={styles.stepNumber}>
-                1
-              </Text>
-            </View>
-
-            <View>
-              <Text style={styles.sectionTitle}>
-                What needs correction?
-              </Text>
-
-              <Text style={styles.sectionSubtitle}>
-                Select one or more incorrect fields.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.fieldList}>
-            {FIELDS.map(field => {
-              const selected =
-                selectedFields.includes(field.key);
-
-              const currentValue = getDisplayValue(
-                currentValues[field.key],
-                'Not available',
-              );
-
-              return (
-                <TouchableOpacity
-                  key={field.key}
-                  style={[
-                    styles.fieldItem,
-                    selected &&
-                      styles.fieldItemSelected,
-                  ]}
-                  onPress={() =>
-                    handleSelectField(field.key)
-                  }
-                  activeOpacity={0.8}
-                  disabled={submitting}
-                >
-                  <View style={styles.fieldTopRow}>
-                    <View
-                      style={[
-                        styles.fieldIcon,
-                        selected &&
-                          styles.fieldIconSelected,
-                      ]}
-                    >
-                      <Icon
-                        name={field.icon}
-                        size={19}
-                        color={
-                          selected
-                            ? ORANGE
-                            : MUTED
-                        }
-                      />
-                    </View>
-
-                    <View
-                      style={styles.fieldValueContainer}
-                    >
-                      <Text
-                        style={styles.fieldLabel}
-                      >
-                        {field.label}
-                      </Text>
-
-                      <Text
-                        style={styles.fieldValue}
-                        numberOfLines={1}
-                      >
-                        {currentValue}
-                      </Text>
-                    </View>
-
-                    <View
-                      style={[
-                        styles.checkbox,
-                        selected &&
-                          styles.checkboxSelected,
-                      ]}
-                    >
-                      {selected && (
-                        <Icon
-                          name="check"
-                          size={15}
-                          color="#FFFFFF"
-                        />
-                      )}
-                    </View>
-                  </View>
-
-                  {selected && (
-                    <View
-                      style={styles.correctValueContainer}
-                    >
-                      <Text
-                        style={styles.correctValueLabel}
-                      >
-                        Correct {field.label}
-                      </Text>
-
-                      <TextInput
-                        style={
-                          styles.requestedValueInput
-                        }
-                        placeholder={`Enter correct ${field.label.toLowerCase()}`}
-                        placeholderTextColor="#666666"
-                        value={String(
-                          requestedValues[
-                            field.key
-                          ] ?? '',
-                        )}
-                        onChangeText={value =>
-                          handleFieldValueChange(
-                            field.key,
-                            value,
-                          )
-                        }
-                        editable={!submitting}
-                        autoCapitalize="words"
-                      />
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Step 2 */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.stepBadge}>
-              <Text style={styles.stepNumber}>
-                2
-              </Text>
-            </View>
-
-            <View>
-              <Text style={styles.sectionTitle}>
-                Why does it need correction?
-              </Text>
-
-              <Text style={styles.sectionSubtitle}>
-                Help the administrator understand what
-                happened.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.issueOptionsContainer}>
-            {ISSUE_OPTIONS.map(option => {
-              const selected =
-                selectedReasonOption ===
-                option.key;
-
-              return (
-                <TouchableOpacity
-                  key={option.key}
-                  style={[
-                    styles.issueOption,
-                    selected &&
-                      styles.issueOptionSelected,
-                  ]}
-                  onPress={() =>
-                    handleReasonOptionSelect(
-                      option.key,
-                    )
-                  }
-                  activeOpacity={0.8}
-                  disabled={submitting}
-                >
-                  {selected && (
-                    <Icon
-                      name="check"
-                      size={15}
-                      color="#FFFFFF"
-                    />
-                  )}
-
-                  <Text
-                    style={[
-                      styles.issueOptionText,
-                      selected &&
-                        styles.issueOptionTextSelected,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {selectedReasonOption === 'other' && (
-            <TextInput
-              multiline
-              placeholder="Describe the issue or mistake..."
-              placeholderTextColor="#666666"
-              style={styles.textArea}
-              value={otherReasonDetail}
-              onChangeText={setOtherReasonDetail}
-              editable={!submitting}
-              textAlignVertical="top"
-            />
-          )}
-        </View>
-
-        {/* Submit */}
-        <TouchableOpacity
-          style={[
-            styles.button,
-            submitting &&
-              styles.buttonDisabled,
-          ]}
-          onPress={handleSubmit}
-          disabled={submitting}
-          activeOpacity={0.85}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
         >
-          {submitting ? (
-            <>
-              <ActivityIndicator
-                color="#FFFFFF"
-                size="small"
-              />
-
-              <Text style={styles.buttonText}>
-                Sending Request...
-              </Text>
-            </>
-          ) : (
-            <>
-              <Icon
-                name="send"
-                size={19}
-                color="#FFFFFF"
-              />
-
-              <Text style={styles.buttonText}>
-                Submit Correction Request
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Icon
-            name="verified-user"
-            size={16}
-            color={MUTED}
+          <SplitScreenHeader
+            topLabel="Request"
+            bottomLabel="correction"
+            onBack={() => !submitting && navigation.goBack()}
           />
 
-          <Text style={styles.footerText}>
-            Your vehicle profile will remain protected
-            until your request is reviewed.
+          <Text style={[styles.intro, { color: theme.textSecondary }]}>
+            Core details for {vehicleTitle} are locked to preserve your maintenance history.
+            Select any fields that need an update and an administrator will review them.
           </Text>
-        </View>
-      </ScrollView>
+
+          {/* Subtle Open Hairline Status Meta (No Card Box / No Accent Stripe) */}
+          <View
+            style={[
+              styles.metaStrip,
+              { borderTopColor: theme.border, borderBottomColor: theme.border },
+            ]}
+          >
+            <View style={styles.metaItem}>
+              <Icon name="lock-outline" size={15} color={theme.textSecondary} />
+              <Text style={[styles.metaText, { color: theme.textSecondary }]}>
+                Protected profile
+              </Text>
+            </View>
+            <Text style={[styles.metaDivider, { color: theme.muted }]}>·</Text>
+            <Text style={[styles.metaText, { color: theme.textSecondary }]}>
+              Admin verified
+            </Text>
+          </View>
+
+          {/* Fields to Update */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[styles.sectionHeading, { color: theme.text }]}>
+                Fields to update
+              </Text>
+              <Text style={[styles.sectionMeta, { color: selectedFields.length > 0 ? BRAND : theme.muted }]}>
+                {selectedFields.length > 0
+                  ? `${selectedFields.length} selected`
+                  : 'Select at least one'}
+              </Text>
+            </View>
+
+            <View style={[styles.fieldList, { borderTopColor: theme.border }]}>
+              {FIELDS.map(field => {
+                const selected = selectedFields.includes(field.key);
+                const currentValue = getDisplayValue(
+                  currentValues[field.key],
+                  'Not available',
+                );
+                const isYearField = field.key === 'vehicle_year_id';
+                const isVinField = field.key === 'model_number';
+
+                return (
+                  <View
+                    key={field.key}
+                    style={[styles.fieldRowWrap, { borderBottomColor: theme.border }]}
+                  >
+                    <TouchableOpacity
+                      style={styles.fieldTopRow}
+                      onPress={() => handleSelectField(field.key)}
+                      activeOpacity={0.75}
+                      disabled={submitting}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
+                    >
+                      <View style={styles.fieldValueContainer}>
+                        <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                          {field.label}
+                        </Text>
+                        <Text
+                          style={[styles.fieldValue, { color: theme.text }]}
+                          numberOfLines={1}
+                        >
+                          {currentValue}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.checkbox,
+                          {
+                            borderColor: selected ? BRAND : subtleBorder,
+                            backgroundColor: selected ? BRAND : 'transparent',
+                          },
+                        ]}
+                      >
+                        {selected ? (
+                          <Icon name="check" size={15} color={STUDIO_INK_DARK} />
+                        ) : null}
+                      </View>
+                    </TouchableOpacity>
+
+                    {selected ? (
+                      <View style={styles.correctValueContainer}>
+                        <Text
+                          style={[
+                            styles.correctValueLabel,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          New {field.label.toLowerCase()}
+                        </Text>
+
+                        <TextInput
+                          style={[
+                            styles.requestedValueInput,
+                            { backgroundColor: inputBg, color: theme.text },
+                          ]}
+                          placeholder={`Enter correct ${field.label.toLowerCase()}`}
+                          placeholderTextColor={theme.muted}
+                          value={String(requestedValues[field.key] ?? '')}
+                          onChangeText={value =>
+                            handleFieldValueChange(field.key, value)
+                          }
+                          editable={!submitting}
+                          autoCapitalize={isVinField ? 'characters' : 'words'}
+                          keyboardType={isYearField ? 'number-pad' : 'default'}
+                          maxLength={isYearField ? 4 : isVinField ? 17 : 80}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Reason for Change */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[styles.sectionHeading, { color: theme.text }]}>
+                Reason for change
+              </Text>
+            </View>
+            <Text style={[styles.sectionHint, { color: theme.textSecondary }]}>
+              Let the reviewer know why this detail needs to be corrected.
+            </Text>
+
+            <View style={[styles.reasonList, { borderTopColor: theme.border }]}>
+              {ISSUE_OPTIONS.map(option => {
+                const selected = selectedReasonOption === option.key;
+                return (
+                  <TouchableOpacity
+                    key={option.key}
+                    style={[
+                      styles.reasonRow,
+                      { borderBottomColor: theme.border },
+                    ]}
+                    onPress={() => handleReasonOptionSelect(option.key)}
+                    activeOpacity={0.76}
+                    disabled={submitting}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                  >
+                    <Text
+                      style={[
+                        styles.reasonLabel,
+                        {
+                          color: selected ? theme.text : theme.textSecondary,
+                          fontFamily: selected
+                            ? 'Inter_18pt-SemiBold'
+                            : 'Inter_18pt-Regular',
+                        },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+
+                    <View
+                      style={[
+                        styles.radioOuter,
+                        { borderColor: selected ? BRAND : subtleBorder },
+                      ]}
+                    >
+                      {selected ? <View style={styles.radioInner} /> : null}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {selectedReasonOption === 'other' ? (
+              <TextInput
+                multiline
+                placeholder="Briefly describe what needs to be updated..."
+                placeholderTextColor={theme.muted}
+                style={[styles.textArea, { backgroundColor: inputBg, color: theme.text }]}
+                value={otherReasonDetail}
+                onChangeText={setOtherReasonDetail}
+                editable={!submitting}
+                textAlignVertical="top"
+              />
+            ) : null}
+          </View>
+
+          {/* Submit */}
+          <View style={styles.submitWrap}>
+            <TouchableOpacity
+              style={[styles.submitPill, submitting && styles.buttonDisabled]}
+              onPress={handleSubmit}
+              disabled={submitting}
+              activeOpacity={0.85}
+            >
+              {submitting ? (
+                <>
+                  <ActivityIndicator color={STUDIO_INK_DARK} size="small" />
+                  <Text style={styles.submitPillText}>Sending Request...</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.submitPillText}>Submit Correction Request</Text>
+                  <Icon name="arrow-forward" size={18} color={STUDIO_INK_DARK} />
+                </>
+              )}
+            </TouchableOpacity>
+
+            <Text style={[styles.footerText, { color: theme.muted }]}>
+              Your vehicle profile stays unchanged until your request is approved.
+            </Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
       <CustomToast
         visible={toastVisible}
         message={toastMessage}
@@ -725,342 +621,187 @@ const VehicleCorrectionRequestScreen = ({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: BACKGROUND,
   },
-
-  container: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 45,
-  },
-
-  loadingContainer: {
+  flex: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: BACKGROUND,
   },
-
-  loadingText: {
-    color: MUTED,
-    fontSize: 13,
-    marginTop: 12,
+  container: {
+    paddingHorizontal: 22,
+    paddingTop: 8,
+    paddingBottom: 52,
   },
-
-  header: {
-    marginBottom: 22,
-  },
-
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: BORDER,
-    alignItems: 'center',
-    justifyContent: 'center',
+  intro: {
+    fontSize: 13.5,
+    lineHeight: 20.5,
+    fontFamily: 'Inter_18pt-Regular',
+    marginTop: 2,
     marginBottom: 20,
   },
-
-  headerTextContainer: {
-    paddingHorizontal: 2,
+  metaStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 30,
   },
-
-  eyebrow: {
-    color: ORANGE,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 2,
-    marginBottom: 7,
+  metaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-
-  title: {
-    color: TEXT,
-    fontSize: 29,
-    fontWeight: '800',
-    letterSpacing: -0.7,
+  metaText: {
+    fontSize: 12,
+    fontFamily: 'Inter_18pt-Medium',
   },
-
-  subtitle: {
-    color: MUTED,
+  metaDivider: {
+    fontSize: 12,
+  },
+  section: {
+    marginBottom: 32,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+    gap: 12,
+  },
+  sectionHeading: {
+    fontSize: 16.5,
+    letterSpacing: -0.2,
+    fontFamily: 'Inter_18pt-SemiBold',
+  },
+  sectionMeta: {
+    fontSize: 12,
+    fontFamily: 'Inter_18pt-Medium',
+  },
+  sectionHint: {
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 19,
+    fontFamily: 'Inter_18pt-Regular',
+    marginBottom: 14,
+  },
+  fieldList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
     marginTop: 8,
   },
-
-  protectedCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#17100D',
-    borderWidth: 1,
-    borderColor: '#422519',
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 28,
+  fieldRowWrap: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 16,
   },
-
-  protectedIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: 'rgba(246, 59, 5, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  protectedContent: {
-    flex: 1,
-  },
-
-  protectedTitle: {
-    color: TEXT,
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 3,
-  },
-
-  protectedText: {
-    color: MUTED,
-    fontSize: 11,
-    lineHeight: 17,
-  },
-
-  section: {
-    marginBottom: 27,
-  },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 13,
-  },
-
-  stepBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    backgroundColor: 'rgba(246, 59, 5, 0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(246, 59, 5, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 11,
-  },
-
-  stepNumber: {
-    color: ORANGE,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-
-  sectionTitle: {
-    color: TEXT,
-    fontSize: 15,
-    fontWeight: '750',
-  },
-
-  sectionSubtitle: {
-    color: MUTED,
-    fontSize: 10,
-    marginTop: 3,
-  },
-
-  fieldList: {
-    gap: 10,
-  },
-
-  fieldItem: {
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: BORDER,
-    borderRadius: 17,
-    padding: 14,
-  },
-
-  fieldItemSelected: {
-    backgroundColor: '#1A0D06',
-    borderColor: ORANGE,
-  },
-
   fieldTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 14,
   },
-
-  fieldIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 13,
-    backgroundColor: CARD_LIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 11,
-  },
-
-  fieldIconSelected: {
-    backgroundColor: 'rgba(246, 59, 5, 0.12)',
-  },
-
   fieldValueContainer: {
     flex: 1,
     minWidth: 0,
   },
-
   fieldLabel: {
-    color: TEXT,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 11.5,
+    fontFamily: 'Inter_18pt-Medium',
+    marginBottom: 3,
   },
-
   fieldValue: {
-    color: MUTED,
-    fontSize: 11,
-    marginTop: 4,
+    fontSize: 15.5,
+    fontFamily: 'Inter_18pt-SemiBold',
+    letterSpacing: -0.15,
   },
-
   checkbox: {
-    width: 25,
-    height: 25,
+    width: 24,
+    height: 24,
     borderRadius: 8,
     borderWidth: 1.5,
-    borderColor: '#444444',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 10,
+    flexShrink: 0,
   },
-
-  checkboxSelected: {
-    backgroundColor: ORANGE,
-    borderColor: ORANGE,
-  },
-
   correctValueContainer: {
     marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#292929',
   },
-
   correctValueLabel: {
-    color: '#D0D0D0',
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 11.5,
+    fontFamily: 'Inter_18pt-Medium',
     marginBottom: 7,
   },
-
   requestedValueInput: {
-    minHeight: 45,
-    backgroundColor: '#0F0F0F',
-    borderWidth: 1,
-    borderColor: '#333333',
-    borderRadius: 13,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    color: TEXT,
-    fontSize: 13,
-  },
-
-  issueOptionsContainer: {
-    gap: 9,
-  },
-
-  issueOption: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: BORDER,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-  },
-
-  issueOptionSelected: {
-    backgroundColor: ORANGE,
-    borderColor: ORANGE,
-  },
-
-  issueOptionText: {
-    color: '#D0D0D0',
-    fontSize: 12,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-
-  issueOptionTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-
-  textArea: {
-    minHeight: 115,
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: BORDER,
+    height: 50,
     borderRadius: 16,
-    color: TEXT,
-    fontSize: 13,
-    padding: 15,
-    marginTop: 10,
+    paddingHorizontal: 16,
+    fontSize: 14.5,
+    fontFamily: 'Inter_18pt-Regular',
   },
-
-  errorCard: {
+  reasonList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  reasonRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#24100F',
-    borderWidth: 1,
-    borderColor: '#54201D',
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 15,
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 14,
   },
-
-  issueText: {
+  reasonLabel: {
     flex: 1,
-    color: RED,
-    fontSize: 12,
-    lineHeight: 18,
-    marginLeft: 9,
+    fontSize: 14.5,
   },
-
-  button: {
-    minHeight: 54,
+  radioOuter: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: BRAND,
+  },
+  textArea: {
+    minHeight: 108,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 14.5,
+    lineHeight: 21,
+    fontFamily: 'Inter_18pt-Regular',
+    marginTop: 16,
+  },
+  submitWrap: {
+    marginTop: 4,
+    gap: 14,
+  },
+  submitPill: {
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: BRAND,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: ORANGE,
-    borderRadius: 16,
-    paddingHorizontal: 18,
+    gap: 8,
   },
-
   buttonDisabled: {
     opacity: 0.65,
   },
-
-  buttonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-    marginLeft: 9,
+  submitPillText: {
+    color: STUDIO_INK_DARK,
+    fontSize: 15,
+    fontFamily: 'Inter_18pt-Bold',
   },
-
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    marginTop: 17,
-    paddingHorizontal: 10,
-  },
-
   footerText: {
-    flex: 1,
-    color: '#666666',
-    fontSize: 10,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 18,
+    fontFamily: 'Inter_18pt-Regular',
     textAlign: 'center',
-    marginLeft: 7,
+    paddingHorizontal: 10,
   },
 });
 

@@ -3,6 +3,8 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,9 +13,14 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import useCustomModal from '../hooks/useCustomModal';
+import {
+  BRAND,
+  STUDIO_INK_DARK,
+  STUDIO_PAPER,
+} from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import CustomModal from './CustomModal';
-import useCustomModal from '../hooks/useCustomModal';
 
 const QR_IMAGE = require('../assets/qr.jpg');
 
@@ -28,9 +35,9 @@ const PaymentModal = ({
   userName = '',
 }) => {
   const { theme } = useTheme();
-  const { modalState, showModal, hideModal } = useCustomModal();
+  const isDark = theme?.name === 'dark';
+  const { modalState, showModal } = useCustomModal();
 
-  // Payment Method: 'card' or 'gcash'
   const [paymentMethod, setPaymentMethod] = useState('card');
 
   // Card Form Fields
@@ -43,12 +50,16 @@ const PaymentModal = ({
   const [gcashRefNumber, setGcashRefNumber] = useState('');
   const [copiedAccount, setCopiedAccount] = useState(false);
 
+  const sheetBg = isDark ? '#141419' : '#FFFFFF';
+  const inputBg = isDark ? '#1E1E25' : '#F3F4F6';
+  const activeTabBg = isDark ? STUDIO_PAPER : STUDIO_INK_DARK;
+  const activeTabText = isDark ? STUDIO_INK_DARK : '#FFFFFF';
+
   const handleAutoFillDemo = () => {
     const demoRef = `DEMO-${Date.now().toString().slice(-6)}`;
     setGcashRefNumber(demoRef);
   };
 
-  // Dynamic Price Formatting
   const priceFormatted = useMemo(() => {
     return selectedCycle === 'yearly' ? '₱1,490.00' : '₱149.00';
   }, [selectedCycle]);
@@ -58,7 +69,7 @@ const PaymentModal = ({
   }, [selectedCycle]);
 
   const cyclePriceSub = useMemo(() => {
-    return selectedCycle === 'yearly' ? '₱1,490.00 / year' : '₱149.00 / month';
+    return selectedCycle === 'yearly' ? '₱1,490.00 / yr' : '₱149.00 / mo';
   }, [selectedCycle]);
 
   const handleCopyAccount = () => {
@@ -70,7 +81,8 @@ const PaymentModal = ({
     if (paymentMethod === 'gcash' && !gcashRefNumber.trim()) {
       showModal({
         title: 'Reference Number Required',
-        message: 'Please enter your GCash reference number to complete payment verification.',
+        message:
+          'Please enter your GCash reference number to complete payment verification.',
         type: 'warning',
         primaryLabel: 'Got it',
       });
@@ -89,321 +101,252 @@ const PaymentModal = ({
   return (
     <>
       <Modal
-      visible={visible}
-      transparent={true}
-      animationType="slide"
-      onRequestClose={() => !isSubmitting && onClose && onClose()}
-    >
-      <View style={[styles.modalOverlay, { backgroundColor: theme.modalOverlay || 'rgba(0, 0, 0, 0.65)' }]}>
+        visible={visible}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => !isSubmitting && onClose && onClose()}
+      >
         <View
           style={[
-            styles.modalContent,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
+            styles.modalOverlay,
+            { backgroundColor: theme.modalOverlay || 'rgba(0, 0, 0, 0.72)' },
           ]}
         >
-          {/* 1. Header with subtle close button */}
-          <View style={[styles.topHeader, { borderBottomColor: theme.border }]}>
-            <View style={styles.headerTitleWrap}>
-              <Text style={[styles.modalHeaderTitle, { color: theme.text }]}>
-                VehiCare Premium Checkout
-              </Text>
-            </View>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={isSubmitting}
-              onPress={onClose}
-              style={styles.subtleCloseButton}
-            >
-              <Icon name="close" size={20} color={theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => !isSubmitting && onClose && onClose()}
+          />
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollBody}
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: sheetBg,
+                borderTopColor: theme.border,
+              },
+            ]}
           >
-            {/* 2. Informative Subscription Summary Card */}
             <View
               style={[
-                styles.planSummaryCard,
+                styles.grabber,
                 {
-                  backgroundColor: theme.surfaceAlt,
-                  borderColor: theme.border,
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.18)'
+                    : 'rgba(16,16,20,0.14)',
                 },
               ]}
-            >
-              <View style={styles.planSummaryHeader}>
-                <View style={styles.planTitleGroup}>
-                  <View style={styles.starBadgeWrap}>
-                    <Icon name="star" size={16} color={theme.accent} />
-                  </View>
-                  <View>
-                    <Text style={[styles.planTitleText, { color: theme.text }]}>
-                      {planName}
-                    </Text>
-                    <Text style={[styles.planCycleSubtext, { color: theme.textSecondary }]}>
-                      {cycleText} subscription
-                    </Text>
-                  </View>
-                </View>
-                <Text style={[styles.planPriceMainText, { color: theme.accent }]}>
-                  {cyclePriceSub}
+            />
+
+            {/* Header */}
+            <View style={[styles.topHeader, { borderBottomColor: theme.border }]}>
+              <View style={styles.headerTitleWrap}>
+                <Text style={[styles.eyebrow, { color: BRAND }]}>CHECKOUT</Text>
+                <Text style={[styles.modalHeaderTitle, { color: theme.text }]}>
+                  {planName}
                 </Text>
               </View>
-
-              <View style={[styles.planFeaturesList, { borderTopColor: theme.border }]}>
-                <View style={styles.featureItemRow}>
-                  <Icon name="check" size={15} color={theme.accent} style={{ marginRight: 6 }} />
-                  <Text style={[styles.featureItemText, { color: theme.text }]}>
-                    Up to 5 vehicle profiles
-                  </Text>
-                </View>
-                <View style={styles.featureItemRow}>
-                  <Icon name="check" size={15} color={theme.accent} style={{ marginRight: 6 }} />
-                  <Text style={[styles.featureItemText, { color: theme.text }]}>
-                    Unlimited AI diagnostics
-                  </Text>
-                </View>
-                <View style={styles.featureItemRow}>
-                  <Icon name="check" size={15} color={theme.accent} style={{ marginRight: 6 }} />
-                  <Text style={[styles.featureItemText, { color: theme.text }]}>
-                    Image & voice diagnostics
-                  </Text>
-                </View>
-                <View style={styles.featureItemRow}>
-                  <Icon name="check" size={15} color={theme.accent} style={{ marginRight: 6 }} />
-                  <Text style={[styles.featureItemText, { color: theme.text }]}>
-                    Smart maintenance tracking
-                  </Text>
-                </View>
-              </View>
+              <TouchableOpacity
+                activeOpacity={0.75}
+                disabled={isSubmitting}
+                onPress={onClose}
+                style={[styles.closeCircle, { backgroundColor: inputBg }]}
+              >
+                <Icon name="close" size={18} color={theme.textSecondary} />
+              </TouchableOpacity>
             </View>
 
-            {/* 3. Streamlined Single-Level Payment Method Selection */}
-            <View style={styles.methodSelectionSection}>
-              <Text style={[styles.methodSelectorLabel, { color: theme.textSecondary }]}>
-                PAYMENT METHOD
-              </Text>
-              <View style={styles.methodSelectorRow}>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => setPaymentMethod('card')}
-                  style={[
-                    styles.methodOptionBtn,
-                    {
-                      backgroundColor: paymentMethod === 'card' ? theme.accentSoft : theme.surfaceAlt,
-                      borderColor: paymentMethod === 'card' ? theme.accent : theme.border,
-                      borderWidth: paymentMethod === 'card' ? 2 : 1,
-                    },
-                  ]}
-                >
-                  <Icon
-                    name="credit-card"
-                    size={20}
-                    color={paymentMethod === 'card' ? theme.accent : theme.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.methodOptionText,
-                      { color: paymentMethod === 'card' ? theme.accent : theme.text },
-                    ]}
-                  >
-                    Card
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.scrollBody}
+              keyboardShouldPersistTaps="handled"
+            >
+              {/* Plan Summary — open hairline layout */}
+              <View style={[styles.planBlock, { borderBottomColor: theme.border }]}>
+                <View style={styles.planSummaryHeader}>
+                  <View>
+                    <Text style={[styles.planTitleText, { color: theme.text }]}>
+                      {cycleText} Plan
+                    </Text>
+                    {userEmail ? (
+                      <Text
+                        style={[styles.planCycleSubtext, { color: theme.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {userEmail}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.planPriceMainText, { color: BRAND }]}>
+                    {cyclePriceSub}
                   </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => setPaymentMethod('gcash')}
-                  style={[
-                    styles.methodOptionBtn,
-                    {
-                      backgroundColor: paymentMethod === 'gcash' ? theme.accentSoft : theme.surfaceAlt,
-                      borderColor: paymentMethod === 'gcash' ? theme.accent : theme.border,
-                      borderWidth: paymentMethod === 'gcash' ? 2 : 1,
-                    },
-                  ]}
-                >
-                  <Icon
-                    name="account-balance-wallet"
-                    size={20}
-                    color={paymentMethod === 'gcash' ? theme.accent : theme.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.methodOptionText,
-                      { color: paymentMethod === 'gcash' ? theme.accent : theme.text },
-                    ]}
-                  >
-                    GCash
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* 4. Payment Fields (Card vs GCash) */}
-            {paymentMethod === 'card' ? (
-              /* CARD PAYMENT FIELDS */
-              <View style={styles.fieldsContainer}>
-                {/* Cardholder name */}
-                <View style={styles.fieldGroup}>
-                  <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-                    Cardholder Name
-                  </Text>
-                  <TextInput
-                    style={[
-                      styles.textInput,
-                      {
-                        backgroundColor: theme.surfaceAlt,
-                        borderColor: theme.border,
-                        color: theme.text,
-                      },
-                    ]}
-                    value={cardholderName}
-                    onChangeText={setCardholderName}
-                    placeholder="Full name on card"
-                    placeholderTextColor={theme.placeholder}
-                  />
                 </View>
 
-                {/* Card number */}
-                <View style={styles.fieldGroup}>
-                  <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-                    Card Number
-                  </Text>
-                  <View style={styles.inputWithBadgesContainer}>
-                    <TextInput
+                <View style={styles.planFeaturesList}>
+                  {[
+                    'Up to 5 vehicle profiles',
+                    'Unlimited Revy consultations',
+                    'Photo, video & audio diagnostics',
+                    'Smart maintenance tracking',
+                  ].map(feat => (
+                    <View key={feat} style={styles.featureItemRow}>
+                      <Icon name="check" size={14} color={BRAND} style={styles.checkIcon} />
+                      <Text style={[styles.featureItemText, { color: theme.textSecondary }]}>
+                        {feat}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              {/* Segmented Paper Payment Method Switch */}
+              <View style={styles.methodSection}>
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  PAYMENT METHOD
+                </Text>
+                <View style={[styles.segmentWrap, { backgroundColor: inputBg }]}>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => setPaymentMethod('card')}
+                    style={[
+                      styles.segmentBtn,
+                      paymentMethod === 'card' && { backgroundColor: activeTabBg },
+                    ]}
+                  >
+                    <Icon
+                      name="credit-card"
+                      size={17}
+                      color={
+                        paymentMethod === 'card' ? activeTabText : theme.textSecondary
+                      }
+                    />
+                    <Text
                       style={[
-                        styles.textInput,
-                        styles.inputWithBadges,
+                        styles.segmentText,
                         {
-                          backgroundColor: theme.surfaceAlt,
-                          borderColor: theme.border,
-                          color: theme.text,
+                          color:
+                            paymentMethod === 'card' ? activeTabText : theme.text,
                         },
                       ]}
+                    >
+                      Card
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => setPaymentMethod('gcash')}
+                    style={[
+                      styles.segmentBtn,
+                      paymentMethod === 'gcash' && { backgroundColor: activeTabBg },
+                    ]}
+                  >
+                    <Icon
+                      name="account-balance-wallet"
+                      size={17}
+                      color={
+                        paymentMethod === 'gcash' ? activeTabText : theme.textSecondary
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        {
+                          color:
+                            paymentMethod === 'gcash' ? activeTabText : theme.text,
+                        },
+                      ]}
+                    >
+                      GCash
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Payment Fields */}
+              {paymentMethod === 'card' ? (
+                <View style={styles.fieldsContainer}>
+                  <View style={styles.fieldGroup}>
+                    <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                      CARDHOLDER NAME
+                    </Text>
+                    <TextInput
+                      style={[styles.textInput, { backgroundColor: inputBg, color: theme.text }]}
+                      value={cardholderName}
+                      onChangeText={setCardholderName}
+                      placeholder="Full name on card"
+                      placeholderTextColor={theme.textSecondary}
+                    />
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                      CARD NUMBER
+                    </Text>
+                    <TextInput
+                      style={[styles.textInput, { backgroundColor: inputBg, color: theme.text }]}
                       value={cardNumber}
                       onChangeText={setCardNumber}
                       keyboardType="number-pad"
-                      placeholderTextColor={theme.placeholder}
+                      placeholder="1234 1234 1234 1234"
+                      placeholderTextColor={theme.textSecondary}
                     />
-                    <View style={styles.cardBadges}>
-                      <View style={[styles.cardBadge, { backgroundColor: '#1E3A8A' }]}>
-                        <Text style={styles.cardBadgeText}>VISA</Text>
-                      </View>
-                      <View style={[styles.cardBadge, { backgroundColor: '#EA580C' }]}>
-                        <Text style={styles.cardBadgeText}>MC</Text>
-                      </View>
+                  </View>
+
+                  <View style={styles.fieldRow}>
+                    <View style={[styles.fieldGroup, styles.halfLeft]}>
+                      <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                        EXPIRATION
+                      </Text>
+                      <TextInput
+                        style={[styles.textInput, { backgroundColor: inputBg, color: theme.text }]}
+                        value={expiryDate}
+                        onChangeText={setExpiryDate}
+                        placeholder="MM/YY"
+                        placeholderTextColor={theme.textSecondary}
+                      />
+                    </View>
+
+                    <View style={[styles.fieldGroup, styles.halfRight]}>
+                      <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                        CVV
+                      </Text>
+                      <TextInput
+                        style={[styles.textInput, { backgroundColor: inputBg, color: theme.text }]}
+                        value={cvc}
+                        onChangeText={setCvc}
+                        keyboardType="number-pad"
+                        placeholder="123"
+                        placeholderTextColor={theme.textSecondary}
+                      />
                     </View>
                   </View>
                 </View>
-
-                {/* Expiration date & CVV side-by-side */}
-                <View style={styles.fieldRow}>
-                  <View style={[styles.fieldGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-                      Expiration
-                    </Text>
-                    <TextInput
-                      style={[
-                        styles.textInput,
-                        {
-                          backgroundColor: theme.surfaceAlt,
-                          borderColor: theme.border,
-                          color: theme.text,
-                        },
-                      ]}
-                      value={expiryDate}
-                      onChangeText={setExpiryDate}
-                      placeholder="12/30"
-                      placeholderTextColor={theme.placeholder}
-                    />
-                  </View>
-
-                  <View style={[styles.fieldGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-                      CVV
-                    </Text>
-                    <TextInput
-                      style={[
-                        styles.textInput,
-                        {
-                          backgroundColor: theme.surfaceAlt,
-                          borderColor: theme.border,
-                          color: theme.text,
-                        },
-                      ]}
-                      value={cvc}
-                      onChangeText={setCvc}
-                      keyboardType="number-pad"
-                      placeholder="123"
-                      placeholderTextColor={theme.placeholder}
-                    />
-                  </View>
-                </View>
-              </View>
-            ) : (
-              /* GCASH PAYMENT FLOW */
-              <View style={styles.fieldsContainer}>
-                <Text style={[styles.gcashSectionHeading, { color: theme.text }]}>
-                  Pay with GCash
-                </Text>
-                <Text style={[styles.gcashSectionSubheading, { color: theme.textSecondary }]}>
-                  Scan the QR code below or send {priceFormatted} to the designated GCash account.
-                </Text>
-
-                {/* Amount to Pay Pill */}
-                <View style={[styles.amountPill, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
-                  <Text style={[styles.amountPillLabel, { color: theme.text }]}>
-                    Amount to Pay:
+              ) : (
+                <View style={styles.fieldsContainer}>
+                  <Text style={[styles.gcashSubtitle, { color: theme.textSecondary }]}>
+                    Scan the QR code below or send {priceFormatted} to our GCash account.
                   </Text>
-                  <Text style={[styles.amountPillValue, { color: theme.accent }]}>
-                    {priceFormatted}
-                  </Text>
-                </View>
 
-                {/* Centered QR Code Card */}
-                <View
-                  style={[
-                    styles.qrCardContainer,
-                    {
-                      backgroundColor: theme.surfaceAlt,
-                      borderColor: theme.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.qrInnerBox}>
-                    <Image
-                      source={QR_IMAGE}
-                      style={styles.qrImage}
-                      resizeMode="contain"
-                    />
+                  {/* QR Container */}
+                  <View style={[styles.qrSurface, { backgroundColor: inputBg }]}>
+                    <View style={styles.qrInnerBox}>
+                      <Image
+                        source={QR_IMAGE}
+                        style={styles.qrImage}
+                        resizeMode="contain"
+                      />
+                    </View>
                   </View>
-                </View>
 
-                {/* Account Details Box */}
-                <View
-                  style={[
-                    styles.accountInfoCard,
-                    {
-                      backgroundColor: theme.surfaceAlt,
-                      borderColor: theme.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.accountDetailsRow}>
+                  {/* Account Row */}
+                  <View style={[styles.accountRow, { borderBottomColor: theme.border }]}>
                     <View>
-                      <Text style={[styles.accountInfoLabel, { color: theme.textSecondary }]}>
+                      <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginBottom: 2 }]}>
                         GCASH ACCOUNT
                       </Text>
-                      <Text style={[styles.accountNameText, { color: theme.text }]}>
-                        VehiCare
-                      </Text>
-                      <Text style={[styles.accountNumberText, { color: theme.accent }]}>
-                        0998 765 4321
+                      <Text style={[styles.accountName, { color: theme.text }]}>
+                        VehiCare · 0998 765 4321
                       </Text>
                     </View>
 
@@ -411,153 +354,108 @@ const PaymentModal = ({
                       activeOpacity={0.75}
                       onPress={handleCopyAccount}
                       style={[
-                        styles.copyButton,
-                        {
-                          backgroundColor: copiedAccount ? theme.accentSoft : theme.surface,
-                          borderColor: theme.border,
-                        },
+                        styles.copyPill,
+                        { backgroundColor: copiedAccount ? activeTabBg : inputBg },
                       ]}
                     >
                       <Icon
                         name={copiedAccount ? 'check' : 'content-copy'}
-                        size={15}
-                        color={copiedAccount ? theme.accent : theme.textSecondary}
+                        size={14}
+                        color={copiedAccount ? activeTabText : theme.text}
                       />
                       <Text
                         style={[
-                          styles.copyButtonText,
-                          { color: copiedAccount ? theme.accent : theme.textSecondary },
+                          styles.copyPillText,
+                          { color: copiedAccount ? activeTabText : theme.text },
                         ]}
                       >
                         {copiedAccount ? 'Copied' : 'Copy'}
                       </Text>
                     </TouchableOpacity>
                   </View>
-                </View>
 
-                {/* Instructions & Reference Number Input */}
-                <View style={styles.refInstructionBox}>
-                  <Text style={[styles.refInstructionText, { color: theme.textSecondary }]}>
-                    After sending the payment, enter your transaction reference number below.
-                  </Text>
-
+                  {/* Reference Input */}
                   <View style={styles.fieldGroup}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                      <Text style={[styles.fieldLabel, { color: theme.text, marginBottom: 0 }]}>
-                        GCash Reference Number
+                    <View style={styles.refHeaderRow}>
+                      <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginBottom: 0 }]}>
+                        GCASH REFERENCE NUMBER
                       </Text>
-                      <TouchableOpacity
-                        activeOpacity={0.7}
-                        onPress={handleAutoFillDemo}
-                        style={{ paddingVertical: 2, paddingHorizontal: 8, backgroundColor: theme.surface, borderRadius: 6, borderWidth: 1, borderColor: theme.border }}
-                      >
-                        <Text style={{ fontSize: 11, color: theme.accent, fontWeight: '600' }}>Demo Ref</Text>
+                      <TouchableOpacity activeOpacity={0.7} onPress={handleAutoFillDemo}>
+                        <Text style={[styles.demoRefLink, { color: BRAND }]}>
+                          Fill Demo Ref
+                        </Text>
                       </TouchableOpacity>
                     </View>
                     <TextInput
-                      style={[
-                        styles.textInput,
-                        {
-                          backgroundColor: theme.surfaceAlt,
-                          borderColor: theme.border,
-                          color: theme.text,
-                        },
-                      ]}
+                      style={[styles.textInput, { backgroundColor: inputBg, color: theme.text }]}
                       value={gcashRefNumber}
                       onChangeText={setGcashRefNumber}
                       placeholder="e.g. 1002 4587 9921"
-                      placeholderTextColor={theme.placeholder}
+                      placeholderTextColor={theme.textSecondary}
                       autoCapitalize="characters"
                     />
                   </View>
-                </View>
 
-                {/* Payment Verification Notice */}
-                <View
-                  style={[
-                    styles.verificationNoticeCard,
-                    {
-                      backgroundColor: theme.accentSoft,
-                      borderColor: theme.accent,
-                    },
-                  ]}
-                >
-                  <View style={styles.noticeHeadingRow}>
-                    <Icon name="info-outline" size={16} color={theme.accent} />
-                    <Text style={[styles.noticeText, { color: theme.textSecondary, flex: 1, marginLeft: 6 }]}>
-                      Payment verification may be required before Premium access is activated.
+                  <View style={[styles.noticeStrip, { backgroundColor: inputBg }]}>
+                    <Icon name="info-outline" size={15} color={BRAND} style={styles.noticeIcon} />
+                    <Text style={[styles.noticeText, { color: theme.textSecondary }]}>
+                      Verification may be required before Premium access is activated.
                     </Text>
                   </View>
                 </View>
-              </View>
-            )}
-
-            {/* 5. Improved Order Summary */}
-            <View style={[styles.summaryBox, { borderTopColor: theme.border }]}>
-              <View style={styles.summaryRow}>
-                <Text style={[styles.summaryLabelText, { color: theme.textSecondary }]}>
-                  Subscription
-                </Text>
-              </View>
-              <View style={styles.summaryRow}>
-                <Text style={[styles.summaryLineTitle, { color: theme.text }]}>
-                  VehiCare Premium — {cycleText}
-                </Text>
-                <Text style={[styles.summaryLinePrice, { color: theme.text }]}>
-                  {priceFormatted}
-                </Text>
-              </View>
-
-              <View style={[styles.totalDueRow, { borderTopColor: theme.border }]}>
-                <Text style={[styles.totalDueLabel, { color: theme.text }]}>
-                  Total due today
-                </Text>
-                <Text style={[styles.totalDueValue, { color: theme.accent }]}>
-                  {priceFormatted}
-                </Text>
-              </View>
-            </View>
-
-            {/* 6. Primary Action Button */}
-            <TouchableOpacity
-              activeOpacity={0.88}
-              disabled={isSubmitting}
-              onPress={handlePayPress}
-              style={[
-                styles.payButton,
-                {
-                  backgroundColor: theme.accent,
-                  opacity: isSubmitting ? 0.75 : 1,
-                },
-              ]}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <>
-                  <Icon name="lock" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-                  <Text style={styles.payButtonText}>
-                    {paymentMethod === 'gcash' ? 'Submit Payment' : `Pay ${priceFormatted}`}
-                  </Text>
-                </>
               )}
-            </TouchableOpacity>
 
-            {/* 7. Clear & Safe Capstone Footer */}
-            <View style={styles.footerWrap}>
-              <Text style={[styles.footerText, { color: theme.textSecondary }]}>
-                VehiCare Premium  •  Secure Checkout  •  Terms  •  Privacy
-              </Text>
+              {/* Order Summary */}
+              <View style={[styles.summaryBox, { borderTopColor: theme.border }]}>
+                <View style={styles.summaryRow}>
+                  <Text style={[styles.summaryLineTitle, { color: theme.textSecondary }]}>
+                    {planName} — {cycleText}
+                  </Text>
+                  <Text style={[styles.summaryLinePrice, { color: theme.text }]}>
+                    {priceFormatted}
+                  </Text>
+                </View>
+
+                <View style={styles.totalDueRow}>
+                  <Text style={[styles.totalDueLabel, { color: theme.text }]}>
+                    Total due today
+                  </Text>
+                  <Text style={[styles.totalDueValue, { color: BRAND }]}>
+                    {priceFormatted}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Primary Pay Pill */}
+              <TouchableOpacity
+                activeOpacity={0.88}
+                disabled={isSubmitting}
+                onPress={handlePayPress}
+                style={[styles.payPill, { opacity: isSubmitting ? 0.7 : 1 }]}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color={STUDIO_INK_DARK} size="small" />
+                ) : (
+                  <>
+                    <Icon name="lock" size={17} color={STUDIO_INK_DARK} style={styles.payIcon} />
+                    <Text style={styles.payPillText}>
+                      {paymentMethod === 'gcash'
+                        ? 'Submit Payment'
+                        : `Pay ${priceFormatted}`}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
               <Text style={[styles.demoNoteText, { color: theme.textSecondary }]}>
-                Demo Payment  •  No real charge will be made
+                Demo checkout · No real charge will be made
               </Text>
-            </View>
-          </ScrollView>
+            </ScrollView>
+          </View>
         </View>
-      </View>
-    </Modal>
-    <CustomModal {...modalState} />
-  </>
+      </Modal>
+      <CustomModal {...modalState} />
+    </>
   );
 };
 
@@ -566,348 +464,282 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
-  modalContent: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: StyleSheet.hairlineWidth,
     maxHeight: '90%',
-    paddingTop: 14,
+    paddingTop: 10,
     paddingHorizontal: 20,
-    borderWidth: 1,
+    paddingBottom: Platform.OS === 'ios' ? 28 : 14,
+  },
+  grabber: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerTitleWrap: {
     flex: 1,
   },
-  modalHeaderTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
+  eyebrow: {
+    fontSize: 10,
+    letterSpacing: 1.5,
+    fontFamily: 'Inter_18pt-Bold',
+    marginBottom: 2,
   },
-  subtleCloseButton: {
-    padding: 4,
+  modalHeaderTitle: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 20,
+    letterSpacing: -0.3,
+  },
+  closeCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scrollBody: {
-    paddingTop: 14,
-    paddingBottom: 36,
+    paddingTop: 16,
+    paddingBottom: 24,
   },
-  // Subscription Plan Summary Card
-  planSummaryCard: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 16,
+  planBlock: {
+    paddingBottom: 16,
+    marginBottom: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   planSummaryHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  planTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  starBadgeWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: 'rgba(246, 59, 5, 0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
+    alignItems: 'flex-start',
+    marginBottom: 12,
   },
   planTitleText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 16,
   },
   planCycleSubtext: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
+    marginTop: 2,
   },
   planPriceMainText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 16,
   },
   planFeaturesList: {
-    borderTopWidth: 1,
-    paddingTop: 10,
     gap: 6,
   },
   featureItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
+  checkIcon: {
+    marginRight: 8,
+  },
   featureItemText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
   },
-  // Payment Method Selection
-  methodSelectionSection: {
-    marginBottom: 16,
+  methodSection: {
+    marginBottom: 18,
   },
-  methodSelectorLabel: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-    letterSpacing: 0.6,
+  sectionEyebrow: {
+    fontSize: 10,
+    letterSpacing: 1.4,
+    fontFamily: 'Inter_18pt-SemiBold',
     marginBottom: 8,
   },
-  methodSelectorRow: {
+  segmentWrap: {
     flexDirection: 'row',
-    gap: 10,
+    borderRadius: 999,
+    padding: 4,
+    gap: 4,
   },
-  methodOptionBtn: {
+  segmentBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    gap: 8,
+    paddingVertical: 11,
+    borderRadius: 999,
+    gap: 7,
   },
-  methodOptionText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
+  segmentText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
   },
-  // Fields Container
   fieldsContainer: {
     marginBottom: 16,
   },
   fieldGroup: {
-    marginBottom: 12,
+    marginBottom: 14,
   },
   fieldRow: {
     flexDirection: 'row',
   },
+  halfLeft: {
+    flex: 1,
+    marginRight: 6,
+  },
+  halfRight: {
+    flex: 1,
+    marginLeft: 6,
+  },
   fieldLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 13,
-    marginBottom: 5,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+    marginBottom: 6,
   },
   textInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    fontFamily: 'Inter-Regular',
-  },
-  inputWithBadgesContainer: {
-    position: 'relative',
-    justifyContent: 'center',
-  },
-  inputWithBadges: {
-    paddingRight: 80,
-  },
-  cardBadges: {
-    position: 'absolute',
-    right: 8,
-    flexDirection: 'row',
-    gap: 4,
-  },
-  cardBadge: {
-    paddingHorizontal: 5,
-    paddingVertical: 3,
-    borderRadius: 4,
-  },
-  cardBadgeText: {
-    fontSize: 9,
-    fontFamily: 'Outfit-Bold',
-    color: '#FFFFFF',
-  },
-  // GCash Specific Styles
-  gcashSectionHeading: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 18,
-    marginBottom: 4,
-  },
-  gcashSectionSubheading: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 14,
-  },
-  amountPill: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    height: 48,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
+    fontSize: 14,
+    fontFamily: 'Inter_18pt-Regular',
+  },
+  gcashSubtitle: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
+    lineHeight: 19,
     marginBottom: 14,
   },
-  amountPillLabel: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 14,
-  },
-  amountPillValue: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
-  },
-  qrCardContainer: {
-    borderWidth: 1,
-    borderRadius: 16,
+  qrSurface: {
+    borderRadius: 18,
     padding: 16,
     alignItems: 'center',
     marginBottom: 14,
   },
   qrInnerBox: {
     backgroundColor: '#FFFFFF',
-    padding: 12,
+    padding: 10,
     borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
   },
   qrImage: {
-    width: 170,
-    height: 170,
-    borderRadius: 8,
+    width: 164,
+    height: 164,
+    borderRadius: 6,
   },
-  accountInfoCard: {
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 14,
     marginBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  accountInfoLabel: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 10,
-    letterSpacing: 0.5,
-    marginBottom: 4,
+  accountName: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
-  accountDetailsRow: {
+  copyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    gap: 5,
+  },
+  copyPillText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+  },
+  refHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 6,
   },
-  accountNameText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
-  },
-  accountNumberText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 14,
-    marginTop: 2,
-  },
-  copyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  copyButtonText: {
-    fontFamily: 'Inter-SemiBold',
+  demoRefLink: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
-    marginLeft: 4,
   },
-  refInstructionBox: {
-    marginBottom: 12,
-  },
-  refInstructionText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 10,
-  },
-  verificationNoticeCard: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
-    marginTop: 2,
-  },
-  noticeHeadingRow: {
+  noticeStrip: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    borderLeftWidth: 2,
+    borderLeftColor: BRAND,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  noticeIcon: {
+    marginRight: 8,
+    marginTop: 1,
   },
   noticeText: {
-    fontFamily: 'Inter-Medium',
+    flex: 1,
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 17,
   },
-  // Order Summary Box
   summaryBox: {
-    borderTopWidth: 1,
-    paddingTop: 12,
-    marginBottom: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 14,
+    marginBottom: 18,
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
-  },
-  summaryLabelText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    marginBottom: 8,
   },
   summaryLineTitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 13,
   },
   summaryLinePrice: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 14,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
   },
   totalDueRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderTopWidth: 1,
-    marginTop: 10,
-    paddingTop: 10,
+    marginTop: 4,
   },
   totalDueLabel: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15,
   },
   totalDueValue: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 18,
   },
-  // Pay Button
-  payButton: {
-    borderRadius: 14,
-    paddingVertical: 14,
+  payPill: {
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: BRAND,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#F63B05',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
-    marginBottom: 14,
   },
-  payButtonText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 16,
-    color: '#FFFFFF',
+  payIcon: {
+    marginRight: 8,
   },
-  // Footer
-  footerWrap: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  footerText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
+  payPillText: {
+    color: STUDIO_INK_DARK,
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 15,
   },
   demoNoteText: {
-    fontFamily: 'Inter-Medium',
+    textAlign: 'center',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 11,
+    marginTop: 12,
   },
 });
 

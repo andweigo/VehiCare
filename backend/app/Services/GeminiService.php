@@ -96,6 +96,13 @@ class GeminiService
             $historicalContext
         );
 
+        $analysisDepth = strtolower((string) ($vehicleInfo['analysis_depth'] ?? 'balanced'));
+        if ($analysisDepth === 'quick') {
+            $prompt .= "\n\nRESPONSE DEPTH MODE: QUICK — Keep explanations concise (1-2 sentences), top 2 causes, and 1-2 immediate actionable checks.";
+        } elseif ($analysisDepth === 'deep') {
+            $prompt .= "\n\nRESPONSE DEPTH MODE: DEEP — Provide a comprehensive master-technician breakdown with deeper root-cause reasoning, detailed step-by-step checks, clear thresholds, and preventive guidance.";
+        }
+
         /*
          * Only use the confirmed working model.
          */

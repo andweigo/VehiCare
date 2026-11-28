@@ -17,23 +17,31 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import apiClient from '../api/apiClient';
+import RevMascot from '../components/RevMascot';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
+import {
+  BRAND,
+  STUDIO_INK_DARK,
+  STUDIO_PAPER,
+} from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const PROBLEM_CATEGORIES = [
-  { id: 'crash', label: 'App Crash / Freezing', icon: 'phonelink-erase' },
-  { id: 'diagnosis_error', label: 'AI Diagnosis Error', icon: 'psychology-alt' },
-  { id: 'vehicle_save', label: 'Vehicle Not Saving', icon: 'directions-car' },
-  { id: 'auth_issue', label: 'Login / Auth Issue', icon: 'lock-person' },
-  { id: 'ui_glitch', label: 'UI / Display Glitch', icon: 'visibility-off' },
-  { id: 'notification', label: 'Notifications Issue', icon: 'notifications-paused' },
-  { id: 'other', label: 'Other Technical Bug', icon: 'bug-report' },
+  { id: 'crash', label: 'Crash / Freeze', icon: 'phonelink-erase' },
+  { id: 'diagnosis_error', label: 'Revy Error', icon: 'psychology-alt' },
+  { id: 'vehicle_save', label: 'Vehicle Save', icon: 'directions-car' },
+  { id: 'auth_issue', label: 'Sign-In Issue', icon: 'lock-person' },
+  { id: 'ui_glitch', label: 'Display Glitch', icon: 'visibility-off' },
+  { id: 'notification', label: 'Notifications', icon: 'notifications-paused' },
+  { id: 'other', label: 'Other Bug', icon: 'bug-report' },
 ];
 
 const STORAGE_KEY = '@vehicare_problem_reports';
 
 const ReportProblemScreen = ({ navigation }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { user } = useAuth();
 
   const [category, setCategory] = useState('crash');
@@ -45,6 +53,10 @@ const ReportProblemScreen = ({ navigation }) => {
   const [submitted, setSubmitted] = useState(false);
   const [ticketId, setTicketId] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
+
+  const activePillBg = isDark ? STUDIO_PAPER : STUDIO_INK_DARK;
+  const activePillText = isDark ? STUDIO_INK_DARK : '#FFFFFF';
+  const inputBg = isDark ? '#16161B' : '#F3F4F6';
 
   const handlePickScreenshot = async () => {
     try {
@@ -95,7 +107,6 @@ const ReportProblemScreen = ({ navigation }) => {
 
     const generatedId = `BUG-${Date.now().toString().slice(-6)}`;
 
-    // Strictly non-sensitive device telemetry (NO tokens, NO chat transcripts)
     const reportPayload = {
       ticketId: generatedId,
       category,
@@ -113,14 +124,12 @@ const ReportProblemScreen = ({ navigation }) => {
     };
 
     try {
-      // 1. Attempt backend submission
       try {
         await apiClient.post('/report-problem', reportPayload);
       } catch (apiErr) {
         console.warn('Backend /report-problem response:', apiErr?.message);
       }
 
-      // 2. Persist locally to storage
       const existing = await AsyncStorage.getItem(STORAGE_KEY);
       const parsed = existing ? JSON.parse(existing) : [];
       parsed.unshift(reportPayload);
@@ -152,26 +161,8 @@ const ReportProblemScreen = ({ navigation }) => {
       edges={['top', 'bottom']}
       style={[styles.container, { backgroundColor: theme.background }]}
     >
-      {/* HEADER */}
-      <View style={[styles.header, { borderBottomColor: theme.border }]}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.75}
-        >
-          <Icon name="arrow-back" size={20} color={theme.text} />
-        </TouchableOpacity>
-
-        <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerEyebrow, { color: theme.accent }]}>SUPPORT</Text>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Report a Problem</Text>
-        </View>
-
-        <View style={styles.headerPlaceholder} />
-      </View>
-
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
@@ -179,68 +170,67 @@ const ReportProblemScreen = ({ navigation }) => {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          {submitted ? (
-            /* SUCCESS CONFIRMATION STATE */
-            <View style={[styles.successCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={[styles.successIconWrap, { backgroundColor: theme.accentSoft }]}>
-                <Icon name="bug-report" size={44} color={theme.accent} />
-              </View>
+          <SplitScreenHeader
+            eyebrow="SUPPORT"
+            titleTop="Report a"
+            titleBottom="Problem"
+            onBack={() => navigation.goBack()}
+          />
 
+          {submitted ? (
+            <View style={styles.successWrap}>
+              <RevMascot pose="clear" size={114} />
+
+              <Text style={[styles.successEyebrow, { color: BRAND }]}>
+                TICKET {ticketId}
+              </Text>
               <Text style={[styles.successTitle, { color: theme.text }]}>
                 Problem Report Logged
               </Text>
 
-              <View style={[styles.ticketBadge, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-                <Text style={[styles.ticketLabel, { color: theme.textSecondary }]}>Ticket Reference:</Text>
-                <Text style={[styles.ticketId, { color: theme.accent }]}>{ticketId}</Text>
-              </View>
-
               <Text style={[styles.successMessage, { color: theme.textSecondary }]}>
                 Thank you for helping us improve VehiCare. Our engineering team reviews
-                reported technical issues and diagnostics bugs promptly.
+                reported technical issues and diagnostic bugs promptly.
               </Text>
 
               <View style={styles.successActions}>
                 <TouchableOpacity
-                  style={[styles.primaryButton, { backgroundColor: theme.accent }]}
+                  style={styles.primaryPill}
                   activeOpacity={0.85}
                   onPress={() => navigation.goBack()}
                 >
-                  <Text style={styles.primaryButtonText}>Return to Settings</Text>
+                  <Text style={styles.primaryPillText}>Return to Settings</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.secondaryButton, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
+                  style={[styles.secondaryPill, { backgroundColor: inputBg }]}
                   activeOpacity={0.8}
                   onPress={handleReset}
                 >
-                  <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
+                  <Text style={[styles.secondaryPillText, { color: theme.text }]}>
                     Report Another Issue
                   </Text>
                 </TouchableOpacity>
               </View>
             </View>
           ) : (
-            /* REPORT FORM */
             <>
               <Text style={[styles.formIntro, { color: theme.textSecondary }]}>
-                Experiencing a glitch, crash, or unexpected behavior? Submit a structured
-                report so we can investigate and resolve it quickly.
+                Ran into a glitch, freeze, or unexpected behavior? Share the details so we
+                can track it down quickly.
               </Text>
 
               {errorMessage ? (
-                <View style={[styles.errorBox, { backgroundColor: 'rgba(239, 68, 68, 0.10)', borderColor: '#EF4444' }]}>
-                  <Icon name="error-outline" size={18} color="#EF4444" style={{ marginRight: 8 }} />
-                  <Text style={[styles.errorText, { color: '#EF4444' }]}>
-                    {errorMessage}
-                  </Text>
+                <View style={[styles.errorStrip, { backgroundColor: 'rgba(239, 68, 68, 0.08)' }]}>
+                  <Icon name="error-outline" size={17} color="#EF4444" style={styles.errorIcon} />
+                  <Text style={styles.errorText}>{errorMessage}</Text>
                 </View>
               ) : null}
 
-              {/* 1. CATEGORY */}
+              {/* CATEGORY */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  Problem Category *
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  PROBLEM CATEGORY *
                 </Text>
 
                 <View style={styles.categoryGrid}>
@@ -250,25 +240,24 @@ const ReportProblemScreen = ({ navigation }) => {
                       <TouchableOpacity
                         key={cat.id}
                         style={[
-                          styles.categoryChip,
+                          styles.categoryPill,
                           {
-                            backgroundColor: isSelected ? theme.accentSoft : theme.surface,
-                            borderColor: isSelected ? theme.accent : theme.border,
+                            backgroundColor: isSelected ? activePillBg : inputBg,
                           },
                         ]}
-                        activeOpacity={0.75}
+                        activeOpacity={0.8}
                         onPress={() => setCategory(cat.id)}
                       >
                         <Icon
                           name={cat.icon}
-                          size={16}
-                          color={isSelected ? theme.accent : theme.textSecondary}
-                          style={{ marginRight: 6 }}
+                          size={15}
+                          color={isSelected ? activePillText : theme.textSecondary}
+                          style={styles.pillIcon}
                         />
                         <Text
                           style={[
-                            styles.categoryChipText,
-                            { color: isSelected ? theme.accent : theme.text },
+                            styles.categoryPillText,
+                            { color: isSelected ? activePillText : theme.text },
                           ]}
                         >
                           {cat.label}
@@ -279,137 +268,112 @@ const ReportProblemScreen = ({ navigation }) => {
                 </View>
               </View>
 
-              {/* 2. TITLE */}
+              {/* TITLE */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  Issue Summary *
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  ISSUE SUMMARY *
                 </Text>
                 <TextInput
                   value={title}
                   onChangeText={setTitle}
                   placeholder="e.g. App closes when uploading sound recording"
                   placeholderTextColor={theme.textSecondary}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      color: theme.text,
-                    },
-                  ]}
+                  style={[styles.input, { backgroundColor: inputBg, color: theme.text }]}
                   maxLength={120}
                 />
               </View>
 
-              {/* 3. DESCRIPTION */}
+              {/* DESCRIPTION */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  What happened? *
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  WHAT HAPPENED? *
                 </Text>
                 <TextInput
                   value={description}
                   onChangeText={setDescription}
-                  placeholder="Provide a detailed description of the error message or unexpected behavior..."
+                  placeholder="Describe the error message or unexpected behavior..."
                   placeholderTextColor={theme.textSecondary}
                   multiline
                   numberOfLines={4}
                   textAlignVertical="top"
-                  style={[
-                    styles.textArea,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      color: theme.text,
-                    },
-                  ]}
+                  style={[styles.textArea, { backgroundColor: inputBg, color: theme.text }]}
                   maxLength={1000}
                 />
               </View>
 
-              {/* 4. REPRODUCTION STEPS */}
+              {/* REPRODUCTION STEPS */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  Steps to Reproduce *
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  STEPS TO REPRODUCE *
                 </Text>
                 <TextInput
                   value={reproductionSteps}
                   onChangeText={setReproductionSteps}
-                  placeholder="1. Open Ask VehiCare&#10;2. Tap the microphone icon&#10;3. Tap send and the screen freezes..."
+                  placeholder={'1. Open Ask Revy\n2. Tap the microphone icon\n3. Tap send and the screen freezes...'}
                   placeholderTextColor={theme.textSecondary}
                   multiline
                   numberOfLines={4}
                   textAlignVertical="top"
-                  style={[
-                    styles.textArea,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      color: theme.text,
-                    },
-                  ]}
+                  style={[styles.textArea, { backgroundColor: inputBg, color: theme.text }]}
                   maxLength={1000}
                 />
               </View>
 
-              {/* 5. SCREENSHOT (OPTIONAL) */}
+              {/* SCREENSHOT */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                  Screenshot (Optional)
+                <Text style={[styles.sectionEyebrow, { color: theme.textSecondary }]}>
+                  SCREENSHOT (OPTIONAL)
                 </Text>
 
                 {screenshotUri ? (
-                  <View style={[styles.screenshotPreviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                    <Image source={{ uri: screenshotUri }} style={styles.screenshotThumbnail} resizeMode="cover" />
+                  <View style={[styles.screenshotRow, { backgroundColor: inputBg }]}>
+                    <Image source={{ uri: screenshotUri }} style={styles.screenshotThumb} resizeMode="cover" />
                     <View style={styles.screenshotInfo}>
-                      <Text style={[styles.screenshotFilename, { color: theme.text }]}>Screenshot attached</Text>
-                      <TouchableOpacity onPress={handleRemoveScreenshot} style={styles.removeScreenshotBtn}>
-                        <Icon name="delete-outline" size={16} color="#EF4444" />
-                        <Text style={styles.removeScreenshotText}>Remove</Text>
+                      <Text style={[styles.screenshotFilename, { color: theme.text }]}>
+                        Screenshot attached
+                      </Text>
+                      <TouchableOpacity onPress={handleRemoveScreenshot} style={styles.removeBtn}>
+                        <Icon name="delete-outline" size={15} color="#EF4444" />
+                        <Text style={styles.removeBtnText}>Remove</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
                 ) : (
                   <TouchableOpacity
-                    style={[styles.attachButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    style={[styles.attachStrip, { backgroundColor: inputBg }]}
                     activeOpacity={0.8}
                     onPress={handlePickScreenshot}
                   >
-                    <Icon name="add-photo-alternate" size={22} color={theme.accent} style={{ marginRight: 10 }} />
-                    <Text style={[styles.attachButtonText, { color: theme.text }]}>
+                    <Icon name="add-photo-alternate" size={20} color={BRAND} style={styles.attachIcon} />
+                    <Text style={[styles.attachText, { color: theme.text }]}>
                       Attach Screenshot from Gallery
                     </Text>
                   </TouchableOpacity>
                 )}
               </View>
 
-              {/* PRIVACY & DEVICE NOTICE */}
-              <View style={[styles.privacyNoticeBox, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-                <Icon name="security" size={18} color={theme.accent} style={{ marginRight: 8, marginTop: 1 }} />
-                <Text style={[styles.privacyNoticeText, { color: theme.textSecondary }]}>
-                  Your privacy is preserved: Problem reports do not attach private consultation
-                  transcripts, passwords, or authentication credentials.
+              {/* PRIVACY NOTICE — Clean Inline Note (No Left-Stripe Box) */}
+              <View style={styles.privacyStrip}>
+                <Icon name="lock-outline" size={14} color={theme.muted} style={styles.privacyIcon} />
+                <Text style={[styles.privacyText, { color: theme.textSecondary }]}>
+                  Problem reports never include private Revy transcripts, passwords, or
+                  account credentials.
                 </Text>
               </View>
 
-              {/* SUBMIT BUTTON */}
+              {/* SUBMIT */}
               <TouchableOpacity
-                style={[
-                  styles.submitButton,
-                  {
-                    backgroundColor: theme.accent,
-                    opacity: submitting ? 0.7 : 1,
-                  },
-                ]}
+                style={[styles.primaryPill, { opacity: submitting ? 0.7 : 1 }]}
                 activeOpacity={0.85}
                 onPress={handleSubmit}
                 disabled={submitting}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <ActivityIndicator color={STUDIO_INK_DARK} size="small" />
                 ) : (
                   <>
-                    <Icon name="report" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-                    <Text style={styles.submitButtonText}>Submit Bug Report</Text>
+                    <Icon name="report" size={17} color={STUDIO_INK_DARK} style={styles.btnIcon} />
+                    <Text style={styles.primaryPillText}>Submit Bug Report</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -425,132 +389,108 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleWrap: {
-    alignItems: 'center',
-  },
-  headerEyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-    letterSpacing: 0.8,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-  },
-  headerPlaceholder: {
-    width: 40,
+  flex: {
+    flex: 1,
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 44,
   },
   formIntro: {
     fontSize: 14,
-    lineHeight: 20,
-    fontFamily: 'Inter-Regular',
-    marginBottom: 18,
+    lineHeight: 21,
+    fontFamily: 'Inter_18pt-Regular',
+    marginBottom: 22,
   },
-  errorBox: {
+  errorStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    marginBottom: 16,
+    borderLeftWidth: 2,
+    borderLeftColor: '#EF4444',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    marginBottom: 18,
+  },
+  errorIcon: {
+    marginRight: 8,
   },
   errorText: {
     flex: 1,
     fontSize: 13,
-    fontFamily: 'Inter-Medium',
+    lineHeight: 18,
+    color: '#EF4444',
+    fontFamily: 'Inter_18pt-Medium',
   },
   fieldGroup: {
-    marginBottom: 18,
+    marginBottom: 22,
   },
-  fieldLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-    marginBottom: 8,
+  sectionEyebrow: {
+    fontSize: 11,
+    letterSpacing: 1.4,
+    fontFamily: 'Inter_18pt-SemiBold',
+    marginBottom: 10,
   },
   categoryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  categoryChip: {
+  categoryPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 999,
   },
-  categoryChipText: {
+  pillIcon: {
+    marginRight: 6,
+  },
+  categoryPillText: {
     fontSize: 13,
-    fontWeight: '600',
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
   },
   input: {
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    height: 52,
+    borderRadius: 16,
+    paddingHorizontal: 16,
     fontSize: 14,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
   },
   textArea: {
-    minHeight: 96,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    minHeight: 104,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     fontSize: 14,
-    fontFamily: 'Inter-Regular',
+    lineHeight: 20,
+    fontFamily: 'Inter_18pt-Regular',
   },
-  attachButton: {
+  attachStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
+    height: 54,
+    borderRadius: 16,
+    paddingHorizontal: 16,
   },
-  attachButtonText: {
+  attachIcon: {
+    marginRight: 10,
+  },
+  attachText: {
     fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
   },
-  screenshotPreviewCard: {
+  screenshotRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
+    padding: 12,
+    borderRadius: 16,
   },
-  screenshotThumbnail: {
-    width: 60,
-    height: 60,
-    borderRadius: 8,
+  screenshotThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
     marginRight: 12,
   },
   screenshotInfo: {
@@ -558,124 +498,93 @@ const styles = StyleSheet.create({
   },
   screenshotFilename: {
     fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Outfit-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     marginBottom: 4,
   },
-  removeScreenshotBtn: {
+  removeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  removeScreenshotText: {
+  removeBtnText: {
     fontSize: 12,
-    fontWeight: '600',
     color: '#EF4444',
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
   },
-  privacyNoticeBox: {
+  privacyStrip: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    marginBottom: 16,
+    paddingVertical: 4,
+    marginBottom: 22,
   },
-  privacyNoticeText: {
+  privacyIcon: {
+    marginRight: 8,
+    marginTop: 2,
+  },
+  privacyText: {
     flex: 1,
     fontSize: 12,
     lineHeight: 18,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
   },
-  submitButton: {
+  primaryPill: {
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: BRAND,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 50,
-    borderRadius: 14,
-    marginTop: 6,
+    width: '100%',
   },
-  submitButtonText: {
-    color: '#FFFFFF',
+  btnIcon: {
+    marginRight: 8,
+  },
+  primaryPillText: {
+    color: STUDIO_INK_DARK,
     fontSize: 15,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
   },
-  successCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 24,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  successIconWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  secondaryPill: {
+    height: 52,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    width: '100%',
+  },
+  secondaryPillText: {
+    fontSize: 14,
+    fontFamily: 'Inter_18pt-SemiBold',
+  },
+  successWrap: {
+    alignItems: 'center',
+    paddingTop: 24,
+    paddingBottom: 20,
+  },
+  successEyebrow: {
+    fontSize: 11,
+    letterSpacing: 1.8,
+    fontFamily: 'Inter_18pt-Bold',
+    marginTop: 14,
+    marginBottom: 6,
   },
   successTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
+    fontSize: 26,
+    fontFamily: 'Inter_24pt-Bold',
+    letterSpacing: -0.5,
     textAlign: 'center',
-    marginBottom: 12,
-  },
-  ticketBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 14,
-    gap: 6,
-  },
-  ticketLabel: {
-    fontSize: 12,
-    fontFamily: 'Inter-Medium',
-  },
-  ticketId: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
+    marginBottom: 10,
   },
   successMessage: {
     fontSize: 14,
     lineHeight: 21,
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: 28,
+    paddingHorizontal: 12,
   },
   successActions: {
     width: '100%',
     gap: 10,
-  },
-  primaryButton: {
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: 'Outfit-Bold',
-  },
-  secondaryButton: {
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Outfit-SemiBold',
   },
 });
 

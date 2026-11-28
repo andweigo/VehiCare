@@ -209,7 +209,7 @@ const renderAppScreens = () => (
 );
 
 const AppNavigator = () => {
-  const { isAuthenticated, loading: authLoading, isGuest, isNewRegistration } = useAuth();
+  const { isAuthenticated, loading: authLoading, isGuest, isNewRegistration, logoutSignal } = useAuth();
   const { activeVehicle, vehicles, loading: vehicleLoading, pendingVehicle } = useVehicle();
 
   const [initialBootstrapDone, setInitialBootstrapDone] = useState(false);
@@ -252,10 +252,23 @@ const AppNavigator = () => {
       (!isAuthenticated && activeVehicle && Object.keys(activeVehicle).length > 0),
   );
 
+  // Key the navigator by top-level auth flow so switching from authenticated
+  // to signed-out atomically replaces the native stack instead of popping
+  // Profile/Settings and flashing Dashboard underneath.
+  const authFlowKey = isAuthenticated
+    ? (isNewRegistration ? 'auth-onboarding' : 'auth')
+    : isGuest
+    ? 'guest'
+    : 'signed-out';
+
   return (
     <Stack.Navigator
+      key={authFlowKey}
       screenOptions={{
         headerShown: false,
+        animation: 'fade',
+        animationDuration: 150,
+        freezeOnBlur: true,
       }}
     >
       {isAuthenticated ? (

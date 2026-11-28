@@ -294,6 +294,7 @@ class DiagnosticController extends Controller
             'request_id' => 'nullable|string|min:1|max:80',
             'symptoms' => 'required|string|max:2000',
             'root_symptom' => 'nullable|string|max:2000',
+            'analysis_depth' => 'nullable|string|in:quick,balanced,deep',
             'is_alternate_vehicle' => 'nullable',
             'input_type' => 'nullable|string|in:text,image,voice,video,audio',
             'image_base64' => ['nullable', 'string', 'max:' . ((int) $mediaLimits['max_image_mb'] * 1400)],
@@ -744,8 +745,22 @@ class DiagnosticController extends Controller
                 }
             }
 
-            // 2. Fast local database cache lookup for text diagnoses (skip for action proposals/onboarding)
-            if ($analysis === null && $inputType === 'text' && empty($mediaBase64) && empty($validated['history'])) {
+            $analysisDepth = strtolower((string) ($validated['analysis_depth'] ?? 'balanced'));
+            if (!in_array($analysisDepth, ['quick', 'balanced', 'deep'], true)) {
+                $analysisDepth = 'balanced';
+            }
+            // Enforce subscription-tier ceiling server-side:
+            // Guest -> quick only; Free -> quick or balanced; Premium -> quick, balanced, or deep.
+            $resolvedPlan = strtolower((string) ($entitlements['plan'] ?? ($user ? 'free' : 'guest')));
+            if ($resolvedPlan === 'guest' || !empty($entitlements['is_guest'])) {
+                $analysisDepth = 'quick';
+            } elseif ($resolvedPlan !== 'premium' && empty($entitlements['is_premium']) && $analysisDepth === 'deep') {
+                $analysisDepth = 'balanced';
+            }
+            $vehicleInfo['analysis_depth'] = $analysisDepth;
+
+            // 2. Fast local database cache lookup for text diagnoses (skip for action proposals/onboarding and non-balanced depth overrides)
+            if ($analysis === null && $inputType === 'text' && empty($mediaBase64) && empty($validated['history']) && $analysisDepth === 'balanced') {
                 $cached = $this->cacheService->find($vehicleInfo, $validated['symptoms']);
                 if ($cached !== null) {
                     $analysis = $cached;
@@ -767,7 +782,8 @@ class DiagnosticController extends Controller
                         $entitlements,
                         $historicalContext,
                         $diagnosticState,
-                        $rootSymptom
+                        $rootSymptom,
+                        $analysisDepth
                     );
                     $aiSource = $analysis['ai_source'] ?? 'gemini';
                 } catch (AIServiceException $microserviceException) {

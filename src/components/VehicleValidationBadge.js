@@ -3,14 +3,14 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useTheme } from '../theme/ThemeContext';
 
-const ORANGE = '#F63B05';
+const ORANGE = '#FF5D2E';
 
 const VehicleValidationBadge = ({ validationResult, loadingValidation }) => {
   const { theme } = useTheme();
 
   if (loadingValidation) {
     return (
-      <View style={[styles.card, styles.loadingCard, { borderColor: 'rgba(246, 59, 5, 0.3)' }]}>
+      <View style={[styles.card, styles.loadingCard, { borderColor: 'rgba(255, 93, 46, 0.3)' }]}>
         <ActivityIndicator size="small" color={ORANGE} />
         <Text style={[styles.loadingTitle, { color: theme.text }]}>
           Verifying vehicle profile...
@@ -111,11 +111,11 @@ const styles = StyleSheet.create({
   loadingCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(246, 59, 5, 0.06)',
+    backgroundColor: 'rgba(255, 93, 46, 0.06)',
     gap: 12,
   },
   loadingTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13,
   },
   mutedCard: {
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   verifiedTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     color: '#10B981',
     letterSpacing: 0.3,
@@ -149,14 +149,14 @@ const styles = StyleSheet.create({
 
   // Warning Card
   warningCard: {
-    backgroundColor: 'rgba(246, 59, 5, 0.08)',
-    borderColor: 'rgba(246, 59, 5, 0.3)',
+    backgroundColor: 'rgba(255, 93, 46, 0.08)',
+    borderColor: 'rgba(255, 93, 46, 0.3)',
   },
   warningContent: {
     flex: 1,
   },
   warningTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     color: ORANGE,
     marginBottom: 4,
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(246, 59, 5, 0.15)',
+    borderTopColor: 'rgba(255, 93, 46, 0.15)',
   },
   suggestedRangeText: {
     fontFamily: 'Inter-Medium',
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     color: '#A1A1AA',
   },
   suggestedRangeHighlight: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     color: ORANGE,
   },
 
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   uncertainTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 13,
     color: '#F59E0B',
   },

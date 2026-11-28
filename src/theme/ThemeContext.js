@@ -49,29 +49,30 @@ export const ThemeProvider = ({ children }) => {
       return;
     }
 
-    try {
-      // Save global device theme preference (persists across log in / log out)
-      await AsyncStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    // Update immediately so theme switching feels instantaneous
+    setThemeNameState(nextTheme);
 
-      // Optionally save user-specific theme preference
+    try {
+      await AsyncStorage.setItem(THEME_STORAGE_KEY, nextTheme);
       if (userId) {
         await AsyncStorage.setItem(`@vehicare_theme_${userId}`, nextTheme);
       }
     } catch (error) {
       console.warn('Could not save theme:', error);
     }
-
-    setThemeNameState(nextTheme);
   }, []);
 
   const toggleTheme = useCallback((userId = null) => {
     setThemeName(themeName === 'dark' ? 'light' : 'dark', userId);
   }, [themeName, setThemeName]);
 
+  const contextValue = useMemo(
+    () => ({ theme, themeName, isReady, setThemeName, toggleTheme }),
+    [theme, themeName, isReady, setThemeName, toggleTheme],
+  );
+
   return (
-    <ThemeContext.Provider
-      value={{ theme, themeName, isReady, setThemeName, toggleTheme }}
-    >
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   );

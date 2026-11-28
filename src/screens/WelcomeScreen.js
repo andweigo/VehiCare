@@ -1,8 +1,6 @@
-
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  Image,
   StatusBar,
   StyleSheet,
   Text,
@@ -11,108 +9,77 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import OnboardingPagination from '../components/OnboardingPagination';
 import OnboardingSlide from '../components/OnboardingSlide';
+import RevMascot from '../components/RevMascot';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
 import {
   getOnboardingCompleted,
   saveOnboardingCompleted,
 } from '../services/storageService';
+import { BRAND, STUDIO_INK_DARK, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 const slides = [
   {
     icon: 'medical-services',
-    title: 'Diagnose Vehicle Problems',
+    pose: 'scan',
+    eyebrow: '01 · MULTIMODAL DIAGNOSTICS',
+    titleTop: 'Diagnose',
+    titleBottom: 'with Revy',
+    title: 'Diagnose with Revy',
     description:
-      'Describe a problem using text, voice, or images and let VehiCare help identify possible causes and solutions.',
+      'Share engine sounds, dashboard photos, short videos, or symptoms and get clear causes and safe next steps.',
   },
   {
     icon: 'build',
-    title: 'Never Miss Maintenance',
+    pose: 'wrench',
+    eyebrow: '02 · PROACTIVE UPKEEP',
+    titleTop: 'Stay ahead of',
+    titleBottom: 'maintenance',
+    title: 'Stay ahead of maintenance',
     description:
-      'Keep track of your vehicle’s maintenance needs with smart reminders and helpful recommendations.',
+      'Track your radial vehicle health score, step-by-step inspection guides, and realistic PHP repair estimates.',
   },
   {
     icon: 'directions-car',
-    title: 'Your Vehicles, All in One Place',
+    pose: 'clear',
+    eyebrow: '03 · MULTI-VEHICLE GARAGE',
+    titleTop: 'One garage,',
+    titleBottom: 'every ride',
+    title: 'One garage, every ride',
     description:
-      'Manage your cars, motorcycles, and bicycles in one place with personalized diagnostics and maintenance assistance for each vehicle.',
+      'Manage cars, motorcycles, and bicycles with isolated health profiles and nearby repair shop discovery.',
   },
 ];
 
-const INTRO_DURATION = 1800;
+const INTRO_DURATION = 1600;
 
 const WelcomeScreen = ({ navigation }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { width } = useWindowDimensions();
-  const { continueAsGuest } = useAuth();
+  const { continueAsGuest, logoutSignal } = useAuth();
   const { pendingVehicle } = useVehicle();
 
-  const [introComplete, setIntroComplete] = useState(false);
-  const [showAuthActions, setShowAuthActions] = useState(false);
-  const [onboardingChecked, setOnboardingChecked] = useState(false);
+  const skipIntroImmediately = Boolean(logoutSignal > 0);
+  const [introComplete, setIntroComplete] = useState(skipIntroImmediately);
+  const [showAuthActions, setShowAuthActions] = useState(skipIntroImmediately);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const scrollViewRef = useRef(null);
-
-  // =========================
-  // INTRO ANIMATION
-  // =========================
-
-  const logoScale = useRef(
-    new Animated.Value(0.72),
-  ).current;
-
-  const logoOpacity = useRef(
-    new Animated.Value(0),
-  ).current;
-
-  const introTextOpacity = useRef(
-    new Animated.Value(0),
-  ).current;
-
-  const introTextTranslateY = useRef(
-    new Animated.Value(12),
-  ).current;
-
-  // =========================
-  // ONBOARDING ANIMATION
-  // =========================
-
-  const onboardingOpacity = useRef(
-    new Animated.Value(0),
-  ).current;
-
-  const onboardingTranslateY = useRef(
-    new Animated.Value(18),
-  ).current;
-
-  // =========================
-  // AUTH ANIMATION
-  // =========================
-
-  const authOpacity = useRef(
-    new Animated.Value(0),
-  ).current;
-
-  const authTranslateY = useRef(
-    new Animated.Value(24),
-  ).current;
-
-  // =========================
-  // PAGINATION
-  // =========================
-
-  const scrollX = useRef(
-    new Animated.Value(0),
-  ).current;
-
-  // =========================
-  // INTRO ANIMATION
-  // =========================
+  const logoScale = useRef(new Animated.Value(0.8)).current;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const introTextOpacity = useRef(new Animated.Value(0)).current;
+  const introTextTranslateY = useRef(new Animated.Value(12)).current;
+  const onboardingOpacity = useRef(new Animated.Value(0)).current;
+  const onboardingTranslateY = useRef(new Animated.Value(16)).current;
+  const authOpacity = useRef(new Animated.Value(0)).current;
+  const authTranslateY = useRef(new Animated.Value(20)).current;
+  const scrollX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     let isMounted = true;
@@ -126,11 +93,8 @@ const WelcomeScreen = ({ navigation }) => {
       if (alreadyCompleted) {
         setIntroComplete(true);
         setShowAuthActions(true);
-        setOnboardingChecked(true);
         return;
       }
-
-      setOnboardingChecked(true);
 
       introAnimation = Animated.sequence([
         Animated.parallel([
@@ -140,24 +104,21 @@ const WelcomeScreen = ({ navigation }) => {
             tension: 65,
             useNativeDriver: true,
           }),
-
           Animated.timing(logoOpacity, {
             toValue: 1,
-            duration: 500,
+            duration: 450,
             useNativeDriver: true,
           }),
         ]),
-
         Animated.parallel([
           Animated.timing(introTextOpacity, {
             toValue: 1,
-            duration: 500,
+            duration: 420,
             useNativeDriver: true,
           }),
-
           Animated.timing(introTextTranslateY, {
             toValue: 0,
-            duration: 500,
+            duration: 420,
             useNativeDriver: true,
           }),
         ]),
@@ -170,35 +131,31 @@ const WelcomeScreen = ({ navigation }) => {
         Animated.parallel([
           Animated.timing(logoOpacity, {
             toValue: 0,
-            duration: 350,
+            duration: 300,
             useNativeDriver: true,
           }),
-
           Animated.timing(introTextOpacity, {
             toValue: 0,
-            duration: 350,
+            duration: 300,
             useNativeDriver: true,
           }),
-
           Animated.timing(introTextTranslateY, {
             toValue: -10,
-            duration: 350,
+            duration: 300,
             useNativeDriver: true,
           }),
         ]).start(() => {
           if (!isMounted) return;
           setIntroComplete(true);
-
           Animated.parallel([
             Animated.timing(onboardingOpacity, {
               toValue: 1,
-              duration: 400,
+              duration: 360,
               useNativeDriver: true,
             }),
-
             Animated.timing(onboardingTranslateY, {
               toValue: 0,
-              duration: 400,
+              duration: 360,
               useNativeDriver: true,
             }),
           ]).start();
@@ -222,41 +179,26 @@ const WelcomeScreen = ({ navigation }) => {
     onboardingTranslateY,
   ]);
 
-  // =========================
-  // AUTHENTICATION ANIMATION
-  // =========================
-
   useEffect(() => {
-    if (!showAuthActions) {
-      return;
-    }
+    if (!showAuthActions) return;
 
     authOpacity.setValue(0);
-    authTranslateY.setValue(24);
+    authTranslateY.setValue(20);
 
     Animated.parallel([
       Animated.timing(authOpacity, {
         toValue: 1,
-        duration: 450,
+        duration: 400,
         useNativeDriver: true,
       }),
-
       Animated.spring(authTranslateY, {
         toValue: 0,
         friction: 8,
-        tension: 55,
+        tension: 60,
         useNativeDriver: true,
       }),
     ]).start();
-  }, [
-    showAuthActions,
-    authOpacity,
-    authTranslateY,
-  ]);
-
-  // =========================
-  // NAVIGATION
-  // =========================
+  }, [showAuthActions, authOpacity, authTranslateY]);
 
   const handleContinueAsGuest = () => {
     saveOnboardingCompleted(true);
@@ -284,44 +226,25 @@ const WelcomeScreen = ({ navigation }) => {
     });
   };
 
-  // =========================
-  // ONBOARDING
-  // =========================
-
-  const scrollToIndex = index => {
+  const scrollToIndex = (index) => {
     const node = scrollViewRef.current;
-
-    if (!node) {
-      return;
-    }
-
+    if (!node) return;
     if (typeof node.scrollTo === 'function') {
-      node.scrollTo({
-        x: index * width,
-        animated: true,
-      });
-
+      node.scrollTo({ x: index * width, animated: true });
       return;
     }
-
     if (typeof node.getNode === 'function') {
-      node.getNode().scrollTo({
-        x: index * width,
-        animated: true,
-      });
+      node.getNode().scrollTo({ x: index * width, animated: true });
     }
   };
 
   const handleNext = () => {
     if (currentIndex < slides.length - 1) {
-      scrollToIndex(currentIndex + 1);
+      const next = currentIndex + 1;
+      setCurrentIndex(next);
+      scrollToIndex(next);
       return;
     }
-
-    handleOnboardingFinish();
-  };
-
-  const handleSkip = () => {
     handleOnboardingFinish();
   };
 
@@ -330,13 +253,12 @@ const WelcomeScreen = ({ navigation }) => {
     Animated.parallel([
       Animated.timing(onboardingOpacity, {
         toValue: 0,
-        duration: 250,
+        duration: 220,
         useNativeDriver: true,
       }),
-
       Animated.timing(onboardingTranslateY, {
-        toValue: -12,
-        duration: 250,
+        toValue: -10,
+        duration: 220,
         useNativeDriver: true,
       }),
     ]).start(() => {
@@ -344,150 +266,61 @@ const WelcomeScreen = ({ navigation }) => {
     });
   };
 
-  const handleMomentumScrollEnd = event => {
+  const handleMomentumScrollEnd = (event) => {
     const offset = event.nativeEvent.contentOffset.x;
-
-    const nextIndex = Math.round(
-      offset / width,
-    );
-
-    if (
-      nextIndex >= 0 &&
-      nextIndex < slides.length &&
-      nextIndex !== currentIndex
-    ) {
+    const nextIndex = Math.round(offset / width);
+    if (nextIndex >= 0 && nextIndex < slides.length && nextIndex !== currentIndex) {
       setCurrentIndex(nextIndex);
     }
   };
 
-  // =========================
-  // INTRO
-  // =========================
-
-  const renderIntro = () => {
-    return (
+  const renderIntro = () => (
+    <Animated.View style={[styles.introContainer, { opacity: logoOpacity }]}>
+      <Animated.View style={{ transform: [{ scale: logoScale }], marginBottom: 20 }}>
+        <RevMascot pose="wave" size={116} />
+      </Animated.View>
       <Animated.View
         style={[
-          styles.introContainer,
+          styles.introText,
           {
-            opacity: logoOpacity,
+            opacity: introTextOpacity,
+            transform: [{ translateY: introTextTranslateY }],
           },
         ]}
       >
-        <Animated.View
-          style={[
-            styles.logoContainer,
-            {
-              transform: [
-                {
-                  scale: logoScale,
-                },
-              ],
-            },
-          ]}
-        >
-          <Image
-            source={require('../assets/logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </Animated.View>
-
-        <Animated.View
-          style={[
-            styles.introText,
-            {
-              opacity: introTextOpacity,
-              transform: [
-                {
-                  translateY:
-                    introTextTranslateY,
-                },
-              ],
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.title,
-              {
-                color: theme.text,
-              },
-            ]}
-          >
-            VehiCare
-          </Text>
-
-          <Text
-            style={[
-              styles.subtitle,
-              {
-                color: theme.textSecondary,
-              },
-            ]}
-          >
-            {'An Intelligent Multi-Vehicle Diagnostics\n& Repair Assistance'}
-          </Text>
-        </Animated.View>
+        <Text style={[styles.introWordmark, { color: theme.text }]}>
+          VehiCare
+        </Text>
+        <Text style={[styles.introSub, { color: theme.textSecondary }]}>
+          Intelligent vehicle care, powered by Revy
+        </Text>
       </Animated.View>
-    );
-  };
-
-  // =========================
-  // ONBOARDING
-  // =========================
+    </Animated.View>
+  );
 
   const renderOnboarding = () => {
+    const isLast = currentIndex === slides.length - 1;
     return (
       <Animated.View
         style={[
           styles.onboardingContainer,
           {
             opacity: onboardingOpacity,
-            transform: [
-              {
-                translateY:
-                  onboardingTranslateY,
-              },
-            ],
+            transform: [{ translateY: onboardingTranslateY }],
           },
         ]}
       >
         <View style={styles.topBar}>
+          <Text style={[styles.stepTag, { color: theme.muted }]}>
+            0{currentIndex + 1} / 0{slides.length}
+          </Text>
           <TouchableOpacity
-            onPress={handleSkip}
-            activeOpacity={0.7}
-            style={styles.skipButton}
+            onPress={handleOnboardingFinish}
+            activeOpacity={0.72}
+            hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
           >
-            <Text
-              style={[
-                styles.skipText,
-                {
-                  color: theme.textSecondary,
-                },
-              ]}
-            >
+            <Text style={[styles.skipText, { color: theme.textSecondary }]}>
               Skip
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={handleNext}
-            activeOpacity={0.7}
-            style={styles.nextTopButton}
-          >
-            <Text
-              style={[
-                styles.nextTopText,
-                {
-                  color: theme.accent,
-                },
-              ]}
-            >
-              {currentIndex ===
-              slides.length - 1
-                ? 'Get Started'
-                : 'Next'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -500,560 +333,273 @@ const WelcomeScreen = ({ navigation }) => {
           bounces={false}
           scrollEventThrottle={16}
           decelerationRate="fast"
-          onMomentumScrollEnd={
-            handleMomentumScrollEnd
-          }
+          onMomentumScrollEnd={handleMomentumScrollEnd}
           onScroll={Animated.event(
-            [
-              {
-                nativeEvent: {
-                  contentOffset: {
-                    x: scrollX,
-                  },
-                },
-              },
-            ],
-            {
-              useNativeDriver: true,
-            },
+            [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+            { useNativeDriver: true },
           )}
         >
           {slides.map((slide, index) => (
-            <View
-              key={`slide-${index}`}
-              style={[
-                styles.slidePage,
-                {
-                  width,
-                },
-              ]}
-            >
+            <View key={`slide-${index}`} style={[styles.slidePage, { width }]}>
               <OnboardingSlide
                 icon={slide.icon}
+                pose={slide.pose}
+                eyebrow={slide.eyebrow}
+                titleTop={slide.titleTop}
+                titleBottom={slide.titleBottom}
                 title={slide.title}
-                description={
-                  slide.description
-                }
-                isActive={
-                  currentIndex === index
-                }
+                description={slide.description}
+                isActive={currentIndex === index}
               />
             </View>
           ))}
         </Animated.ScrollView>
 
-        <View style={styles.bottomControls}>
-          <View
-            style={
-              styles.paginationContainer
-            }
+        <View style={styles.bottomBar}>
+          <OnboardingPagination currentIndex={currentIndex} total={slides.length} />
+
+          <TouchableOpacity
+            style={[styles.nextPillBtn, { backgroundColor: BRAND }]}
+            activeOpacity={0.86}
+            onPress={handleNext}
           >
-            <OnboardingPagination
-              currentIndex={currentIndex}
-              total={slides.length}
-              scrollX={scrollX}
-              pageWidth={width}
-            />
-          </View>
+            <Text style={styles.nextPillText}>
+              {isLast ? 'Get Started' : 'Continue'}
+            </Text>
+            <Icon name="arrow-forward" size={18} color={STUDIO_INK_DARK} />
+          </TouchableOpacity>
         </View>
       </Animated.View>
     );
   };
 
-  // =========================
-  // AUTHENTICATION
-  // =========================
+  const renderAuthActions = () => (
+    <Animated.View
+      style={[
+        styles.authContainer,
+        {
+          opacity: authOpacity,
+          transform: [{ translateY: authTranslateY }],
+        },
+      ]}
+    >
+      <View style={styles.authHero}>
+        <RevMascot pose="wave" size={114} style={styles.authMascot} />
 
-  const renderAuthActions = () => {
-    return (
-      <Animated.View
-        style={[
-          styles.authContainer,
-          {
-            opacity: authOpacity,
-            transform: [
-              {
-                translateY:
-                  authTranslateY,
-              },
-            ],
-          },
-        ]}
-      >
-        <View style={styles.authContent}>
-          <View style={styles.authHeader}>
-            <Image
-              source={require('../assets/logo.png')}
-              style={styles.authLogo}
-              resizeMode="contain"
-            />
-
-            <Text
-              style={[
-                styles.authTitle,
-                {
-                  color: theme.text,
-                },
-              ]}
-            >
-              Welcome to VehiCare
-            </Text>
-
-            <Text
-              style={[
-                styles.authSubtitle,
-                {
-                  color:
-                    theme.textSecondary,
-                },
-              ]}
-            >
-              Your vehicle's smarter assistant.
-            </Text>
-          </View>
-
-          <View style={styles.authButtons}>
-            {/* SIGN IN */}
-            <TouchableOpacity
-              style={[
-                styles.primaryButton,
-                {
-                  backgroundColor:
-                    theme.accent,
-                },
-              ]}
-              onPress={handleSignIn}
-              activeOpacity={0.85}
-            >
-              <Text
-                style={
-                  styles.primaryButtonText
-                }
-              >
-                Sign In
-              </Text>
-            </TouchableOpacity>
-
-            {/* DIVIDER */}
-            <View
-              style={styles.dividerRow}
-            >
-              <View
-                style={[
-                  styles.divider,
-                  {
-                    backgroundColor:
-                      theme.border,
-                  },
-                ]}
-              />
-
-              <Text
-                style={[
-                  styles.dividerText,
-                  {
-                    color:
-                      theme.textSecondary,
-                  },
-                ]}
-              >
-                OR
-              </Text>
-
-              <View
-                style={[
-                  styles.divider,
-                  {
-                    backgroundColor:
-                      theme.border,
-                  },
-                ]}
-              />
-            </View>
-
-            {/* GUEST */}
-            <TouchableOpacity
-              style={[
-                styles.guestButton,
-                {
-                  backgroundColor:
-                    theme.surface,
-                  borderColor:
-                    theme.border,
-                },
-              ]}
-              onPress={
-                handleContinueAsGuest
-              }
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.guestButtonText,
-                  {
-                    color: theme.text,
-                  },
-                ]}
-              >
-                Continue as Guest
-              </Text>
-            </TouchableOpacity>
-
-            {/* CREATE ACCOUNT */}
-            <View
-              style={styles.createAccountRow}
-            >
-              <Text
-                style={[
-                  styles.createAccountLabel,
-                  {
-                    color:
-                      theme.textSecondary,
-                  },
-                ]}
-              >
-                Don't have an account?
-              </Text>
-
-              <TouchableOpacity
-                onPress={
-                  handleCreateAccount
-                }
-                activeOpacity={0.7}
-                style={
-                  styles.createAccountButton
-                }
-              >
-                <Text
-                  style={[
-                    styles.tertiaryButtonText,
-                    {
-                      color:
-                        theme.accent,
-                    },
-                  ]}
-                >
-                  Create Account
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-
-        <Text
-          style={[
-            styles.footer,
-            {
-              color:
-                theme.textSecondary,
-            },
-          ]}
-        >
-          Driving Smarter. Diagnosing Faster.
-          Maintaining Better.
+        <Text style={[styles.authEyebrow, { color: BRAND }]}>VEHICARE · REVY</Text>
+        <Text style={[styles.authTitleLight, { color: theme.textSecondary }]}>
+          Smarter care for
         </Text>
-      </Animated.View>
-    );
-  };
+        <Text style={[styles.authTitleBold, { color: theme.text }]}>
+          every ride.
+        </Text>
+        <Text style={[styles.authSubtitle, { color: theme.textSecondary }]}>
+          Diagnose symptoms, track vehicle health, and stay ahead of maintenance in one calm workspace.
+        </Text>
+      </View>
 
-  // =========================
-  // RETURN
-  // =========================
+      <View style={styles.authButtons}>
+        <TouchableOpacity
+          style={[styles.primaryButton, { backgroundColor: BRAND }]}
+          onPress={handleSignIn}
+          activeOpacity={0.86}
+        >
+          <Text style={styles.primaryButtonText}>Sign In</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.secondaryButton,
+            { backgroundColor: isDark ? STUDIO_PAPER : '#101014' },
+          ]}
+          onPress={handleCreateAccount}
+          activeOpacity={0.86}
+        >
+          <Text
+            style={[
+              styles.secondaryButtonText,
+              { color: isDark ? STUDIO_INK_DARK : '#FFFFFF' },
+            ]}
+          >
+            Create Account
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.guestButton, { backgroundColor: theme.surface }]}
+          onPress={handleContinueAsGuest}
+          activeOpacity={0.82}
+        >
+          <Text style={[styles.guestButtonText, { color: theme.text }]}>
+            Continue as Guest
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={[styles.footer, { color: theme.muted }]}>
+        Drive smarter · Diagnose faster · Maintain better
+      </Text>
+    </Animated.View>
+  );
 
   return (
     <SafeAreaView
-      style={[
-        styles.safeArea,
-        {
-          backgroundColor:
-            theme.background,
-        },
-      ]}
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
       edges={['top', 'bottom']}
     >
       <StatusBar
-        barStyle={
-          theme.name === 'dark'
-            ? 'light-content'
-            : 'dark-content'
-        }
-        backgroundColor={
-          theme.background
-        }
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
       />
-
-      {!introComplete &&
-        renderIntro()}
-
-      {introComplete &&
-        !showAuthActions &&
-        renderOnboarding()}
-
-      {showAuthActions &&
-        renderAuthActions()}
+      {!introComplete && renderIntro()}
+      {introComplete && !showAuthActions && renderOnboarding()}
+      {showAuthActions && renderAuthActions()}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-
-  // =========================
-  // INTRO
-  // =========================
-
+  safeArea: { flex: 1 },
   introContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 28,
   },
-
-  logoContainer: {
-    width: 104,
-    height: 104,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 22,
-  },
-
-  logo: {
-    width: 180,
-    height: 180,
-  },
-
   introText: {
     alignItems: 'center',
   },
-
-  title: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 40,
-    letterSpacing: -1.2,
+  introWordmark: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 32,
+    letterSpacing: -0.9,
+    marginBottom: 8,
+  },
+  introSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14.5,
     textAlign: 'center',
   },
-
-  subtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 15,
-    lineHeight: 23,
-    textAlign: 'center',
-    marginTop: 12,
-  },
-
-  // =========================
-  // ONBOARDING
-  // =========================
-
   onboardingContainer: {
     flex: 1,
   },
-
   topBar: {
-    height: 76,
-    paddingHorizontal: 24,
-    paddingBottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 28,
+    paddingTop: 14,
+    paddingBottom: 6,
   },
-
-  skipButton: {
-    minWidth: 64,
-    height: 42,
-    paddingHorizontal: 8,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
+  stepTag: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+    letterSpacing: 1,
   },
-
   skipText: {
-    fontFamily: 'Inter-Medium',
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 14,
-    letterSpacing: 0.2,
   },
-
-  nextTopButton: {
-    minWidth: 64,
-    height: 42,
-    paddingHorizontal: 8,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-
-  nextTopText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 14,
-    letterSpacing: 0.2,
-  },
-
   slidePage: {
+    flex: 1,
+  },
+  bottomBar: {
+    paddingHorizontal: 28,
+    paddingBottom: 24,
+    paddingTop: 12,
+    gap: 20,
+  },
+  nextPillBtn: {
+    height: 54,
+    borderRadius: 999,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    gap: 8,
   },
-
-  bottomControls: {
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 20,
-    alignItems: 'center',
+  nextPillText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 15,
+    color: STUDIO_INK_DARK,
   },
-
-  paginationContainer: {
-    height: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // =========================
-  // AUTHENTICATION
-  // =========================
-
   authContainer: {
     flex: 1,
-    justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingTop: 36,
-    paddingBottom: 24,
+    paddingTop: 28,
+    paddingBottom: 22,
+    justifyContent: 'space-between',
   },
-
-  authContent: {
-    width: '100%',
+  authHero: {
     flex: 1,
     justifyContent: 'center',
   },
-
-  authHeader: {
-    alignItems: 'center',
-    marginBottom: 42,
+  authMascot: {
+    marginBottom: 26,
   },
-
-  authLogo: {
-    width: 180,
-    height: 180,
-    marginBottom: 22,
+  authEyebrow: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 11,
+    letterSpacing: 1.4,
+    marginBottom: 10,
   },
-
-  authTitle: {
-    fontFamily: 'Outfit-ExtraBold',
-    fontSize: 30,
-    lineHeight: 36,
-    letterSpacing: -0.7,
-    textAlign: 'center',
+  authTitleLight: {
+    fontFamily: 'Inter_24pt-Light',
+    fontSize: 36,
+    lineHeight: 42,
+    letterSpacing: -1.1,
   },
-
+  authTitleBold: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 36,
+    lineHeight: 42,
+    letterSpacing: -1.2,
+    marginBottom: 14,
+  },
   authSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: 'center',
-    marginTop: 8,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14.5,
+    lineHeight: 22,
+    maxWidth: 330,
   },
-
   authButtons: {
-    width: '100%',
+    gap: 11,
+    marginBottom: 16,
   },
-
-  // =========================
-  // PRIMARY SIGN IN
-  // =========================
-
   primaryButton: {
-    height: 56,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  primaryButtonText: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#FFFFFF',
-    fontSize: 15,
-    letterSpacing: 0.1,
-  },
-
-  // =========================
-  // DIVIDER
-  // =========================
-
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    marginVertical: 22,
-  },
-
-  divider: {
-    flex: 1,
-    height: 1,
-  },
-
-  dividerText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 10,
-    letterSpacing: 1.2,
-    marginHorizontal: 14,
-  },
-
-  // =========================
-  // GUEST
-  // =========================
-
-  guestButton: {
     height: 54,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  guestButtonText: {
-    fontFamily: 'Inter-SemiBold',
+  primaryButtonText: {
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 15,
-    letterSpacing: 0.1,
+    color: STUDIO_INK_DARK,
   },
-
-  // =========================
-  // CREATE ACCOUNT
-  // =========================
-
-  createAccountRow: {
-    flexDirection: 'row',
+  secondaryButton: {
+    height: 52,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 22,
   },
-
-  createAccountLabel: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
+  secondaryButtonText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 14.5,
   },
-
-  createAccountButton: {
-    marginLeft: 5,
-    paddingVertical: 4,
-    paddingHorizontal: 2,
+  guestButton: {
+    height: 50,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  tertiaryButtonText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 13,
+  guestButtonText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
   },
-
-  // =========================
-  // FOOTER
-  // =========================
-
   footer: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-    lineHeight: 16,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
     textAlign: 'center',
-    opacity: 0.65,
-    paddingHorizontal: 20,
   },
 });
 

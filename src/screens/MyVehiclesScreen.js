@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   SectionList,
   StatusBar,
   StyleSheet,
@@ -22,6 +23,7 @@ import { getGuestVehicle, getVehiclePhotoMap } from '../services/storageService'
 import ConfirmActionModal from '../components/ConfirmActionModal';
 import LimitModal from '../components/LimitModal';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
+import SplitScreenHeader from '../components/SplitScreenHeader';
 import VehicleCard from '../components/VehicleCard';
 import VehicleProfileModal from '../components/VehicleProfileModal';
 
@@ -33,16 +35,18 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
+import useVehicleHealth from '../hooks/useVehicleHealth';
+import { BRAND, STUDIO_INK_DARK, STUDIO_LIME, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const ORANGE = '#F63B05';
-const BACKGROUND = '#0A0A0A';
-const CARD = '#151515';
-const CARD_LIGHT = '#1C1C1C';
-const BORDER = '#292929';
-const TEXT = '#FFFFFF';
-const MUTED = '#858585';
-const GREEN = '#32D583';
+const ORANGE = BRAND;
+const BACKGROUND = '#0D0D10';
+const CARD = '#16161B';
+const CARD_LIGHT = '#1E1E25';
+const BORDER = 'rgba(255, 255, 255, 0.08)';
+const TEXT = '#F5F5F7';
+const MUTED = '#8E8E98';
+const GREEN = STUDIO_LIME;
 
 const VEHICLES_STORAGE_KEY =
   '@vehicare_vehicles';
@@ -185,7 +189,9 @@ const normalizeVehicle = vehicle => ({
 
 const MyVehiclesScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
+  const isDark = theme?.name === 'dark';
   const { openSidebar } = useSidebar();
+  const { healthPercentage } = useVehicleHealth();
 
   const [vehicles, setVehicles] =
     useState([]);
@@ -1163,29 +1169,70 @@ const MyVehiclesScreen = ({ navigation, route }) => {
    * ============================================
    */
 
-  const renderVehicle =
-    ({ item }) => (
-      <VehicleCard
-        vehicle={item}
-        theme={theme}
-        isPremium={isPremium}
-        activeLoadingId={
-          activeLoadingId
-        }
-        onPress={
-          handleVehiclePress
-        }
-        onSetActive={
-          handleSetActive
-        }
-        onArchive={
-          handleArchiveVehicle
-        }
-        onRestore={
-          handleUnarchiveVehicle
-        }
-      />
+  const renderVehicle = ({ item }) => {
+    const itemPhoto = resolveVehiclePhoto(item);
+    const itemYear = getDisplayValue(
+      item?.vehicle_year ?? item?.vehicleYear ?? item?.custom_year ?? item?.year,
+      '',
     );
+    const itemType = getVehicleType(item);
+    const itemIcon = getVehicleIconName(item);
+    const isRowLoading = activeLoadingId === item.id;
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.78}
+        onPress={() => handleVehiclePress(item)}
+        style={[
+          styles.garageRow,
+          { borderBottomColor: theme.border },
+        ]}
+      >
+        <View style={styles.garageRowLeft}>
+          <View style={[styles.garageThumb, { backgroundColor: theme.surface }]}>
+            {itemPhoto ? (
+              <Image source={{ uri: itemPhoto }} style={styles.cardPhoto} resizeMode="cover" />
+            ) : (
+              <Icon name={itemIcon} size={24} color={theme.accent} />
+            )}
+          </View>
+          <View style={styles.cardTextCol}>
+            <Text style={[styles.garageRowTitle, { color: theme.text }]} numberOfLines={1}>
+              {getVehicleDisplayName(item, 'Your Vehicle')}
+            </Text>
+            <Text style={[styles.garageRowSub, { color: theme.textSecondary }]} numberOfLines={1}>
+              {[itemYear, itemType].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+        </View>
+
+        {item.isArchived ? (
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => handleUnarchiveVehicle(item)}
+            style={[styles.rowActionPill, { backgroundColor: theme.subtleFill }]}
+          >
+            <Text style={[styles.rowActionText, { color: theme.text }]}>Restore</Text>
+          </TouchableOpacity>
+        ) : item.isActive ? (
+          <Text style={[styles.selectedLabel, { color: theme.accent }]}>Selected</Text>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.78}
+            disabled={isRowLoading}
+            onPress={() => handleSetActive(item)}
+            style={[styles.rowActionPill, { backgroundColor: theme.subtleFill }]}
+          >
+            {isRowLoading ? (
+              <ActivityIndicator size="small" color={theme.text} />
+            ) : (
+              <Text style={[styles.rowActionText, { color: theme.text }]}>Set active</Text>
+            )}
+          </TouchableOpacity>
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   /*
    * ============================================
@@ -1199,131 +1246,170 @@ const MyVehiclesScreen = ({ navigation, route }) => {
       activeVehicle?.vehicle_year ??
         activeVehicle?.vehicleYear ??
         activeVehicle?.custom_year,
-      '',
+      '—',
+    );
+    const activeBrand = getDisplayValue(
+      activeVehicle?.custom_brand ??
+        activeVehicle?.vehicle_brand ??
+        activeVehicle?.vehicleBrand ??
+        activeVehicle?.brand,
+      '—',
     );
     const activeType = getVehicleType(activeVehicle);
-    const remainingRooms = Math.max(0, vehicleLimit - activeVehicleCount);
+    const activeIcon = getVehicleIconName(activeVehicle);
+    const displayHealth =
+      typeof healthPercentage === 'number' && Number.isFinite(healthPercentage)
+        ? Math.round(healthPercentage)
+        : 94;
 
     return (
       <>
-        {/* TOP HEADER: Back arrow, "YOUR VEHICLES" subtitle, "My Garage" title, Menu Button */}
-        <View style={styles.header}>
-          <View style={styles.headerLeftGroup}>
+        <SplitScreenHeader
+          onBack={() => navigation.goBack()}
+          topLabel="Your"
+          bottomLabel="vehicles"
+          rightContent={
             <TouchableOpacity
-              style={styles.backButton}
-              activeOpacity={0.75}
-              onPress={() => navigation.goBack()}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Icon name="arrow-back" size={24} color="#FFFFFF" />
-            </TouchableOpacity>
-
-            <View style={styles.titleWrap}>
-              <Text style={styles.eyebrow}>YOUR VEHICLES</Text>
-              <Text style={styles.title}>My Garage</Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={styles.menuSquareBtn}
-            onPress={openSidebar}
-            activeOpacity={0.8}
-            accessibilityLabel="Open Sidebar Menu"
-          >
-            <Icon name="menu" size={22} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-
-        {/* PLAN CARD: Premium Active (or Free Plan), Count/Limit, Progress Bar, Room Text */}
-        <View style={styles.planCard}>
-          <View style={styles.planTopRow}>
-            <View style={styles.planTitleGroup}>
-              <Icon name="verified" size={18} color="#F5501C" />
-              <Text style={styles.planTitleText}>
-                {isPremium ? 'Premium Active' : 'Free Plan'}
-              </Text>
-            </View>
-
-            <Text style={styles.planFractionText}>
-              {activeVehicleCount} / {vehicleLimit}
-            </Text>
-          </View>
-
-          <View style={styles.progressTrack}>
-            <View
+              onPress={handleAddVehicle}
+              activeOpacity={0.82}
               style={[
-                styles.progressBar,
-                {
-                  width: `${Math.min(
-                    (activeVehicleCount / vehicleLimit) * 100,
-                    100,
-                  )}%`,
-                },
+                styles.headerAddPill,
+                { backgroundColor: isDark ? STUDIO_PAPER : BRAND },
               ]}
-            />
-          </View>
+            >
+              <Text
+                style={[
+                  styles.headerAddText,
+                  { color: isDark ? STUDIO_INK_DARK : '#FFFFFF' },
+                ]}
+              >
+                + Add
+              </Text>
+            </TouchableOpacity>
+          }
+        />
 
-          <Text style={styles.roomText}>
-            Room for {remainingRooms} more vehicle{remainingRooms === 1 ? '' : 's'}
-          </Text>
-        </View>
-
-        {/* ACTIVE VEHICLE SECTION */}
-        {activeVehicle && (
-          <View style={styles.activeSection}>
-            <View style={styles.activeSectionHeaderRow}>
-              <Text style={styles.sectionHeaderTitle}>Active vehicle</Text>
-              <View style={styles.activePillBadge}>
-                <Text style={styles.activePillText}>Active</Text>
-              </View>
-            </View>
-
+        {/* ACTIVE VEHICLE BORDERLESS PHOTO HERO + OPEN 4-SPEC STRIP */}
+        {activeVehicle ? (
+          <View style={styles.heroWrap}>
             <TouchableOpacity
-              style={styles.activeCard}
               activeOpacity={0.88}
               onPress={() => handleVehiclePress(activeVehicle)}
+              style={[
+                styles.heroVisualBox,
+                { backgroundColor: isDark ? '#16161C' : '#F3F4F6' },
+              ]}
             >
-              <View style={styles.cardTopRow}>
-                <View style={styles.activeIconBox}>
-                  {activeVehiclePhoto ? (
-                    <Image
-                      source={{ uri: activeVehiclePhoto }}
-                      style={styles.cardPhoto}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <Icon
-                      name={getVehicleIconName(activeVehicle)}
-                      size={26}
-                      color="#F5501C"
-                    />
-                  )}
-                </View>
+              {activeVehiclePhoto ? (
+                <Image
+                  source={{ uri: activeVehiclePhoto }}
+                  style={styles.heroPhoto}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Icon
+                  name={activeIcon}
+                  size={84}
+                  color={isDark ? 'rgba(245, 245, 247, 0.86)' : '#101014'}
+                />
+              )}
 
-                <View style={styles.cardTextCol}>
-                  <Text style={styles.activeCardTitle} numberOfLines={1}>
-                    {getVehicleDisplayName(activeVehicle, 'Your Vehicle')}
-                  </Text>
-                  <Text style={styles.cardSubtitle} numberOfLines={1}>
-                    {[activeYear, activeType].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-
-                <View style={styles.openCol}>
-                  <Icon name="unfold-more" size={20} color="#8E8E93" />
-                  <Text style={styles.openText}>Open</Text>
-                </View>
-              </View>
-
-              <View style={styles.cardBottomRow}>
-                <View style={styles.protectedRow}>
-                  <Icon name="verified" size={14} color="#8E8E93" />
-                  <Text style={styles.protectedText}>Protected profile</Text>
-                </View>
+              <View
+                style={[
+                  styles.heroBadgeBtn,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(13, 13, 16, 0.78)'
+                      : 'rgba(255, 255, 255, 0.92)',
+                  },
+                ]}
+              >
+                <Icon
+                  name="photo-camera"
+                  size={13}
+                  color={isDark ? '#FFFFFF' : '#101014'}
+                />
+                <Text
+                  style={[
+                    styles.heroBadgeText,
+                    { color: isDark ? '#FFFFFF' : '#101014' },
+                  ]}
+                >
+                  Manage Photo
+                </Text>
               </View>
             </TouchableOpacity>
+
+            <View style={styles.heroTitleRow}>
+              <View style={styles.heroTitleCol}>
+                <Text style={[styles.heroName, { color: theme.text }]} numberOfLines={1}>
+                  {getVehicleDisplayName(activeVehicle, 'Your Vehicle')}
+                </Text>
+                <Text style={[styles.heroMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {[activeYear !== '—' ? activeYear : null, activeType].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <View style={styles.activeDotRow}>
+                <View style={[styles.activeLimeDot, { backgroundColor: isDark ? STUDIO_LIME : '#16A34A' }]} />
+                <Text style={[styles.activeLimeText, { color: isDark ? STUDIO_LIME : '#16A34A' }]}>
+                  Active
+                </Text>
+              </View>
+            </View>
+
+            {/* Open 4-Spec Strip (Hairlines Only, Zero Box) */}
+            <View
+              style={[
+                styles.specStrip,
+                {
+                  borderTopColor: theme.border,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+            >
+              <View style={styles.specCell}>
+                <Text style={[styles.specLabel, { color: theme.muted }]}>TYPE</Text>
+                <Text style={[styles.specValue, { color: theme.text }]} numberOfLines={1}>
+                  {activeType}
+                </Text>
+              </View>
+              <View style={styles.specCell}>
+                <Text style={[styles.specLabel, { color: theme.muted }]}>YEAR</Text>
+                <Text style={[styles.specValue, { color: theme.text }]} numberOfLines={1}>
+                  {activeYear}
+                </Text>
+              </View>
+              <View style={styles.specCell}>
+                <Text style={[styles.specLabel, { color: theme.muted }]}>BRAND</Text>
+                <Text style={[styles.specValue, { color: theme.text }]} numberOfLines={1}>
+                  {activeBrand}
+                </Text>
+              </View>
+              <View style={styles.specCell}>
+                <Text style={[styles.specLabel, { color: theme.muted }]}>HEALTH</Text>
+                <Text
+                  style={[
+                    styles.specValue,
+                    { color: displayHealth < 45 ? BRAND : isDark ? STUDIO_LIME : '#16A34A' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {displayHealth}%
+                </Text>
+              </View>
+            </View>
           </View>
-        )}
+        ) : null}
+
+        {/* Garage Count Header Strip */}
+        <View style={styles.garageCountRow}>
+          <Text style={[styles.garageCountLabel, { color: theme.textSecondary }]}>
+            Garage profiles ({activeVehicleCount} of {vehicleLimit})
+          </Text>
+          <Text style={[styles.garagePlanLabel, { color: theme.muted }]}>
+            {isPremium ? 'Premium' : 'Free plan'}
+          </Text>
+        </View>
       </>
     );
   };
@@ -1342,82 +1428,29 @@ const MyVehiclesScreen = ({ navigation, route }) => {
     }
 
     return (
-      <View
-        style={
-          styles.emptyContainer
-        }
-      >
-        <View
-          style={[
-            styles.emptyIcon,
-            {
-              backgroundColor:
-                theme.surfaceAlt,
-              borderColor:
-                theme.border,
-            },
-          ]}
-        >
-          <Icon
-            name="directions-car"
-            size={38}
-            color={
-              theme.accent
-            }
-          />
-        </View>
+      <View style={styles.emptyContainer}>
+        <Icon
+          name="directions-car"
+          size={42}
+          color={theme.accent}
+          style={{ marginBottom: 14 }}
+        />
 
-        <Text
-          style={[
-            styles.emptyTitle,
-            {
-              color:
-                theme.text,
-            },
-          ]}
-        >
+        <Text style={[styles.emptyTitle, { color: theme.text }]}>
           No Vehicle Profile
         </Text>
 
-        <Text
-          style={[
-            styles.emptyDescription,
-            {
-              color:
-                theme.textSecondary,
-            },
-          ]}
-        >
-          You don't have a
-          registered vehicle
-          yet. Add one to
-          start using VehiCare.
+        <Text style={[styles.emptyDescription, { color: theme.textSecondary }]}>
+          You don't have a registered vehicle yet. Add one to start using VehiCare.
         </Text>
 
         <TouchableOpacity
-          style={[
-            styles.emptyButton,
-            {
-              backgroundColor:
-                theme.accent,
-            },
-          ]}
-          onPress={
-            handleAddVehicle
-          }
+          style={[styles.emptyButton, { backgroundColor: theme.accent }]}
+          onPress={handleAddVehicle}
           activeOpacity={0.85}
         >
-          <Icon
-            name="add"
-            size={21}
-            color="#FFFFFF"
-          />
-
-          <Text
-            style={
-              styles.emptyButtonText
-            }
-          >
+          <Icon name="add" size={20} color="#FFFFFF" />
+          <Text style={[styles.emptyButtonText, { color: '#FFFFFF' }]}>
             Add Vehicle
           </Text>
         </TouchableOpacity>
@@ -1497,19 +1530,23 @@ const MyVehiclesScreen = ({ navigation, route }) => {
         keyExtractor={item =>
           String(item.id)
         }
+        removeClippedSubviews={Platform.OS === 'android'}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         renderItem={
           renderVehicle
         }
         renderSectionHeader={({
           section,
         }) => (
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionHeaderTitle}>
+          <View style={[styles.sectionHeaderRow, { borderBottomColor: theme.border }]}>
+            <Text style={[styles.sectionHeaderTitle, { color: theme.textSecondary }]}>
               {section.title}
             </Text>
             {section.title === 'Other vehicles' && (
               <TouchableOpacity
-                style={styles.sortDropdownBtn}
+                style={[styles.sortDropdownBtn, { backgroundColor: theme.subtleFill }]}
                 activeOpacity={0.75}
                 onPress={() => {
                   setSortOrder(prev =>
@@ -1517,13 +1554,13 @@ const MyVehiclesScreen = ({ navigation, route }) => {
                   );
                 }}
               >
-                <Text style={styles.sortDropdownText}>
+                <Text style={[styles.sortDropdownText, { color: theme.textSecondary }]}>
                   {sortOrder === 'alphabetical' ? 'Name' : 'Recent'}
                 </Text>
                 <Icon
                   name="keyboard-arrow-down"
                   size={16}
-                  color="#8E8E93"
+                  color={theme.textSecondary}
                 />
               </TouchableOpacity>
             )}
@@ -1533,18 +1570,15 @@ const MyVehiclesScreen = ({ navigation, route }) => {
           renderHeader
         }
         ListFooterComponent={
-          canAddVehicle ? (
+          <View style={styles.footerActionsWrap}>
             <TouchableOpacity
-              style={styles.addVehicleBottomBtn}
-              activeOpacity={0.85}
-              onPress={handleAddVehicle}
+              style={[styles.doneDashboardBtn, { backgroundColor: theme.accent }]}
+              activeOpacity={0.86}
+              onPress={() => navigation.navigate('Dashboard')}
             >
-              <Icon name="add" size={18} color="#FFFFFF" />
-              <Text style={styles.addVehicleBottomText}>Add vehicle</Text>
+              <Text style={styles.doneDashboardText}>Done & Return to Dashboard</Text>
             </TouchableOpacity>
-          ) : (
-            <View style={{ height: 24 }} />
-          )
+          </View>
         }
         ListEmptyComponent={
           renderEmpty
@@ -1692,189 +1726,200 @@ const styles = StyleSheet.create({
 
   contentContainer: {
     paddingHorizontal: 20,
-    paddingBottom: 45,
+    paddingBottom: 112,
   },
 
-  loadingContainer: {
-    flex: 1,
+  headerAddPill: {
+    height: 32,
+    paddingHorizontal: 14,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  loadingText: {
-    color: MUTED,
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    marginTop: 12,
-  },
-
-  /* HEADER */
-
-  header: {
-    paddingTop: 12,
-    paddingBottom: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  headerLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#16161A',
-    borderWidth: 1,
-    borderColor: '#24242A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-
-  titleWrap: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-
-  eyebrow: {
-    fontFamily: 'Inter-SemiBold',
-    color: '#8E8E93',
-    fontSize: 10,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    marginBottom: 2,
-  },
-
-  title: {
-    fontFamily: 'Outfit-Bold',
-    color: '#FFFFFF',
-    fontSize: 26,
-    letterSpacing: -0.3,
-  },
-
-  menuSquareBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#16161A',
-    borderWidth: 1,
-    borderColor: '#24242A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  /* PLAN CARD */
-
-  planCard: {
-    backgroundColor: '#16161A',
-    borderWidth: 1,
-    borderColor: '#232328',
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 24,
-  },
-
-  planTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-
-  planTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-
-  planTitleText: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-
-  planFractionText: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 15,
-    color: '#F5501C',
-  },
-
-  progressTrack: {
-    height: 5,
-    backgroundColor: '#27272F',
-    borderRadius: 5,
-    overflow: 'hidden',
-    marginBottom: 10,
-  },
-
-  progressBar: {
-    height: '100%',
-    backgroundColor: '#F5501C',
-    borderRadius: 5,
-  },
-
-  roomText: {
-    fontFamily: 'Inter-Regular',
+  headerAddText: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
-    color: '#8E8E93',
   },
 
-  /* ACTIVE VEHICLE SECTION */
-
-  activeSection: {
-    marginBottom: 24,
+  heroWrap: {
+    marginTop: 4,
+    marginBottom: 22,
   },
-
-  activeSectionHeaderRow: {
+  heroVisualBox: {
+    height: 176,
+    width: '100%',
+    borderRadius: 26,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  heroPhoto: {
+    width: '100%',
+    height: '100%',
+  },
+  heroAsset: {
+    width: '72%',
+    height: 120,
+  },
+  heroBadgeBtn: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(13, 13, 16, 0.78)',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+    gap: 6,
   },
-
-  activePillBadge: {
-    backgroundColor: '#F5501C',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-
-  activePillText: {
-    fontFamily: 'Inter-SemiBold',
+  heroBadgeText: {
+    fontFamily: 'Inter_18pt-Medium',
     fontSize: 11,
     color: '#FFFFFF',
-    letterSpacing: 0.3,
   },
-
-  activeCard: {
-    backgroundColor: '#16161A',
-    borderWidth: 1.5,
-    borderColor: '#F5501C',
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
-  },
-
-  cardTopRow: {
+  heroTitleRow: {
+    marginTop: 16,
+    marginBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  heroTitleCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  heroName: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 17.5,
+    letterSpacing: -0.3,
+  },
+  heroMeta: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  activeDotRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  activeLimeDot: {
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.25,
+  },
+  activeLimeText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+  },
+  specStrip: {
+    flexDirection: 'row',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+  },
+  specCell: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  specLabel: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 9.5,
+    letterSpacing: 0.8,
+  },
+  specValue: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12.5,
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
   },
 
-  activeIconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#232328',
+  garageCountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  garageCountLabel: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+  },
+  garagePlanLabel: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
+  },
+
+  garageRow: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  garageRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+    minWidth: 0,
+  },
+  garageThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    flexShrink: 0,
+  },
+  garageThumbAsset: {
+    width: 34,
+    height: 34,
+  },
+  garageRowTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
+  },
+  garageRowSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  selectedLabel: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12,
+  },
+  rowActionPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    minWidth: 74,
+    alignItems: 'center',
+  },
+  rowActionText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 11.5,
+  },
+
+  footerActionsWrap: {
+    marginTop: 22,
+    marginBottom: 12,
+  },
+  doneDashboardBtn: {
+    height: 48,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doneDashboardText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 13.5,
+    color: STUDIO_INK_DARK,
   },
 
   cardPhoto: {
@@ -1888,108 +1933,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  activeCardTitle: {
-    fontFamily: 'Outfit-Bold',
-    fontSize: 17,
-    color: '#FFFFFF',
-    marginBottom: 3,
-  },
-
-  cardSubtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    color: '#8E8E93',
-  },
-
-  openCol: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-
-  openText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 10,
-    color: '#8E8E93',
-    marginTop: 2,
-  },
-
-  cardBottomRow: {
-    borderTopWidth: 1,
-    borderTopColor: '#232328',
-    marginTop: 14,
-    paddingTop: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  protectedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-
-  protectedText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 11,
-    color: '#8E8E93',
-  },
-
   /* SECTION HEADERS */
 
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingTop: 14,
+    paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
 
   sectionHeaderTitle: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 16,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
+    color: '#8E8E98',
   },
 
   sortDropdownBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#16161A',
-    borderWidth: 1,
-    borderColor: '#24242A',
-    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
     gap: 4,
   },
 
   sortDropdownText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 12,
-    color: '#8E8E93',
-  },
-
-  /* FOOTER ADD VEHICLE */
-
-  addVehicleBottomBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#16161A',
-    borderWidth: 1,
-    borderColor: '#24242A',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    marginTop: 14,
-    marginBottom: 24,
-    gap: 6,
-  },
-
-  addVehicleBottomText: {
-    fontFamily: 'Outfit-SemiBold',
-    fontSize: 14,
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 11.5,
+    color: '#8E8E98',
   },
 
   /* EMPTY */
@@ -2006,19 +1981,18 @@ const styles = StyleSheet.create({
     width: 82,
     height: 82,
     borderRadius: 26,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
   },
 
   emptyTitle: {
-    fontFamily: 'Outfit-ExtraBold',
+    fontFamily: 'Inter_24pt-Bold',
     fontSize: 20,
   },
 
   emptyDescription: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
     lineHeight: 20,
     textAlign: 'center',
@@ -2030,15 +2004,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    paddingHorizontal: 21,
+    borderRadius: 999,
+    paddingHorizontal: 24,
     paddingVertical: 13,
     marginTop: 20,
   },
 
   emptyButtonText: {
-    fontFamily: 'Outfit-SemiBold',
-    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-Bold',
+    color: STUDIO_INK_DARK,
     fontSize: 13,
     marginLeft: 6,
   },

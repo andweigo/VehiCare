@@ -65,7 +65,7 @@ const SubscriptionManagementCard = ({
     <TouchableOpacity
       activeOpacity={0.85}
       onPress={onPress}
-      style={[styles.actionRow, { borderColor: theme.border }]}
+      style={[styles.actionRow, { backgroundColor: theme.surfaceAlt }]}
     >
       <View style={styles.actionLeft}>
         <Icon name={icon} size={18} color={theme.text} />
@@ -79,7 +79,7 @@ const SubscriptionManagementCard = ({
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.surface, borderColor: theme.border },
+        { backgroundColor: theme.surface },
       ]}
     >
       <View style={styles.headerRow}>
@@ -191,7 +191,6 @@ const SubscriptionManagementCard = ({
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
     borderRadius: 22,
     padding: 18,
     marginBottom: 20,
@@ -213,7 +212,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
     letterSpacing: -0.2,
   },
@@ -236,7 +235,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   premiumTitle: {
-    fontFamily: 'Outfit-Bold',
+    fontFamily: 'Inter_18pt-Bold',
     fontSize: 16,
     marginLeft: 8,
   },
@@ -254,7 +253,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingVertical: 12,
   },
   infoLeft: {
@@ -267,11 +266,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   infoLabel: {
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 13,
   },
   infoValue: {
-    fontFamily: 'Inter-Regular',
+    fontFamily: 'Inter_18pt-Regular',
     fontSize: 13,
     flexShrink: 1,
     textAlign: 'right',
@@ -283,7 +282,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderWidth: 1,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 14,
