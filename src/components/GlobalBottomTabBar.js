@@ -267,7 +267,6 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
   const isCompactWidth = viewportWidth < 360;
   const activeIconColor = theme.accent || BRAND;
   const dockBg = isDark ? 'rgba(23, 23, 29, 0.96)' : 'rgba(255, 255, 255, 0.97)';
-  const activeTabBg = isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(16, 16, 20, 0.075)';
   const inactiveIconColor = isDark ? '#8E8E98' : '#6B6B76';
   const bottomOffset = Math.max(14, (insets?.bottom || 0) + 8);
   const horizontalInset = isCompactWidth ? 10 : 16;
@@ -357,28 +356,12 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
                   accessibilityState={{ selected: isActive }}
                   accessibilityLabel={tab.label}
                 >
-                  <View
-                    style={[
-                      styles.tabBtn,
-                      isActive && { backgroundColor: activeTabBg },
-                    ]}
-                  >
-                    <View style={styles.iconStack}>
-                      <Icon
-                        name={tab.icon}
-                        size={isCompactWidth ? 20 : 22}
-                        color={isActive ? activeIconColor : inactiveIconColor}
-                      />
-                      <View
-                        style={[
-                          styles.activeIndicatorBar,
-                          {
-                            backgroundColor: isActive ? activeIconColor : 'transparent',
-                            opacity: isActive ? 1 : 0,
-                          },
-                        ]}
-                      />
-                    </View>
+                  <View style={styles.tabBtn}>
+                    <Icon
+                      name={tab.icon}
+                      size={isCompactWidth ? 22 : 24}
+                      color={isActive ? activeIconColor : inactiveIconColor}
+                    />
                     {tab.key === 'Notifications' && unread > 0 ? (
                       <View style={[styles.unreadDot, { backgroundColor: activeIconColor }]} />
                     ) : null}
@@ -448,20 +431,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
-  iconStack: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingTop: 2,
-  },
-  activeIndicatorBar: {
-    width: 14,
-    height: 3,
-    borderRadius: 999,
-  },
   unreadDot: {
     position: 'absolute',
-    top: 8,
+    top: 9,
     right: 10,
     width: 7,
     height: 7,
