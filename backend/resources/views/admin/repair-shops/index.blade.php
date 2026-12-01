@@ -90,11 +90,7 @@
                 </table>
             </div>
 
-            @if(method_exists($shops, 'hasPages') && $shops->hasPages())
-                <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
-                    {{ $shops->links() }}
-                </div>
-            @endif
+            <x-admin-pagination :paginator="$shops" :insideCard="true" />
         </div>
 
     </div>

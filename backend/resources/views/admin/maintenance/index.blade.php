@@ -98,11 +98,7 @@
                         </tbody>
                     </table>
                 </div>
-                @if($maintenanceItems->hasPages())
-                    <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
-                        {{ $maintenanceItems->links() }}
-                    </div>
-                @endif
+                <x-admin-pagination :paginator="$maintenanceItems" :insideCard="true" />
             @else
                 <div class="py-12 text-center text-xs" style="color: var(--vc-ink-muted);">
                     No maintenance logs found.

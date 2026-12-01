@@ -79,7 +79,7 @@ class UserController extends Controller
             }
         }
 
-        $users = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
+        $users = $query->orderByDesc('created_at')->paginate(10)->withQueryString();
 
         return view('admin.users.index', compact('users'));
     }

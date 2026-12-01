@@ -19,7 +19,8 @@ class AnnouncementAdminController extends Controller
         $announcements = Announcement::with('createdBy:id,name')
             ->withCount('recipients')
             ->latest()
-            ->paginate(20);
+            ->paginate(5)
+            ->withQueryString();
         $activeUsers = User::query()
             ->where('is_active', true)
             ->orderBy('name')

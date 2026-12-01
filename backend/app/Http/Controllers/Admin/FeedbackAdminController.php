@@ -21,7 +21,7 @@ class FeedbackAdminController extends Controller
             $query->where('category', $request->input('category'));
         }
 
-        $feedback = $query->latest()->paginate(20)->withQueryString();
+        $feedback = $query->latest()->paginate(10)->withQueryString();
 
         return view('admin.feedback.index', compact('feedback'));
     }

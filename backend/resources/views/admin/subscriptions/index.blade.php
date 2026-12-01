@@ -145,11 +145,7 @@
                 </table>
             </div>
 
-            @if(method_exists($payments, 'hasPages') && $payments->hasPages())
-                <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
-                    {{ $payments->links() }}
-                </div>
-            @endif
+            <x-admin-pagination :paginator="$payments" :insideCard="true" />
         </div>
 
     </div>
@@ -233,7 +229,9 @@
             if (isModalOpen) return;
 
             try {
-                const response = await fetch('/admin/subscriptions?tab=' + currentTab, {
+                const params = new URLSearchParams(window.location.search);
+                params.set('tab', currentTab);
+                const response = await fetch('/admin/subscriptions?' + params.toString(), {
                     headers: { 'Accept': 'application/json', 'X-Live-Poll': 'true' }
                 });
                 if (!response.ok) return;

@@ -32,7 +32,7 @@ class DiagnosticsAdminController extends Controller
             });
         }
 
-        $diagnostics = $query->latest()->paginate(15);
+        $diagnostics = $query->latest()->paginate(10)->withQueryString();
         $totalCount = Diagnostic::count();
 
         return view('admin.diagnostics.index', compact('diagnostics', 'totalCount'));

@@ -55,7 +55,7 @@ class MaintenanceAdminController extends Controller
             $query->where('severity', strtoupper($request->severity));
         }
 
-        $maintenanceItems = $query->paginate(15);
+        $maintenanceItems = $query->paginate(10)->withQueryString();
 
         return view('admin.maintenance.index', compact(
             'totalUsers',

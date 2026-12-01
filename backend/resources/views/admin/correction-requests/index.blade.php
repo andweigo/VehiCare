@@ -46,5 +46,7 @@
                 </tbody>
             </table>
         </div>
+
+        <x-admin-pagination :paginator="$requests" :insideCard="true" />
     </div>
 </x-admin-layout>

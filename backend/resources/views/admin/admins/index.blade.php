@@ -58,11 +58,7 @@
                 </table>
             </div>
 
-            @if($admins->hasPages())
-                <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
-                    {{ $admins->links() }}
-                </div>
-            @endif
+            <x-admin-pagination :paginator="$admins" :insideCard="true" />
         </div>
 
     </div>

@@ -19,7 +19,7 @@ class AdminAuditController extends Controller
             $query->where('subject_type', $request->input('subject_type'));
         }
 
-        $audits = $query->latest('created_at')->paginate(25)->withQueryString();
+        $audits = $query->latest('created_at')->paginate(10)->withQueryString();
         $actions = AdminActionAudit::query()->distinct()->orderBy('action')->pluck('action');
 
         return view('admin.audit.index', compact('audits', 'actions'));

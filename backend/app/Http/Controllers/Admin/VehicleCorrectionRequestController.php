@@ -16,7 +16,8 @@ class VehicleCorrectionRequestController extends Controller
     {
         $requests = VehicleCorrectionRequest::with(['user', 'vehicle.vehicleType', 'vehicle.vehicleBrand', 'vehicle.vehicleModel', 'vehicle.vehicleYear', 'approver'])
             ->latest('submitted_at')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         return view('admin.correction-requests.index', compact('requests'));
     }

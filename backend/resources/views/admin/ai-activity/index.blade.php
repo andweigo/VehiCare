@@ -82,11 +82,7 @@
                 </table>
             </div>
 
-            @if(method_exists($recentFailures, 'hasPages') && $recentFailures->hasPages())
-                <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
-                    {{ $recentFailures->links() }}
-                </div>
-            @endif
+            <x-admin-pagination :paginator="$recentFailures" :insideCard="true" />
         </section>
 
     </div>

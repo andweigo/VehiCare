@@ -22,7 +22,8 @@ class RepairAssistanceAdminController extends Controller
                     ->orWhereJsonLength('repair_guidance', '>', 0);
             })
             ->latest()
-            ->paginate(15);
+            ->paginate(10)
+            ->withQueryString();
 
         return view('admin.repair-assistance.index', compact('assistanceItems'));
     }

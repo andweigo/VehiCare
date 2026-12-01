@@ -22,7 +22,8 @@ class AdminNotificationController extends Controller
         $notifications = $request->user()->notifications()
             ->where('data->kind', 'admin_activity')
             ->latest()
-            ->paginate(20);
+            ->paginate(10)
+            ->withQueryString();
 
         return view('admin.notifications.index', compact('notifications'));
     }

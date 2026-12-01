@@ -107,11 +107,7 @@
                 </table>
             </div>
 
-            @if($vehicles->hasPages())
-                <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
-                    {{ $vehicles->links() }}
-                </div>
-            @endif
+            <x-admin-pagination :paginator="$vehicles" :insideCard="true" />
         </div>
 
     </div>

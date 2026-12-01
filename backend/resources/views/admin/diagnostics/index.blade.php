@@ -104,11 +104,7 @@
                 </table>
             </div>
 
-            @if(method_exists($diagnostics, 'hasPages') && $diagnostics->hasPages())
-                <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
-                    {{ $diagnostics->links() }}
-                </div>
-            @endif
+            <x-admin-pagination :paginator="$diagnostics" :insideCard="true" />
         </div>
 
     </div>

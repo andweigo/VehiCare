@@ -16,7 +16,7 @@ class AdminManagementController extends Controller
     {
         $admins = User::where('role', User::ROLE_ADMIN)
             ->orderByDesc('created_at')
-            ->paginate(20)
+            ->paginate(10)
             ->withQueryString();
 
         return view('admin.admins.index', compact('admins'));

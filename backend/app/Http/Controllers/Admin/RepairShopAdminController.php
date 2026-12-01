@@ -54,7 +54,7 @@ class RepairShopAdminController extends Controller
             }
         }
 
-        $shops = $query->orderBy('name', 'asc')->paginate(15);
+        $shops = $query->orderBy('name', 'asc')->paginate(10)->withQueryString();
 
         return view('admin.repair-shops.index', compact('shops'));
     }

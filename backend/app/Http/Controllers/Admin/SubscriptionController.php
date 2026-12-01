@@ -38,7 +38,7 @@ class SubscriptionController extends Controller
             $paymentsQuery->where('status', Payment::STATUS_REJECTED);
         }
 
-        $payments = $paymentsQuery->paginate(20)->withQueryString();
+        $payments = $paymentsQuery->paginate(10)->withQueryString();
 
         $stats = [
             'total_payments' => Payment::count(),

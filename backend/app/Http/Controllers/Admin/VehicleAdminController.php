@@ -64,7 +64,7 @@ class VehicleAdminController extends Controller
             }
         }
 
-        $vehicles = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
+        $vehicles = $query->orderByDesc('created_at')->paginate(10)->withQueryString();
         $vehicleTypes = VehicleType::select('id', 'name')->get();
         $vehicleBrands = VehicleBrand::select('id', 'name')->get();
 

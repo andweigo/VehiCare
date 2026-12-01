@@ -22,7 +22,7 @@ class ServiceReferralAdminController extends Controller
             $query->where('status', $request->status);
         }
 
-        $referrals = $query->latest()->paginate(15);
+        $referrals = $query->latest()->paginate(10)->withQueryString();
 
         return view('admin.service-referrals.index', compact('referrals'));
     }
