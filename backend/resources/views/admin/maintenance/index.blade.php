@@ -1,149 +1,111 @@
 <x-admin-layout>
-    <x-slot name="header">Maintenance Analytics</x-slot>
-    <x-slot name="description">Real-time system-wide maintenance logs & vehicle health metrics across all user accounts</x-slot>
+    <x-slot name="header">Maintenance</x-slot>
 
     <div class="space-y-6">
 
-        <!-- Stat Cards Grid with Real Aggregated Metrics -->
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="rounded-xl border border-[#222222] bg-[#111111] p-4">
-                <p class="text-[10px] font-heading font-bold uppercase tracking-wider text-[#A1A1AA]">Registered User Accounts</p>
-                <p class="mt-2 text-2xl font-heading font-extrabold text-white">{{ number_format($totalUsers) }}</p>
-                <p class="text-[10px] text-[#666666] mt-1">Total active member profiles</p>
+        <!-- Open Key Metrics Strip -->
+        <section class="vc-surface grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x overflow-hidden" style="border-color: var(--vc-border);">
+            <div class="p-5" style="border-color: var(--vc-border);">
+                <p class="text-xs font-medium" style="color: var(--vc-ink-muted);">Total fleet</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums" style="color: var(--vc-ink);">{{ number_format($totalVehicles) }}</p>
+            </div>
+            <div class="p-5 border-l lg:border-l-0" style="border-color: var(--vc-border);">
+                <p class="text-xs font-medium" style="color: var(--vc-ink-muted);">Needs attention</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums" style="color: var(--vc-accent-ink);">{{ number_format($vehiclesNeedingAttention) }}</p>
+            </div>
+            <div class="p-5" style="border-color: var(--vc-border);">
+                <p class="text-xs font-medium" style="color: var(--vc-ink-muted);">Maintenance logs</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums" style="color: var(--vc-ink);">{{ number_format($totalDiagnostics) }}</p>
+            </div>
+            <div class="p-5 border-l lg:border-l-0" style="border-color: var(--vc-border);">
+                <p class="text-xs font-medium" style="color: var(--vc-ink-muted);">Shop advised</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums" style="color: var(--vc-ink);">{{ number_format($proHelpCount) }}</p>
+            </div>
+        </section>
+
+        <!-- Quiet Inline Severity Summary + Filter Row -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-4 text-xs">
+                <span class="vc-dot" style="color: var(--vc-success);">Low {{ number_format($lowCount) }}</span>
+                <span class="vc-dot" style="color: var(--vc-warning);">Moderate {{ number_format($moderateCount) }}</span>
+                <span class="vc-dot" style="color: var(--vc-accent-ink);">High {{ number_format($highCount) }}</span>
+                <span class="vc-dot" style="color: var(--vc-danger);">Critical {{ number_format($criticalCount) }}</span>
             </div>
 
-            <div class="rounded-xl border border-[#222222] bg-[#111111] p-4">
-                <p class="text-[10px] font-heading font-bold uppercase tracking-wider text-[#A1A1AA]">Total Registered Fleet</p>
-                <p class="mt-2 text-2xl font-heading font-extrabold text-[#32D583]">{{ number_format($totalVehicles) }}</p>
-                <p class="text-[10px] text-[#666666] mt-1">Vehicles tracked across all users</p>
-            </div>
-
-            <div class="rounded-xl border border-[#222222] bg-[#111111] p-4">
-                <p class="text-[10px] font-heading font-bold uppercase tracking-wider text-[#A1A1AA]">Vehicles Needing Attention</p>
-                <p class="mt-2 text-2xl font-heading font-extrabold text-[#F63B05]">{{ number_format($vehiclesNeedingAttention) }}</p>
-                <p class="text-[10px] text-[#666666] mt-1">High or Critical diagnostic flags</p>
-            </div>
-
-            <div class="rounded-xl border border-[#222222] bg-[#111111] p-4">
-                <p class="text-[10px] font-heading font-bold uppercase tracking-wider text-[#A1A1AA]">Total Maintenance Logs</p>
-                <p class="mt-2 text-2xl font-heading font-extrabold text-[#38BDF8]">{{ number_format($totalDiagnostics) }}</p>
-                <p class="text-[10px] text-[#666666] mt-1">{{ number_format($proHelpCount) }} recommended shop visits</p>
-            </div>
+            <form method="GET" action="{{ route('admin.maintenance.index') }}" class="flex flex-wrap items-center gap-2">
+                <select name="severity" onchange="this.form.submit()" class="vc-input px-3 py-1.5 text-xs">
+                    <option value="all" {{ request('severity') == 'all' ? 'selected' : '' }}>All severities</option>
+                    <option value="low" {{ request('severity') == 'low' ? 'selected' : '' }}>Low</option>
+                    <option value="moderate" {{ request('severity') == 'moderate' ? 'selected' : '' }}>Moderate</option>
+                    <option value="high" {{ request('severity') == 'high' ? 'selected' : '' }}>High</option>
+                    <option value="critical" {{ request('severity') == 'critical' ? 'selected' : '' }}>Critical</option>
+                </select>
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search user or symptoms..." class="vc-input px-3 py-1.5 text-xs">
+                <button type="submit" class="vc-btn-primary px-3.5 py-1.5 text-xs cursor-pointer">Filter</button>
+            </form>
         </div>
 
-        <!-- Severity Distribution Breakdown -->
-        <div class="rounded-xl border border-[#222222] bg-[#111111] p-5 space-y-4">
-            <h2 class="text-sm font-heading font-bold text-white uppercase tracking-wider">System-Wide Health Severity Distribution</h2>
-            <div class="grid gap-3 sm:grid-cols-4">
-                <div class="p-3 rounded-lg bg-[#181818] border border-[#222222]">
-                    <span class="text-[10px] font-heading font-bold text-[#32D583] uppercase">Healthy (Low Severity)</span>
-                    <p class="text-xl font-heading font-bold text-white mt-1">{{ number_format($lowCount) }}</p>
-                </div>
-                <div class="p-3 rounded-lg bg-[#181818] border border-[#222222]">
-                    <span class="text-[10px] font-heading font-bold text-[#F59E0B] uppercase">Moderate Severity</span>
-                    <p class="text-xl font-heading font-bold text-white mt-1">{{ number_format($moderateCount) }}</p>
-                </div>
-                <div class="p-3 rounded-lg bg-[#181818] border border-[#222222]">
-                    <span class="text-[10px] font-heading font-bold text-[#F63B05] uppercase">High Severity</span>
-                    <p class="text-xl font-heading font-bold text-white mt-1">{{ number_format($highCount) }}</p>
-                </div>
-                <div class="p-3 rounded-lg bg-[#181818] border border-[#222222]">
-                    <span class="text-[10px] font-heading font-bold text-[#EF4444] uppercase">Critical Severity</span>
-                    <p class="text-xl font-heading font-bold text-white mt-1">{{ number_format($criticalCount) }}</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Real Maintenance & Diagnostic Records Table -->
-        <div class="rounded-xl border border-[#222222] bg-[#111111] p-5 space-y-4">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h2 class="text-sm font-heading font-bold text-white uppercase tracking-wider">All User Maintenance & Diagnostic Logs</h2>
-                    <p class="text-[11px] text-[#A1A1AA]">Real-time records from all user accounts</p>
-                </div>
-                <form method="GET" action="{{ route('admin.maintenance.index') }}" class="flex items-center gap-2">
-                    <select name="severity" onchange="this.form.submit()" class="rounded-lg border border-[#222222] bg-[#181818] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#F63B05]">
-                        <option value="all" {{ request('severity') == 'all' ? 'selected' : '' }}>All Severities</option>
-                        <option value="low" {{ request('severity') == 'low' ? 'selected' : '' }}>Low</option>
-                        <option value="moderate" {{ request('severity') == 'moderate' ? 'selected' : '' }}>Moderate</option>
-                        <option value="high" {{ request('severity') == 'high' ? 'selected' : '' }}>High</option>
-                        <option value="critical" {{ request('severity') == 'critical' ? 'selected' : '' }}>Critical</option>
-                    </select>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Search user, symptoms..." class="rounded-lg border border-[#222222] bg-[#181818] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#F63B05]">
-                    <button type="submit" class="rounded-lg bg-[#F63B05] px-3 py-1.5 text-xs font-heading font-bold text-white">Filter</button>
-                </form>
-            </div>
-
+        <!-- Maintenance Table -->
+        <div class="vc-surface overflow-hidden">
             @if($maintenanceItems->count() > 0)
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs text-[#A1A1AA]">
-                        <thead class="border-b border-[#222222] bg-[#181818] text-[10px] uppercase font-heading font-bold text-white">
+                    <table class="vc-table">
+                        <thead>
                             <tr>
-                                <th class="p-3">User Account</th>
-                                <th class="p-3">Vehicle</th>
-                                <th class="p-3">Summary / Symptoms</th>
-                                <th class="p-3">Severity</th>
-                                <th class="p-3">Pro Help?</th>
-                                <th class="p-3">Date</th>
+                                <th>User</th>
+                                <th>Vehicle</th>
+                                <th>Summary</th>
+                                <th>Severity</th>
+                                <th>Recommendation</th>
+                                <th>Date</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-[#222222]">
+                        <tbody>
                             @foreach($maintenanceItems as $item)
-                                <tr class="hover:bg-[#181818]/60 transition-colors">
-                                    <td class="p-3 font-medium text-white">
-                                        {{ $item->user->name ?? 'Guest User' }}
-                                        <div class="text-[10px] text-[#666666]">{{ $item->user->email ?? 'N/A' }}</div>
+                                @php
+                                    $sev = strtoupper($item->severity ?? 'LOW');
+                                    $sevColor = match($sev) {
+                                        'CRITICAL' => 'var(--vc-danger)',
+                                        'HIGH' => 'var(--vc-accent-ink)',
+                                        'MODERATE' => 'var(--vc-warning)',
+                                        default => 'var(--vc-success)',
+                                    };
+                                @endphp
+                                <tr>
+                                    <td>
+                                        <p class="font-semibold" style="color: var(--vc-ink);">{{ $item->user->name ?? 'Guest' }}</p>
+                                        <p class="text-[11px]" style="color: var(--vc-ink-muted);">{{ $item->user->email ?? '—' }}</p>
                                     </td>
-                                    <td class="p-3 text-white">
+                                    <td class="whitespace-nowrap" style="color: var(--vc-ink);">
                                         {{ $item->vehicle->vehicleBrand->name ?? $item->vehicle->custom_brand ?? 'Vehicle' }}
                                         {{ $item->vehicle->vehicleModel->name ?? $item->vehicle->custom_model ?? '' }}
                                     </td>
-                                    <td class="p-3 text-[#A1A1AA] max-w-xs truncate">
-                                        <div class="font-semibold text-white">{{ $item->summary ?: 'Diagnostic Log' }}</div>
-                                        <div class="text-[10px] text-[#666666] truncate">{{ $item->symptoms ?: 'N/A' }}</div>
+                                    <td class="max-w-xs truncate">
+                                        <p class="font-medium truncate" style="color: var(--vc-ink);">{{ $item->summary ?: 'Diagnostic log' }}</p>
+                                        <p class="text-[11px] truncate" style="color: var(--vc-ink-muted);">{{ $item->symptoms ?: '—' }}</p>
                                     </td>
-                                    <td class="p-3">
-                                        @switch(strtoupper($item->severity))
-                                            @case('CRITICAL')
-                                                <span class="rounded bg-[#EF4444]/20 px-2 py-0.5 text-[10px] font-bold text-[#EF4444]">CRITICAL</span>
-                                                @break
-                                            @case('HIGH')
-                                                <span class="rounded bg-[#F63B05]/20 px-2 py-0.5 text-[10px] font-bold text-[#F63B05]">HIGH</span>
-                                                @break
-                                            @case('MODERATE')
-                                                <span class="rounded bg-[#F59E0B]/20 px-2 py-0.5 text-[10px] font-bold text-[#F59E0B]">MODERATE</span>
-                                                @break
-                                            @default
-                                                <span class="rounded bg-[#32D583]/20 px-2 py-0.5 text-[10px] font-bold text-[#32D583]">LOW</span>
-                                        @endswitch
+                                    <td class="whitespace-nowrap">
+                                        <span class="vc-dot" style="color: {{ $sevColor }};">{{ ucfirst(strtolower($sev)) }}</span>
                                     </td>
-                                    <td class="p-3">
-                                        @if($item->professional_help_recommended)
-                                            <span class="text-[#F63B05] font-bold">Yes (Shop Advised)</span>
-                                        @else
-                                            <span class="text-[#32D583]">Self Maintenance</span>
-                                        @endif
+                                    <td class="whitespace-nowrap text-xs" style="color: {{ $item->professional_help_recommended ? 'var(--vc-accent-ink)' : 'var(--vc-ink-soft)' }};">
+                                        {{ $item->professional_help_recommended ? 'Shop advised' : 'Self check' }}
                                     </td>
-                                    <td class="p-3 text-[10px] text-[#666666]">
-                                        {{ $item->created_at ? $item->created_at->timezone(config('app.admin_timezone'))->format('M d, Y h:i A') : 'N/A' }}
+                                    <td class="text-xs whitespace-nowrap" style="color: var(--vc-ink-muted);">
+                                        {{ $item->created_at ? $item->created_at->timezone(config('app.admin_timezone'))->format('M d, Y') : '—' }}
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
-                <div class="mt-4">
-                    {{ $maintenanceItems->links() }}
-                </div>
-            @else
-                <div class="rounded-xl border border-[#222222] bg-[#181818]/40 p-10 text-center space-y-3">
-                    <div class="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#181818] text-[#F63B05]">
-                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                        </svg>
+                @if($maintenanceItems->hasPages())
+                    <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
+                        {{ $maintenanceItems->links() }}
                     </div>
-                    <h3 class="text-sm font-heading font-bold text-white">No maintenance or diagnostic records found</h3>
-                    <p class="text-xs text-[#A1A1AA]">Maintenance logs submitted by users will display here automatically.</p>
+                @endif
+            @else
+                <div class="py-12 text-center text-xs" style="color: var(--vc-ink-muted);">
+                    No maintenance logs found.
                 </div>
             @endif
         </div>

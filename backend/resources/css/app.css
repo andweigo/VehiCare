@@ -7,51 +7,46 @@
 
 @theme {
     --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-heading: 'Plus Jakarta Sans', 'Syne', sans-serif;
+    --font-heading: 'Plus Jakarta Sans', sans-serif;
     --font-display: 'Syne', 'Plus Jakarta Sans', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* ==========================================================================
-   VEHICARE STUDIO ADMIN — Cohesive Light & Dark Design System
-   Aligned with VehiCare Mobile App & VehiCare Editorial Website
+   VEHICARE MINIMALIST STUDIO ADMIN — Light & Dark
+   Calm, open, low-noise UI aligned with VehiCare Mobile & Website
    ========================================================================== */
 
 :root,
 html[data-theme="light"] {
     color-scheme: light;
-    --vc-canvas: #F4F4F0;
+    --vc-canvas: #F5F5F2;
     --vc-surface: #FFFFFF;
-    --vc-surface-alt: #F1F1EC;
-    --vc-surface-elevated: #ECECE6;
-    --vc-sidebar: #FFFFFF;
-    --vc-header: rgba(255, 255, 255, 0.86);
-    --vc-hover: rgba(16, 16, 20, 0.045);
-    --vc-border: #E5E5DF;
-    --vc-border-strong: #D2D2C9;
-    --vc-ink: #101014;
-    --vc-ink-soft: #4B4B52;
-    --vc-ink-muted: #76767E;
+    --vc-surface-alt: #F0F0EC;
+    --vc-sidebar: #F5F5F2;
+    --vc-header: rgba(245, 245, 242, 0.88);
+    --vc-hover: rgba(16, 16, 20, 0.035);
+    --vc-border: rgba(16, 16, 20, 0.08);
+    --vc-border-strong: rgba(16, 16, 20, 0.15);
+    --vc-ink: #111114;
+    --vc-ink-soft: #52525B;
+    --vc-ink-muted: #84848E;
     --vc-accent: #FF5D2E;
-    --vc-accent-ink: #DF4415;
+    --vc-accent-ink: #E04514;
     --vc-accent-hover: #E54B1F;
-    --vc-accent-soft: rgba(255, 93, 46, 0.11);
-    --vc-accent-border: rgba(255, 93, 46, 0.28);
+    --vc-accent-soft: rgba(255, 93, 46, 0.09);
+    --vc-accent-border: rgba(255, 93, 46, 0.24);
     --vc-on-accent: #FFFFFF;
-    --vc-lime: #B6E63A;
-    --vc-lime-ink: #15803D;
     --vc-success: #16A34A;
-    --vc-success-soft: rgba(22, 163, 74, 0.10);
+    --vc-success-soft: rgba(22, 163, 74, 0.09);
     --vc-warning: #B45309;
-    --vc-warning-soft: rgba(217, 119, 6, 0.11);
+    --vc-warning-soft: rgba(217, 119, 6, 0.09);
     --vc-danger: #DC2626;
-    --vc-danger-soft: rgba(220, 38, 38, 0.10);
+    --vc-danger-soft: rgba(220, 38, 38, 0.08);
     --vc-info: #0369A1;
-    --vc-info-soft: rgba(14, 165, 198, 0.11);
-    --vc-shadow-sm: 0 1px 2px rgba(16, 16, 20, 0.04), 0 4px 14px -8px rgba(16, 16, 20, 0.08);
-    --vc-shadow-md: 0 14px 36px -18px rgba(16, 16, 20, 0.16);
-    --vc-chart-grid: rgba(16, 16, 20, 0.06);
-    --vc-chart-tick: #6B6B74;
+    --vc-info-soft: rgba(14, 165, 198, 0.09);
+    --vc-chart-grid: rgba(16, 16, 20, 0.055);
+    --vc-chart-tick: #787882;
     --vc-tooltip-bg: #16161B;
     --vc-tooltip-border: rgba(255, 255, 255, 0.10);
 }
@@ -59,39 +54,34 @@ html[data-theme="light"] {
 html[data-theme="dark"] {
     color-scheme: dark;
     --vc-canvas: #0D0D10;
-    --vc-surface: #16161B;
-    --vc-surface-alt: #1E1E25;
-    --vc-surface-elevated: #24242D;
-    --vc-sidebar: #121217;
-    --vc-header: rgba(18, 18, 23, 0.84);
-    --vc-hover: rgba(255, 255, 255, 0.048);
-    --vc-border: rgba(255, 255, 255, 0.08);
-    --vc-border-strong: rgba(255, 255, 255, 0.15);
-    --vc-ink: #F5F5F7;
-    --vc-ink-soft: #A0A0AC;
-    --vc-ink-muted: #6E6E7A;
+    --vc-surface: #15151A;
+    --vc-surface-alt: #1C1C23;
+    --vc-sidebar: #0D0D10;
+    --vc-header: rgba(13, 13, 16, 0.86);
+    --vc-hover: rgba(255, 255, 255, 0.04);
+    --vc-border: rgba(255, 255, 255, 0.075);
+    --vc-border-strong: rgba(255, 255, 255, 0.14);
+    --vc-ink: #F4F4F6;
+    --vc-ink-soft: #9C9CA8;
+    --vc-ink-muted: #6A6A76;
     --vc-accent: #FF5D2E;
-    --vc-accent-ink: #FF6B3F;
+    --vc-accent-ink: #FF6E42;
     --vc-accent-hover: #E54B1F;
-    --vc-accent-soft: rgba(255, 93, 46, 0.14);
-    --vc-accent-border: rgba(255, 93, 46, 0.30);
+    --vc-accent-soft: rgba(255, 93, 46, 0.12);
+    --vc-accent-border: rgba(255, 93, 46, 0.26);
     --vc-on-accent: #FFFFFF;
-    --vc-lime: #C8F550;
-    --vc-lime-ink: #C8F550;
     --vc-success: #32D583;
-    --vc-success-soft: rgba(50, 213, 131, 0.12);
+    --vc-success-soft: rgba(50, 213, 131, 0.10);
     --vc-warning: #F5B942;
-    --vc-warning-soft: rgba(245, 185, 66, 0.12);
+    --vc-warning-soft: rgba(245, 185, 66, 0.10);
     --vc-danger: #F87171;
-    --vc-danger-soft: rgba(248, 113, 113, 0.12);
+    --vc-danger-soft: rgba(248, 113, 113, 0.10);
     --vc-info: #67D5E8;
-    --vc-info-soft: rgba(103, 213, 232, 0.12);
-    --vc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
-    --vc-shadow-md: 0 18px 42px -18px rgba(0, 0, 0, 0.65);
-    --vc-chart-grid: rgba(255, 255, 255, 0.06);
-    --vc-chart-tick: #8E8E98;
-    --vc-tooltip-bg: #1E1E25;
-    --vc-tooltip-border: rgba(255, 255, 255, 0.12);
+    --vc-info-soft: rgba(103, 213, 232, 0.10);
+    --vc-chart-grid: rgba(255, 255, 255, 0.055);
+    --vc-chart-tick: #8A8A96;
+    --vc-tooltip-bg: #1C1C23;
+    --vc-tooltip-border: rgba(255, 255, 255, 0.10);
 }
 
 html,
@@ -100,7 +90,7 @@ body {
     background-color: var(--vc-canvas);
     color: var(--vc-ink);
     -webkit-font-smoothing: antialiased;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 h1, h2, h3, h4, h5, h6, .font-heading {
@@ -111,27 +101,18 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
 }
 
-.font-mono,
-.vc-eyebrow {
+.font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.vc-eyebrow {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-    color: var(--vc-ink-muted);
 }
 
 [x-cloak] {
     display: none !important;
 }
 
-/* Custom Studio Scrollbar */
+/* Minimal Scrollbar */
 ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
 }
 ::-webkit-scrollbar-track {
     background: transparent;
@@ -140,89 +121,147 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     background: var(--vc-border-strong);
     border-radius: 9999px;
 }
-::-webkit-scrollbar-thumb:hover {
-    background: var(--vc-ink-muted);
-}
 
-/* Reusable Studio Surfaces & Controls */
-.vc-card {
+/* Minimalist Surfaces & Controls */
+.vc-surface {
     background-color: var(--vc-surface);
     border: 1px solid var(--vc-border);
-    border-radius: 1.25rem;
-    box-shadow: var(--vc-shadow-sm);
-    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, background-color 0.2s ease;
+    border-radius: 1.125rem;
 }
 
-.vc-card-hover:hover {
-    border-color: var(--vc-border-strong);
-}
-
-.vc-subcard {
-    background-color: var(--vc-surface-alt);
+.vc-input {
+    background-color: var(--vc-surface);
     border: 1px solid var(--vc-border);
-    border-radius: 1rem;
+    color: var(--vc-ink);
+    border-radius: 0.75rem;
+    font-size: 0.8125rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vc-input:focus {
+    outline: none;
+    border-color: var(--vc-accent);
+    box-shadow: 0 0 0 3px rgba(255, 93, 46, 0.12);
 }
 
 .vc-btn-primary {
     background-color: var(--vc-accent);
     color: var(--vc-on-accent) !important;
     border-radius: 9999px;
-    font-weight: 700;
-    transition: background-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
-    box-shadow: 0 8px 20px -10px rgba(255, 93, 46, 0.65);
+    font-weight: 600;
+    transition: background-color 0.16s ease, opacity 0.16s ease;
 }
 
 .vc-btn-primary:hover {
     background-color: var(--vc-accent-hover);
-    transform: translateY(-1px);
 }
 
-.vc-btn-secondary {
-    background-color: var(--vc-surface-alt);
-    color: var(--vc-ink);
-    border: 1px solid var(--vc-border);
+.vc-btn-ghost {
+    color: var(--vc-ink-soft);
     border-radius: 9999px;
-    font-weight: 600;
-    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+    font-weight: 500;
+    transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.vc-btn-secondary:hover {
-    border-color: var(--vc-accent);
-    color: var(--vc-accent-ink);
+.vc-btn-ghost:hover {
+    color: var(--vc-ink);
+    background-color: var(--vc-hover);
 }
 
+/* Quiet Dot Status Indicator (Replaces noisy boxed badges) */
+.vc-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.vc-dot::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background-color: currentColor;
+    flex-shrink: 0;
+}
+
+/* Quiet Minimal Sidebar Link — No Pill Box, Color Only When Active */
 .vc-nav-item {
     display: flex;
     align-items: center;
     gap: 0.7rem;
-    border-radius: 0.9rem;
-    padding: 0.58rem 0.8rem;
-    font-size: 0.8rem;
-    font-weight: 600;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.65rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
     color: var(--vc-ink-soft);
-    border: 1px solid transparent;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.vc-nav-item svg {
+    color: var(--vc-ink-muted);
+    transition: color 0.15s ease;
 }
 
 .vc-nav-item:hover {
+    color: var(--vc-ink);
     background-color: var(--vc-hover);
+}
+
+.vc-nav-item:hover svg {
     color: var(--vc-ink);
 }
 
 .vc-nav-item-active {
-    background-color: var(--vc-accent-soft);
-    color: var(--vc-accent-ink) !important;
-    border-color: var(--vc-accent-border);
+    color: var(--vc-ink) !important;
+    font-weight: 700;
 }
 
 .vc-nav-item-active svg {
     color: var(--vc-accent) !important;
 }
 
+/* Minimal Table Styling */
+.vc-table {
+    width: 100%;
+    text-align: left;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.vc-table thead th {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--vc-ink-muted);
+    border-bottom: 1px solid var(--vc-border);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.vc-table tbody td {
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid var(--vc-border);
+    color: var(--vc-ink-soft);
+    vertical-align: middle;
+}
+
+.vc-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.vc-table tbody tr {
+    transition: background-color 0.14s ease;
+}
+
+.vc-table tbody tr:hover {
+    background-color: var(--vc-hover);
+}
+
 /* ==========================================================================
-   GLOBAL SEMANTIC BRIDGE FOR ALL 25 CHILD ADMIN BLADE VIEWS
-   Maps legacy #000000 / #111111 / #181818 / #222222 / #F63B05 utilities
-   onto the live VehiCare Studio Light & Dark tokens with spotless contrast.
+   COMPATIBILITY BRIDGE FOR REMAINING SECONDARY BLADE VIEWS
+   Keeps untouched sub-pages clean, flat, calm, and Light/Dark safe.
    ========================================================================== */
 
 .vc-admin-shell .bg-\[\#000000\] {
@@ -235,12 +274,12 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 
 .vc-admin-shell .bg-\[\#111111\].border,
 .vc-admin-shell .bg-\[\#111111\][class*="rounded-"] {
-    box-shadow: var(--vc-shadow-sm);
-    border-radius: 1.15rem;
+    border-radius: 1.125rem;
 }
 
 .vc-admin-shell .bg-\[\#181818\],
-.vc-admin-shell .bg-\[\#181818\]\/60 {
+.vc-admin-shell .bg-\[\#181818\]\/60,
+.vc-admin-shell .bg-\[\#181818\]\/40 {
     background-color: var(--vc-surface-alt) !important;
 }
 
@@ -248,6 +287,10 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 .vc-admin-shell .hover\:bg-\[\#181818\]\/60:hover,
 .vc-admin-shell .hover\:bg-\[\#222222\]:hover {
     background-color: var(--vc-hover) !important;
+}
+
+.vc-admin-shell .bg-\[\#222222\] {
+    background-color: var(--vc-surface-alt) !important;
 }
 
 .vc-admin-shell .border-\[\#222222\] {
@@ -262,7 +305,6 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     border-color: var(--vc-border) !important;
 }
 
-/* Typography polarity */
 .vc-admin-shell .text-white {
     color: var(--vc-ink) !important;
 }
@@ -284,13 +326,11 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     color: var(--vc-info) !important;
 }
 
-.vc-admin-shell .placeholder-\[\#666666\]::placeholder,
 .vc-admin-shell input::placeholder,
 .vc-admin-shell textarea::placeholder {
     color: var(--vc-ink-muted) !important;
 }
 
-/* Brand Orange Refresh (#F63B05 -> Studio #FF5D2E) */
 .vc-admin-shell .bg-\[\#F63B05\] {
     background-color: var(--vc-accent) !important;
     color: var(--vc-on-accent) !important;
@@ -321,7 +361,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     border-color: var(--vc-accent) !important;
 }
 
-/* Protect white ink on all solid-colored buttons, pills, and hover fills */
+/* Preserve white text on solid buttons */
 .vc-admin-shell .bg-\[\#F63B05\].text-white,
 .vc-admin-shell .bg-emerald-600.text-white,
 .vc-admin-shell .bg-emerald-500.text-white,
@@ -331,8 +371,6 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 .vc-admin-shell .bg-amber-500.text-white,
 .vc-admin-shell .bg-amber-600.text-white,
 .vc-admin-shell .bg-blue-600.text-white,
-.vc-admin-shell .bg-indigo-600.text-white,
-.vc-admin-shell .bg-sky-600.text-white,
 .vc-admin-shell .vc-on-accent {
     color: #FFFFFF !important;
 }
@@ -345,7 +383,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     color: #FFFFFF !important;
 }
 
-/* Light Mode accessible semantic color calibration */
+/* Accessible Semantic Colors in Light Mode */
 html[data-theme="light"] .vc-admin-shell .text-\[\#32D583\],
 html[data-theme="light"] .vc-admin-shell .text-emerald-400,
 html[data-theme="light"] .vc-admin-shell .text-emerald-300,
@@ -371,44 +409,23 @@ html[data-theme="light"] .vc-admin-shell .text-cyan-400 {
     color: #0369A1 !important;
 }
 
-/* Form Input Polish */
-.vc-admin-shell input[type="text"],
-.vc-admin-shell input[type="email"],
-.vc-admin-shell input[type="password"],
-.vc-admin-shell input[type="search"],
-.vc-admin-shell input[type="number"],
-.vc-admin-shell input[type="url"],
-.vc-admin-shell input[type="tel"],
-.vc-admin-shell input[type="date"],
-.vc-admin-shell select,
-.vc-admin-shell textarea {
-    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
-}
-
 .vc-admin-shell input:focus,
 .vc-admin-shell select:focus,
 .vc-admin-shell textarea:focus {
     outline: none;
     border-color: var(--vc-accent) !important;
-    box-shadow: 0 0 0 3px rgba(255, 93, 46, 0.14);
+    box-shadow: 0 0 0 3px rgba(255, 93, 46, 0.12);
 }
 
-/* Table Refinements */
-.vc-admin-shell table thead th {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    letter-spacing: 0.08em;
-    font-size: 0.65rem;
-}
-
-/* MapLibre Popup Theme Alignment */
+/* MapLibre Popup Minimalist Alignment */
 .maplibregl-popup-content {
     background-color: var(--vc-surface) !important;
     color: var(--vc-ink) !important;
     border: 1px solid var(--vc-border) !important;
-    border-radius: 1rem !important;
-    box-shadow: var(--vc-shadow-md) !important;
-    padding: 0.85rem 1rem !important;
+    border-radius: 0.9rem !important;
+    padding: 0.75rem 0.9rem !important;
     font-family: 'Plus Jakarta Sans', sans-serif !important;
+    box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.25) !important;
 }
 .maplibregl-popup-tip {
     border-top-color: var(--vc-surface) !important;
@@ -419,7 +436,7 @@ html[data-theme="light"] .vc-admin-shell .text-cyan-400 {
     padding: 4px 8px !important;
 }
 
-/* Studio Pagination Styling (Light + Dark) */
+/* Minimal Pagination */
 nav[role="navigation"] {
     display: flex;
     align-items: center;
@@ -428,28 +445,27 @@ nav[role="navigation"] {
 }
 nav[role="navigation"] .text-gray-700,
 nav[role="navigation"] .text-gray-500 {
-    color: var(--vc-ink-soft) !important;
+    color: var(--vc-ink-muted) !important;
     font-size: 0.75rem !important;
 }
 nav[role="navigation"] a,
 nav[role="navigation"] span[aria-disabled="true"] span,
 nav[role="navigation"] span[aria-current="page"] span {
-    background-color: var(--vc-surface-alt) !important;
+    background-color: var(--vc-surface) !important;
     border-color: var(--vc-border) !important;
     color: var(--vc-ink) !important;
-    border-radius: 0.65rem !important;
+    border-radius: 0.6rem !important;
     font-size: 0.75rem !important;
-    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    box-shadow: none !important;
 }
 nav[role="navigation"] span[aria-current="page"] span {
     background-color: var(--vc-accent) !important;
     border-color: var(--vc-accent) !important;
     color: #FFFFFF !important;
-    font-weight: 700 !important;
+    font-weight: 600 !important;
 }
 nav[role="navigation"] a:hover {
-    background-color: var(--vc-accent-soft) !important;
-    border-color: var(--vc-accent-border) !important;
+    border-color: var(--vc-accent) !important;
     color: var(--vc-accent-ink) !important;
 }
 nav[role="navigation"] svg {

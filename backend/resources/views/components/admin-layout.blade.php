@@ -3,68 +3,38 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ isset($header) ? strip_tags($header) . ' — VehiCare Admin' : 'VehiCare Admin Console' }}</title>
+    <title>{{ isset($header) ? strip_tags($header) . ' — VehiCare' : 'VehiCare Admin' }}</title>
 
-    <!-- Prevent Theme Flash Before Paint -->
     <script>
         (function () {
             try {
                 var saved = localStorage.getItem('vehicare-admin-theme');
-                var theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
-                document.documentElement.setAttribute('data-theme', theme);
+                document.documentElement.setAttribute('data-theme', saved === 'dark' ? 'dark' : 'light');
             } catch (e) {
                 document.documentElement.setAttribute('data-theme', 'light');
             }
         })();
     </script>
 
-    <!-- Google Fonts: Syne, Plus Jakarta Sans & JetBrains Mono (Matching VehiCare Mobile & Website) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
 
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css'])
     @else
         <script src="https://cdn.tailwindcss.com"></script>
-        <style>
-            :root, html[data-theme="light"] {
-                --vc-canvas: #F4F4F0; --vc-surface: #FFFFFF; --vc-surface-alt: #F1F1EC;
-                --vc-sidebar: #FFFFFF; --vc-header: rgba(255,255,255,0.88); --vc-hover: rgba(16,16,20,0.045);
-                --vc-border: #E5E5DF; --vc-border-strong: #D2D2C9; --vc-ink: #101014;
-                --vc-ink-soft: #4B4B52; --vc-ink-muted: #76767E; --vc-accent: #FF5D2E;
-                --vc-accent-ink: #DF4415; --vc-accent-hover: #E54B1F; --vc-accent-soft: rgba(255,93,46,0.11);
-                --vc-accent-border: rgba(255,93,46,0.28); --vc-on-accent: #FFFFFF;
-                --vc-success: #16A34A; --vc-warning: #B45309; --vc-danger: #DC2626;
-            }
-            html[data-theme="dark"] {
-                --vc-canvas: #0D0D10; --vc-surface: #16161B; --vc-surface-alt: #1E1E25;
-                --vc-sidebar: #121217; --vc-header: rgba(18,18,23,0.86); --vc-hover: rgba(255,255,255,0.05);
-                --vc-border: rgba(255,255,255,0.08); --vc-border-strong: rgba(255,255,255,0.15); --vc-ink: #F5F5F7;
-                --vc-ink-soft: #A0A0AC; --vc-ink-muted: #6E6E7A; --vc-accent: #FF5D2E;
-                --vc-accent-ink: #FF6B3F; --vc-accent-hover: #E54B1F; --vc-accent-soft: rgba(255,93,46,0.14);
-                --vc-accent-border: rgba(255,93,46,0.30); --vc-on-accent: #FFFFFF;
-                --vc-success: #32D583; --vc-warning: #F5B942; --vc-danger: #F87171;
-            }
-            body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--vc-canvas); color: var(--vc-ink); }
-            .font-display { font-family: 'Syne', sans-serif; }
-            .font-mono, .vc-eyebrow { font-family: 'JetBrains Mono', monospace; }
-            [x-cloak] { display: none !important; }
-        </style>
     @endif
 
-    <!-- AlpineJS for Interactive Drawers and Dropdowns -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="vc-admin-shell h-full antialiased selection:bg-[#FF5D2E] selection:text-white">
     @php
         $pendingSubscriptionsCount = \App\Models\Payment::where('status', \App\Models\Payment::STATUS_PENDING)->count();
         $pageHeading = $header ?? $title ?? 'Overview';
-        $pageDescription = $description ?? 'VehiCare Intelligent Vehicle Diagnostics & Fleet Management';
+        $pageDescription = $description ?? null;
         $adminUser = auth()->user();
-        $adminName = $adminUser->name ?? 'Administrator';
-        $adminRole = $adminUser->role ?? 'Admin';
-        $adminInitials = strtoupper(substr($adminName, 0, 1));
+        $adminName = $adminUser->name ?? 'Admin';
 
         $navGroups = [
             [
@@ -146,7 +116,20 @@
                 'label' => 'System',
                 'items' => [
                     [
-                        'label' => 'Admin Activity',
+                        'label' => 'Subscriptions',
+                        'route' => route('admin.subscriptions.index'),
+                        'active' => request()->routeIs('admin.subscriptions.*'),
+                        'icon' => 'M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z',
+                        'countBadge' => $pendingSubscriptionsCount,
+                    ],
+                    [
+                        'label' => 'Corrections',
+                        'route' => route('admin.correction-requests.index'),
+                        'active' => request()->routeIs('admin.correction-requests.*'),
+                        'icon' => 'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z',
+                    ],
+                    [
+                        'label' => 'Activity',
                         'route' => route('admin.notifications.index'),
                         'active' => request()->routeIs('admin.notifications.*'),
                         'icon' => 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
@@ -159,32 +142,19 @@
                         'icon' => 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z',
                     ],
                     [
-                        'label' => 'System Health',
+                        'label' => 'Health',
                         'route' => route('admin.health.index'),
                         'active' => request()->routeIs('admin.health.*'),
                         'icon' => 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z',
                     ],
                     [
-                        'label' => 'Admin Audit',
+                        'label' => 'Audit Log',
                         'route' => route('admin.audit.index'),
                         'active' => request()->routeIs('admin.audit.*'),
                         'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01',
                     ],
                     [
-                        'label' => 'Correction Requests',
-                        'route' => route('admin.correction-requests.index'),
-                        'active' => request()->routeIs('admin.correction-requests.*'),
-                        'icon' => 'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z',
-                    ],
-                    [
-                        'label' => 'Subscriptions',
-                        'route' => route('admin.subscriptions.index'),
-                        'active' => request()->routeIs('admin.subscriptions.*'),
-                        'icon' => 'M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z',
-                        'countBadge' => $pendingSubscriptionsCount,
-                    ],
-                    [
-                        'label' => 'Admin Accounts',
+                        'label' => 'Admins',
                         'route' => route('admin.admins.index'),
                         'active' => request()->routeIs('admin.admins.*'),
                         'icon' => 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z',
@@ -202,44 +172,34 @@
 
     <div class="min-h-full flex flex-col lg:flex-row" x-data="{ mobileMenuOpen: false }">
 
-        <!-- ========================================== -->
-        <!-- DESKTOP STUDIO SIDEBAR                     -->
-        <!-- ========================================== -->
-        <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 z-30 border-r" style="background-color: var(--vc-sidebar); border-color: var(--vc-border);">
+        <!-- DESKTOP MINIMAL SIDEBAR -->
+        <aside class="hidden lg:flex lg:w-56 lg:flex-col lg:fixed lg:inset-y-0 z-30 border-r" style="background-color: var(--vc-sidebar); border-color: var(--vc-border);">
             <div class="flex flex-col h-full">
 
-                <!-- Brand Header -->
-                <a href="{{ route('admin.dashboard') }}" class="flex h-[68px] items-center gap-3 px-5 border-b transition-opacity hover:opacity-90" style="border-color: var(--vc-border);">
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border" style="background-color: var(--vc-surface-alt); border-color: var(--vc-border);">
-                        <img src="{{ route('admin.logo') }}" alt="VehiCare logo" class="h-6 w-6 object-contain" />
-                    </div>
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <span class="font-display text-[15px] font-extrabold tracking-tight" style="color: var(--vc-ink);">VehiCare</span>
-                            <span class="font-mono rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider" style="background-color: var(--vc-accent-soft); color: var(--vc-accent-ink); border: 1px solid var(--vc-accent-border);">ADMIN</span>
-                        </div>
-                        <p class="font-mono text-[9.5px] tracking-wide truncate" style="color: var(--vc-ink-muted);">Studio Control Center</p>
-                    </div>
+                <!-- Clean Brand Mark -->
+                <a href="{{ route('admin.dashboard') }}" class="flex h-16 items-center gap-2.5 px-5 transition-opacity hover:opacity-80">
+                    <img src="{{ route('admin.logo') }}" alt="VehiCare" class="h-7 w-7 object-contain" />
+                    <span class="font-display text-[15px] font-extrabold tracking-tight" style="color: var(--vc-ink);">VehiCare</span>
                 </a>
 
-                <!-- Grouped Navigation -->
-                <nav class="flex-1 space-y-5 px-3 py-4 overflow-y-auto">
+                <!-- Quiet Grouped Navigation -->
+                <nav class="flex-1 space-y-6 px-3 py-3 overflow-y-auto">
                     @foreach($navGroups as $group)
                         <div>
-                            <p class="vc-eyebrow px-3 mb-2">{{ $group['label'] }}</p>
+                            <p class="px-2.5 mb-1.5 text-[10.5px] font-medium" style="color: var(--vc-ink-muted);">{{ $group['label'] }}</p>
                             <div class="space-y-0.5">
                                 @foreach($group['items'] as $item)
                                     <a href="{{ $item['route'] }}" class="vc-nav-item {{ $item['active'] ? 'vc-nav-item-active' : '' }} {{ !empty($item['notificationBadge']) || !empty($item['countBadge']) ? 'justify-between' : '' }}">
                                         <span class="flex items-center gap-2.5 min-w-0">
-                                            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
                                             </svg>
                                             <span class="truncate">{{ $item['label'] }}</span>
                                         </span>
                                         @if(!empty($item['notificationBadge']))
-                                            <span data-admin-notification-badge class="hidden min-w-5 rounded-full px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold leading-none text-white vc-on-accent" style="background-color: var(--vc-accent);" aria-live="polite"></span>
+                                            <span data-admin-notification-badge class="hidden font-mono text-[10px] font-semibold" style="color: var(--vc-accent-ink);" aria-live="polite"></span>
                                         @elseif(!empty($item['countBadge']) && $item['countBadge'] > 0)
-                                            <span class="min-w-5 rounded-full px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold leading-none text-white vc-on-accent" style="background-color: var(--vc-accent);">
+                                            <span class="font-mono text-[10px] font-semibold" style="color: var(--vc-accent-ink);">
                                                 {{ $item['countBadge'] > 99 ? '99+' : $item['countBadge'] }}
                                             </span>
                                         @endif
@@ -250,50 +210,37 @@
                     @endforeach
                 </nav>
 
-                <!-- Bottom Admin Account Card -->
-                <div class="p-3 border-t" style="border-color: var(--vc-border);">
-                    <div class="vc-subcard flex items-center justify-between gap-2 px-3 py-2.5">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-xs font-extrabold vc-on-accent" style="background-color: var(--vc-accent);">
-                                {{ $adminInitials }}
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-xs font-bold truncate" style="color: var(--vc-ink);">{{ $adminName }}</p>
-                                <p class="font-mono text-[10px] truncate capitalize" style="color: var(--vc-ink-muted);">{{ $adminRole }}</p>
-                            </div>
-                        </div>
-                        <form action="{{ route('admin.logout') }}" method="POST" class="inline shrink-0">
-                            @csrf
-                            <button type="submit" title="Sign out" aria-label="Sign out" class="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[var(--vc-accent-soft)]" style="color: var(--vc-ink-muted);">
-                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                                </svg>
-                            </button>
-                        </form>
-                    </div>
+                <!-- Quiet Footer Profile -->
+                <div class="px-4 py-3.5 border-t flex items-center justify-between gap-2" style="border-color: var(--vc-border);">
+                    <span class="text-xs font-medium truncate" style="color: var(--vc-ink-soft);">{{ $adminName }}</span>
+                    <form action="{{ route('admin.logout') }}" method="POST" class="inline shrink-0">
+                        @csrf
+                        <button type="submit" title="Sign out" aria-label="Sign out" class="p-1.5 rounded-full transition-colors hover:bg-[var(--vc-hover)] cursor-pointer" style="color: var(--vc-ink-muted);">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                            </svg>
+                        </button>
+                    </form>
                 </div>
 
             </div>
         </aside>
 
-        <!-- ========================================== -->
-        <!-- MOBILE STICKY HEADER & SLIDE-OVER DRAWER   -->
-        <!-- ========================================== -->
+        <!-- MOBILE TOP BAR -->
         <header class="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b px-4 backdrop-blur-md" style="background-color: var(--vc-header); border-color: var(--vc-border);">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <button id="admin-mobile-menu-btn" @click="mobileMenuOpen = !mobileMenuOpen" class="flex h-9 w-9 items-center justify-center rounded-full border transition-colors" style="background-color: var(--vc-surface-alt); border-color: var(--vc-border); color: var(--vc-ink);" aria-label="Open navigation menu">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <div class="flex items-center gap-2.5">
+                <button id="admin-mobile-menu-btn" @click="mobileMenuOpen = !mobileMenuOpen" class="p-1.5 rounded-full" style="color: var(--vc-ink);" aria-label="Open menu">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
                 </button>
-                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 min-w-0">
-                    <img src="{{ route('admin.logo') }}" alt="VehiCare logo" class="h-7 w-7 rounded-lg object-contain shrink-0" />
-                    <span class="font-display font-extrabold text-sm tracking-tight truncate" style="color: var(--vc-ink);">VehiCare</span>
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
+                    <img src="{{ route('admin.logo') }}" alt="VehiCare" class="h-6 w-6 object-contain" />
+                    <span class="font-display font-extrabold text-sm" style="color: var(--vc-ink);">VehiCare</span>
                 </a>
             </div>
-            <div class="flex items-center gap-2">
-                <!-- Mobile Theme Toggle -->
-                <button type="button" data-vc-theme-toggle class="flex h-9 w-9 items-center justify-center rounded-full border transition-colors" style="background-color: var(--vc-surface-alt); border-color: var(--vc-border); color: var(--vc-ink);" aria-label="Switch color theme" title="Switch Light / Dark mode">
+            <div class="flex items-center gap-1">
+                <button type="button" data-vc-theme-toggle class="p-2 rounded-full transition-colors hover:bg-[var(--vc-hover)]" style="color: var(--vc-ink-soft);" aria-label="Toggle theme">
                     <svg data-vc-icon-sun class="h-4 w-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
                     </svg>
@@ -301,17 +248,16 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
                     </svg>
                 </button>
-                <!-- Mobile Notification Bell -->
-                <a href="{{ route('admin.notifications.index') }}" data-admin-notification-link class="relative flex h-9 w-9 items-center justify-center rounded-full border transition-colors" style="background-color: var(--vc-surface-alt); border-color: var(--vc-border); color: var(--vc-ink);" aria-label="Admin activity notifications">
+                <a href="{{ route('admin.notifications.index') }}" data-admin-notification-link class="relative p-2 rounded-full transition-colors hover:bg-[var(--vc-hover)]" style="color: var(--vc-ink-soft);" aria-label="Notifications">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
                     </svg>
-                    <span data-admin-notification-badge class="hidden absolute -right-1 -top-1 min-w-4 rounded-full px-1 py-0.5 text-center font-mono text-[9px] font-bold leading-none text-white vc-on-accent" style="background-color: var(--vc-accent);" aria-live="polite"></span>
+                    <span data-admin-notification-badge class="hidden absolute right-1.5 top-1.5 h-2 w-2 rounded-full" style="background-color: var(--vc-accent);" aria-live="polite"></span>
                 </a>
             </div>
         </header>
 
-        <!-- Mobile Drawer Backdrop -->
+        <!-- MOBILE DRAWER BACKDROP -->
         <div
             id="admin-mobile-drawer-backdrop"
             x-show="mobileMenuOpen"
@@ -323,41 +269,29 @@
             x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0"
             @click="mobileMenuOpen = false"
-            class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm lg:hidden hidden"
+            class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs lg:hidden hidden"
         ></div>
 
-        <!-- Mobile Drawer Sidebar -->
+        <!-- MOBILE DRAWER -->
         <aside
             id="admin-mobile-drawer"
             x-show="mobileMenuOpen"
             x-cloak
-            x-transition:enter="transition ease-in-out duration-300 transform"
+            x-transition:enter="transition ease-in-out duration-250 transform"
             x-transition:enter-start="-translate-x-full"
             x-transition:enter-end="translate-x-0"
-            x-transition:leave="transition ease-in-out duration-300 transform"
+            x-transition:leave="transition ease-in-out duration-250 transform"
             x-transition:leave-start="translate-x-0"
             x-transition:leave-end="-translate-x-full"
-            class="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r shadow-2xl lg:hidden -translate-x-full"
-            style="background-color: var(--vc-sidebar); border-color: var(--vc-border);"
+            class="fixed inset-y-0 left-0 z-50 flex w-64 max-w-[82vw] flex-col border-r lg:hidden -translate-x-full"
+            style="background-color: var(--vc-surface); border-color: var(--vc-border);"
         >
-            <div class="flex h-16 items-center justify-between px-5 border-b" style="border-color: var(--vc-border);">
-                <div class="flex items-center gap-2.5">
-                    <img src="{{ route('admin.logo') }}" alt="VehiCare logo" class="h-8 w-8 rounded-xl object-contain" />
-                    <div>
-                        <div class="flex items-center gap-1.5">
-                            <span class="font-display font-extrabold text-sm" style="color: var(--vc-ink);">VehiCare</span>
-                            <span class="font-mono rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase" style="background-color: var(--vc-accent-soft); color: var(--vc-accent-ink);">ADMIN</span>
-                        </div>
-                        <p class="font-mono text-[9.5px]" style="color: var(--vc-ink-muted);">Studio Control Center</p>
-                    </div>
+            <div class="flex h-14 items-center justify-between px-5 border-b" style="border-color: var(--vc-border);">
+                <div class="flex items-center gap-2">
+                    <img src="{{ route('admin.logo') }}" alt="VehiCare" class="h-6 w-6 object-contain" />
+                    <span class="font-display font-extrabold text-sm" style="color: var(--vc-ink);">VehiCare</span>
                 </div>
-                <button
-                    id="admin-mobile-drawer-close"
-                    @click="mobileMenuOpen = false"
-                    class="flex h-8 w-8 items-center justify-center rounded-full border transition-colors"
-                    style="background-color: var(--vc-surface-alt); border-color: var(--vc-border); color: var(--vc-ink-soft);"
-                    aria-label="Close menu"
-                >
+                <button id="admin-mobile-drawer-close" @click="mobileMenuOpen = false" class="p-1.5 rounded-full" style="color: var(--vc-ink-muted);" aria-label="Close menu">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
@@ -367,20 +301,20 @@
             <nav class="flex-1 space-y-5 px-3 py-4 overflow-y-auto">
                 @foreach($navGroups as $group)
                     <div>
-                        <p class="vc-eyebrow px-3 mb-2">{{ $group['label'] }}</p>
+                        <p class="px-2.5 mb-1.5 text-[10.5px] font-medium" style="color: var(--vc-ink-muted);">{{ $group['label'] }}</p>
                         <div class="space-y-0.5">
                             @foreach($group['items'] as $item)
                                 <a href="{{ $item['route'] }}" class="vc-nav-item {{ $item['active'] ? 'vc-nav-item-active' : '' }} {{ !empty($item['notificationBadge']) || !empty($item['countBadge']) ? 'justify-between' : '' }}">
                                     <span class="flex items-center gap-2.5 min-w-0">
-                                        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
                                         </svg>
                                         <span class="truncate">{{ $item['label'] }}</span>
                                     </span>
                                     @if(!empty($item['notificationBadge']))
-                                        <span data-admin-notification-badge class="hidden min-w-5 rounded-full px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold leading-none text-white vc-on-accent" style="background-color: var(--vc-accent);" aria-live="polite"></span>
+                                        <span data-admin-notification-badge class="hidden font-mono text-[10px] font-semibold" style="color: var(--vc-accent-ink);" aria-live="polite"></span>
                                     @elseif(!empty($item['countBadge']) && $item['countBadge'] > 0)
-                                        <span class="min-w-5 rounded-full px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold leading-none text-white vc-on-accent" style="background-color: var(--vc-accent);">
+                                        <span class="font-mono text-[10px] font-semibold" style="color: var(--vc-accent-ink);">
                                             {{ $item['countBadge'] > 99 ? '99+' : $item['countBadge'] }}
                                         </span>
                                     @endif
@@ -391,113 +325,73 @@
                 @endforeach
             </nav>
 
-            <div class="p-3 border-t" style="border-color: var(--vc-border);">
-                <div class="vc-subcard flex items-center justify-between gap-2 px-3 py-2.5">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-xs font-extrabold vc-on-accent" style="background-color: var(--vc-accent);">
-                            {{ $adminInitials }}
-                        </div>
-                        <div class="min-w-0">
-                            <p class="text-xs font-bold truncate" style="color: var(--vc-ink);">{{ $adminName }}</p>
-                            <p class="font-mono text-[10px] truncate capitalize" style="color: var(--vc-ink-muted);">{{ $adminRole }}</p>
-                        </div>
-                    </div>
-                    <form action="{{ route('admin.logout') }}" method="POST" class="inline shrink-0">
-                        @csrf
-                        <button type="submit" title="Sign out" aria-label="Sign out" class="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[var(--vc-accent-soft)]" style="color: var(--vc-ink-muted);">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                            </svg>
-                        </button>
-                    </form>
-                </div>
+            <div class="px-4 py-3.5 border-t flex items-center justify-between" style="border-color: var(--vc-border);">
+                <span class="text-xs font-medium truncate" style="color: var(--vc-ink-soft);">{{ $adminName }}</span>
+                <form action="{{ route('admin.logout') }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" class="text-xs font-medium transition-colors" style="color: var(--vc-accent-ink);">Sign out</button>
+                </form>
             </div>
         </aside>
 
-        <!-- ========================================== -->
-        <!-- MAIN WORKSPACE AREA                        -->
-        <!-- ========================================== -->
-        <div class="flex-1 lg:pl-64 flex flex-col min-h-screen">
+        <!-- MAIN WORKSPACE -->
+        <div class="flex-1 lg:pl-56 flex flex-col min-h-screen">
 
-            <!-- Desktop Studio Top Bar -->
-            <header class="hidden lg:flex h-[68px] items-center justify-between border-b px-6 sticky top-0 z-20 backdrop-blur-md" style="background-color: var(--vc-header); border-color: var(--vc-border);">
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2.5">
-                        <h1 class="text-lg font-extrabold tracking-tight truncate" style="color: var(--vc-ink);">{{ $pageHeading }}</h1>
-                    </div>
-                    <p class="text-[11.5px] truncate" style="color: var(--vc-ink-muted);">{{ $pageDescription }}</p>
-                </div>
+            <!-- Quiet Desktop Utility Strip -->
+            <div class="hidden lg:flex h-14 items-center justify-end gap-1 px-8 sticky top-0 z-20 backdrop-blur-md" style="background-color: var(--vc-header);">
+                <button
+                    type="button"
+                    data-vc-theme-toggle
+                    class="p-2 rounded-full transition-colors hover:bg-[var(--vc-hover)] cursor-pointer"
+                    style="color: var(--vc-ink-soft);"
+                    aria-label="Toggle Light or Dark mode"
+                    title="Switch appearance"
+                >
+                    <svg data-vc-icon-sun class="h-4 w-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg data-vc-icon-moon class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                </button>
 
-                <div class="flex items-center gap-2.5 shrink-0">
-                    <!-- Studio Light / Dark Switcher Pill (Matches VehiCare Website & Mobile) -->
-                    <button
-                        type="button"
-                        data-vc-theme-toggle
-                        class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all hover:border-[var(--vc-accent)]"
-                        style="background-color: var(--vc-surface-alt); border-color: var(--vc-border); color: var(--vc-ink);"
-                        aria-label="Switch Light or Dark theme"
-                        title="Toggle Light / Dark mode"
-                    >
-                        <svg data-vc-icon-sun class="h-3.5 w-3.5 hidden" style="color: var(--vc-accent);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-                        </svg>
-                        <svg data-vc-icon-moon class="h-3.5 w-3.5" style="color: var(--vc-ink-soft);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-                        </svg>
-                        <span data-vc-theme-label class="font-mono text-[11px] uppercase tracking-wider">Dark</span>
-                    </button>
-
-                    <!-- Notifications Bell -->
-                    <a
-                        href="{{ route('admin.notifications.index') }}"
-                        data-admin-notification-link
-                        class="relative flex h-9 w-9 items-center justify-center rounded-full border transition-all hover:border-[var(--vc-accent)]"
-                        style="background-color: var(--vc-surface-alt); border-color: var(--vc-border); color: var(--vc-ink-soft);"
-                        aria-label="Admin activity notifications"
-                        title="Admin activity notifications"
-                    >
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                        </svg>
-                        <span data-admin-notification-badge class="hidden absolute -right-1 -top-1 min-w-5 rounded-full px-1.5 py-0.5 text-center font-mono text-[10px] font-bold leading-none text-white vc-on-accent shadow" style="background-color: var(--vc-accent);" aria-live="polite"></span>
-                    </a>
-
-                    <!-- Admin Profile Pill -->
-                    <div class="flex items-center gap-2 rounded-full border py-1 pl-1.5 pr-3" style="background-color: var(--vc-surface-alt); border-color: var(--vc-border);">
-                        <div class="flex h-6 w-6 items-center justify-center rounded-full font-display text-[10px] font-extrabold vc-on-accent" style="background-color: var(--vc-accent);">
-                            {{ $adminInitials }}
-                        </div>
-                        <span class="text-xs font-bold" style="color: var(--vc-ink);">{{ $adminName }}</span>
-                        <span class="h-1.5 w-1.5 rounded-full" style="background-color: var(--vc-success);" title="Online"></span>
-                    </div>
-                </div>
-            </header>
-
-            <!-- Mobile Page Title Strip -->
-            <div class="lg:hidden px-4 pt-4 pb-1">
-                <p class="vc-eyebrow">VehiCare Console</p>
-                <h1 class="text-xl font-extrabold tracking-tight mt-0.5" style="color: var(--vc-ink);">{{ $pageHeading }}</h1>
-                <p class="text-xs mt-0.5" style="color: var(--vc-ink-muted);">{{ $pageDescription }}</p>
+                <a
+                    href="{{ route('admin.notifications.index') }}"
+                    data-admin-notification-link
+                    class="relative p-2 rounded-full transition-colors hover:bg-[var(--vc-hover)]"
+                    style="color: var(--vc-ink-soft);"
+                    aria-label="Admin activity notifications"
+                    title="Admin activity"
+                >
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                    </svg>
+                    <span data-admin-notification-badge class="hidden absolute right-1 top-1 min-w-4 rounded-full px-1 text-center font-mono text-[9px] font-semibold leading-4 text-white vc-on-accent" style="background-color: var(--vc-accent);" aria-live="polite"></span>
+                </a>
             </div>
 
-            <!-- Main Body Slot -->
-            <main class="flex-1 p-4 sm:p-6 lg:px-7 lg:py-6">
-                <div class="mx-auto max-w-7xl space-y-6">
+            <!-- Open Canvas Body -->
+            <main class="flex-1 px-4 sm:px-8 pt-2 pb-12">
+                <div class="mx-auto max-w-6xl space-y-7">
 
-                    <!-- Flash Status Alerts -->
+                    <!-- Open Editorial Page Heading (Mobile-Inspired) -->
+                    <header class="pt-1">
+                        <h1 class="text-2xl sm:text-[28px] font-bold tracking-tight leading-tight" style="color: var(--vc-ink);">{{ $pageHeading }}</h1>
+                        @if($pageDescription)
+                            <p class="mt-1 text-xs sm:text-[13px]" style="color: var(--vc-ink-muted);">{{ $pageDescription }}</p>
+                        @endif
+                    </header>
+
+                    <!-- Flash Messages -->
                     @if(session('status'))
-                        <div class="flex items-center gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold" style="background-color: var(--vc-success-soft); border-color: rgba(22, 163, 74, 0.28); color: var(--vc-success);">
-                            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                            </svg>
-                            <span>{{ session('status') }}</span>
+                        <div class="rounded-xl border px-4 py-3 text-xs font-medium" style="background-color: var(--vc-success-soft); border-color: rgba(22, 163, 74, 0.22); color: var(--vc-success);">
+                            {{ session('status') }}
                         </div>
                     @endif
 
                     @if($errors->any())
-                        <div class="rounded-2xl border px-4 py-3 text-xs" style="background-color: var(--vc-danger-soft); border-color: rgba(220, 38, 38, 0.28); color: var(--vc-danger);">
-                            <p class="font-bold mb-1">Please address the issues below:</p>
-                            <ul class="list-disc list-inside space-y-1 text-[11px]">
+                        <div class="rounded-xl border px-4 py-3 text-xs" style="background-color: var(--vc-danger-soft); border-color: rgba(220, 38, 38, 0.22); color: var(--vc-danger);">
+                            <ul class="list-disc list-inside space-y-1">
                                 @foreach($errors->all() as $error)
                                     <li>{{ $error }}</li>
                                 @endforeach
@@ -509,42 +403,28 @@
                 </div>
             </main>
 
-            <!-- Studio Footer -->
-            <footer class="border-t px-6 py-4" style="border-color: var(--vc-border); background-color: var(--vc-surface);">
-                <div class="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px]" style="color: var(--vc-ink-muted);">
-                    <p>&copy; {{ date('Y') }} <span class="font-display font-bold" style="color: var(--vc-ink);">VehiCare</span> Automotive AI Platform. All rights reserved.</p>
-                    <p class="font-mono text-[10px] uppercase tracking-wider">Studio Admin Console</p>
-                </div>
-            </footer>
-
         </div>
     </div>
 
     <script>
-        // VehiCare Studio Light / Dark Theme Controller
+        // VehiCare Theme Controller
         (() => {
             const STORAGE_KEY = 'vehicare-admin-theme';
-
             const getTheme = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 
             const syncToggleUI = (theme) => {
                 const isDark = theme === 'dark';
                 document.querySelectorAll('[data-vc-icon-sun]').forEach(el => el.classList.toggle('hidden', !isDark));
                 document.querySelectorAll('[data-vc-icon-moon]').forEach(el => el.classList.toggle('hidden', isDark));
-                document.querySelectorAll('[data-vc-theme-label]').forEach(el => {
-                    el.textContent = isDark ? 'Light' : 'Dark';
-                });
                 document.querySelectorAll('[data-vc-theme-current]').forEach(el => {
-                    el.textContent = isDark ? 'STUDIO DARK' : 'STUDIO LIGHT';
+                    el.textContent = isDark ? 'Dark' : 'Light';
                 });
             };
 
             const applyTheme = (theme) => {
                 const next = theme === 'dark' ? 'dark' : 'light';
                 document.documentElement.setAttribute('data-theme', next);
-                try {
-                    localStorage.setItem(STORAGE_KEY, next);
-                } catch (e) {}
+                try { localStorage.setItem(STORAGE_KEY, next); } catch (e) {}
                 syncToggleUI(next);
                 window.dispatchEvent(new CustomEvent('vehicare:themechange', { detail: { theme: next } }));
             };
@@ -558,15 +438,14 @@
             syncToggleUI(getTheme());
 
             document.addEventListener('click', (e) => {
-                const trigger = e.target.closest('[data-vc-theme-toggle]');
-                if (trigger) {
+                if (e.target.closest('[data-vc-theme-toggle]')) {
                     e.preventDefault();
                     window.vehicareAdminTheme.toggle();
                 }
             });
         })();
 
-        // Admin Unread Notifications Poller
+        // Unread Notifications Poller
         (() => {
             const badges = document.querySelectorAll('[data-admin-notification-badge]');
             const notificationLinks = document.querySelectorAll('[data-admin-notification-link]');
@@ -579,31 +458,25 @@
                         headers: { Accept: 'application/json' },
                         cache: 'no-store',
                     });
-
-                    if (!response.ok) {
-                        throw new Error(`Unread count request failed (${response.status}).`);
-                    }
+                    if (!response.ok) return;
 
                     const result = await response.json();
                     const count = Number(result.unread_count);
-
-                    if (!Number.isInteger(count) || count < 0) {
-                        throw new Error('Unread count response was invalid.');
-                    }
+                    if (!Number.isInteger(count) || count < 0) return;
 
                     badges.forEach(badge => {
-                        badge.textContent = count > 99 ? '99+' : String(count);
+                        if (!badge.classList.contains('h-2')) {
+                            badge.textContent = count > 99 ? '99+' : String(count);
+                        }
                         badge.classList.toggle('hidden', count === 0);
                     });
                     notificationLinks.forEach(link => {
-                        const label = count > 0
-                            ? `Admin activity notifications, ${count} unread`
-                            : 'Admin activity notifications';
+                        const label = count > 0 ? `Admin activity, ${count} unread` : 'Admin activity';
                         link.setAttribute('aria-label', label);
                         link.title = label;
                     });
                 } catch (error) {
-                    console.warn('[AdminNotifications] Unable to refresh unread count:', error);
+                    console.warn('[AdminNotifications]', error);
                 }
             };
 
@@ -611,13 +484,11 @@
             window.setInterval(refreshUnreadCount, 10000);
             window.addEventListener('focus', refreshUnreadCount);
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') {
-                    refreshUnreadCount();
-                }
+                if (document.visibilityState === 'visible') refreshUnreadCount();
             });
         })();
 
-        // Mobile Drawer Controller (Vanilla JS fallback for immediate responsiveness)
+        // Mobile Drawer Controller
         (() => {
             const menuBtn = document.getElementById('admin-mobile-menu-btn');
             const closeBtn = document.getElementById('admin-mobile-drawer-close');
@@ -632,7 +503,6 @@
                     document.body.classList.add('overflow-hidden');
                 }
             };
-
             const closeDrawer = () => {
                 if (drawer && backdrop) {
                     drawer.classList.remove('translate-x-0');
@@ -642,16 +512,10 @@
                 }
             };
 
-            menuBtn?.addEventListener('click', (e) => {
-                e.stopPropagation();
-                openDrawer();
-            });
+            menuBtn?.addEventListener('click', (e) => { e.stopPropagation(); openDrawer(); });
             closeBtn?.addEventListener('click', closeDrawer);
             backdrop?.addEventListener('click', closeDrawer);
-
-            window.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') closeDrawer();
-            });
+            window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
         })();
     </script>
 </body>

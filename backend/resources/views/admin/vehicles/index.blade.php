@@ -1,111 +1,65 @@
 <x-admin-layout>
-    <x-slot name="header">Vehicles Management</x-slot>
-    <x-slot name="description">Inspect Registered Fleet, Preset Database Models & Custom User-Added Vehicles</x-slot>
+    <x-slot name="header">Vehicles</x-slot>
 
     <div class="space-y-6">
 
-        <!-- Top Metric Summary Cards -->
-        <div class="grid gap-4 sm:grid-cols-3">
-            <div class="rounded-xl border border-[#222222] bg-[#111111] p-4 flex items-center gap-4">
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F63B05]/10 border border-[#F63B05]/20 text-[#F63B05]">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
-                    </svg>
-                </div>
-                <div>
-                    <p class="text-[10px] font-heading font-bold uppercase tracking-wider text-[#666666]">Total Registered Fleet</p>
-                    <p class="text-2xl font-heading font-extrabold text-white mt-0.5">{{ number_format($totalVehicles) }}</p>
-                </div>
+        <!-- Open 3-Column Metric Strip -->
+        <section class="vc-surface grid grid-cols-3 divide-x overflow-hidden" style="border-color: var(--vc-border);">
+            <div class="p-5" style="border-color: var(--vc-border);">
+                <p class="text-xs font-medium" style="color: var(--vc-ink-muted);">Total fleet</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums" style="color: var(--vc-ink);">{{ number_format($totalVehicles) }}</p>
             </div>
-
-            <div class="rounded-xl border border-[#222222] bg-[#111111] p-4 flex items-center gap-4">
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#10B981]/10 border border-[#10B981]/20 text-[#10B981]">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </div>
-                <div>
-                    <p class="text-[10px] font-heading font-bold uppercase tracking-wider text-[#666666]">Preset Saved Vehicles</p>
-                    <p class="text-2xl font-heading font-extrabold text-[#10B981] mt-0.5">{{ number_format($taxonomyVehiclesCount) }}</p>
-                </div>
+            <div class="p-5" style="border-color: var(--vc-border);">
+                <p class="text-xs font-medium" style="color: var(--vc-ink-muted);">Preset catalog</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums" style="color: var(--vc-ink);">{{ number_format($taxonomyVehiclesCount) }}</p>
             </div>
-
-            <div class="rounded-xl border border-[#222222] bg-[#111111] p-4 flex items-center gap-4">
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/20 text-[#F59E0B]">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </div>
-                <div>
-                    <p class="text-[10px] font-heading font-bold uppercase tracking-wider text-[#666666]">Custom User Added</p>
-                    <p class="text-2xl font-heading font-extrabold text-[#F59E0B] mt-0.5">{{ number_format($customVehiclesCount) }}</p>
-                </div>
+            <div class="p-5" style="border-color: var(--vc-border);">
+                <p class="text-xs font-medium" style="color: var(--vc-ink-muted);">Custom added</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums" style="color: var(--vc-warning);">{{ number_format($customVehiclesCount) }}</p>
             </div>
-        </div>
+        </section>
 
-        <!-- Controls & Filter Section -->
-        <div class="rounded-xl border border-[#222222] bg-[#111111] p-4 space-y-4">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h2 class="text-sm font-heading font-bold text-white uppercase tracking-wider">Registered Vehicles Table</h2>
-                    <p class="text-[11px] text-[#A1A1AA]">Filter preset taxonomy vehicles vs user-added custom entries</p>
-                </div>
-                <div class="text-xs text-[#A1A1AA]">
-                    Showing Results: <span class="font-heading font-bold text-white">{{ $vehicles->total() }}</span>
-                </div>
-            </div>
+        <!-- Inline Filter Bar -->
+        <form method="GET" action="{{ route('admin.vehicles.index') }}" class="flex flex-wrap items-center gap-2.5">
+            <input type="search" name="search" value="{{ request('search') }}" placeholder="Search brand, model, VIN..."
+                class="vc-input flex-1 min-w-[200px] px-3.5 py-2" />
+            <select name="source" class="vc-input px-3 py-2">
+                <option value="">All sources</option>
+                <option value="taxonomy" {{ request('source') === 'taxonomy' ? 'selected' : '' }}>Preset</option>
+                <option value="custom" {{ request('source') === 'custom' ? 'selected' : '' }}>Custom</option>
+            </select>
+            <select name="type" class="vc-input px-3 py-2">
+                <option value="">All types</option>
+                @foreach($vehicleTypes as $vt)
+                    <option value="{{ $vt->id }}" {{ request('type') == $vt->id ? 'selected' : '' }}>{{ $vt->name }}</option>
+                @endforeach
+            </select>
+            <select name="status" class="vc-input px-3 py-2">
+                <option value="">All statuses</option>
+                <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+                <option value="archived" {{ request('status') === 'archived' ? 'selected' : '' }}>Archived</option>
+            </select>
+            <button type="submit" class="vc-btn-primary px-4 py-2 text-xs cursor-pointer">Filter</button>
+            @if(request()->anyFilled(['search', 'source', 'type', 'status']))
+                <a href="{{ route('admin.vehicles.index') }}" class="vc-btn-ghost px-3 py-2 text-xs">Reset</a>
+            @endif
+        </form>
 
-            <!-- Filter Form -->
-            <form method="GET" action="{{ route('admin.vehicles.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <div>
-                    <input type="search" name="search" value="{{ request('search') }}" placeholder="Search brand, model, VIN..." 
-                        class="w-full rounded-xl border border-[#222222] bg-[#181818] px-3.5 py-2 text-xs text-white placeholder-[#666666] outline-none focus:border-[#F63B05]" />
-                </div>
-                <div>
-                    <select name="source" class="w-full rounded-xl border border-[#222222] bg-[#181818] px-3.5 py-2 text-xs text-white outline-none focus:border-[#F63B05]">
-                        <option value="">All Vehicle Sources</option>
-                        <option value="taxonomy" {{ request('source') === 'taxonomy' ? 'selected' : '' }}>Preset Database Vehicles</option>
-                        <option value="custom" {{ request('source') === 'custom' ? 'selected' : '' }}>Custom User Added</option>
-                    </select>
-                </div>
-                <div>
-                    <select name="type" class="w-full rounded-xl border border-[#222222] bg-[#181818] px-3.5 py-2 text-xs text-white outline-none focus:border-[#F63B05]">
-                        <option value="">All Vehicle Types</option>
-                        @foreach($vehicleTypes as $vt)
-                            <option value="{{ $vt->id }}" {{ request('type') == $vt->id ? 'selected' : '' }}>{{ $vt->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <select name="status" class="w-full rounded-xl border border-[#222222] bg-[#181818] px-3.5 py-2 text-xs text-white outline-none focus:border-[#F63B05]">
-                        <option value="">All Statuses</option>
-                        <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active Vehicles</option>
-                        <option value="archived" {{ request('status') === 'archived' ? 'selected' : '' }}>Archived Vehicles</option>
-                    </select>
-                </div>
-                <div>
-                    <button type="submit" class="w-full rounded-xl bg-[#F63B05] px-4 py-2 text-xs font-heading font-semibold text-white shadow hover:bg-[#D83000] transition">
-                        Apply Filters
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        <!-- Main Vehicles Table -->
-        <div class="overflow-hidden rounded-xl border border-[#222222] bg-[#111111]">
+        <!-- Vehicles Table -->
+        <div class="vc-surface overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs text-[#A1A1AA]">
-                    <thead class="bg-[#181818] text-[10px] font-heading font-bold uppercase tracking-wider text-[#666666] border-b border-[#222222]">
+                <table class="vc-table">
+                    <thead>
                         <tr>
-                            <th class="px-4 py-3.5">Vehicle Profile</th>
-                            <th class="px-4 py-3.5">Data Source</th>
-                            <th class="px-4 py-3.5">Type</th>
-                            <th class="px-4 py-3.5">Year</th>
-                            <th class="px-4 py-3.5">Status</th>
-                            <th class="px-4 py-3.5 text-right">Actions</th>
+                            <th>Vehicle</th>
+                            <th>Source</th>
+                            <th>Type</th>
+                            <th>Year</th>
+                            <th>Status</th>
+                            <th class="text-right"></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[#222222] bg-[#111111]">
+                    <tbody>
                         @forelse($vehicles as $v)
                             @php
                                 $isCustom = !empty($v->custom_brand) || !empty($v->custom_model) || !empty($v->custom_year);
@@ -114,58 +68,38 @@
                                 $modelName = $v->vehicleModel?->name ?? $v->custom_model ?? $v->model_number ?? '';
                                 $yearName = $v->vehicleYear?->year ?? $v->custom_year ?? '—';
                             @endphp
-                            <tr class="hover:bg-[#181818]/60 transition">
-                                <td class="px-4 py-3.5">
+                            <tr>
+                                <td>
                                     <div class="flex items-center gap-3">
-                                        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#181818] border border-[#222222] text-[#F63B05]">
-                                            <x-vehicle-type-icon :type="$typeName" class="h-5 w-5" />
-                                        </div>
+                                        <x-vehicle-type-icon :type="$typeName" class="h-4 w-4 shrink-0" style="color: var(--vc-accent);" />
                                         <div>
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-heading font-bold text-white text-xs">{{ $brandName }} {{ $modelName }}</span>
-                                            </div>
-                                            <p class="text-[10px] text-[#666666]">Vehicle ID: #{{ $v->id }} @if($v->model_number) • VIN/Model #: {{ $v->model_number }} @endif</p>
+                                            <p class="font-semibold" style="color: var(--vc-ink);">{{ $brandName }} {{ $modelName }}</p>
+                                            <p class="text-[11px]" style="color: var(--vc-ink-muted);">#{{ $v->id }}@if($v->model_number) &middot; {{ $v->model_number }}@endif</p>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-4 py-3.5">
-                                    @if($isCustom)
-                                        <span class="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/30 px-2.5 py-0.5 text-[10px] font-heading font-bold text-[#F59E0B]">
-                                            CUSTOM USER ADDED
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center gap-1 rounded-full bg-[#10B981]/10 border border-[#10B981]/30 px-2.5 py-0.5 text-[10px] font-heading font-bold text-[#10B981]">
-                                            PRESET DATABASE
-                                        </span>
-                                    @endif
+                                <td class="text-xs font-medium" style="color: {{ $isCustom ? 'var(--vc-warning)' : 'var(--vc-ink-soft)' }};">
+                                    {{ $isCustom ? 'Custom' : 'Preset' }}
                                 </td>
-                                <td class="px-4 py-3.5 font-heading font-semibold text-white">
-                                    {{ $typeName }}
-                                </td>
-                                <td class="px-4 py-3.5 text-[#A1A1AA] font-mono font-bold">
-                                    {{ $yearName }}
-                                </td>
-                                <td class="px-4 py-3.5">
+                                <td class="text-xs">{{ $typeName }}</td>
+                                <td class="font-mono text-xs tabular-nums">{{ $yearName }}</td>
+                                <td class="whitespace-nowrap">
                                     @if($v->archived_at)
-                                        <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 text-[10px] font-heading font-bold text-rose-400">
-                                            Archived
-                                        </span>
+                                        <span class="vc-dot" style="color: var(--vc-ink-muted);">Archived</span>
                                     @else
-                                        <span class="inline-flex items-center gap-1 rounded-full bg-[#32D583]/10 border border-[#32D583]/30 px-2 py-0.5 text-[10px] font-heading font-bold text-[#32D583]">
-                                            Registered
-                                        </span>
+                                        <span class="vc-dot" style="color: var(--vc-success);">Active</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3.5 text-right">
-                                    <a href="{{ route('admin.vehicles.show', $v->id) }}" class="rounded-lg bg-[#181818] border border-[#222222] hover:border-[#F63B05] px-3 py-1.5 text-[11px] font-heading font-semibold text-white transition">
-                                        Inspect
+                                <td class="text-right whitespace-nowrap">
+                                    <a href="{{ route('admin.vehicles.show', $v->id) }}" class="text-xs font-medium hover:underline" style="color: var(--vc-ink);">
+                                        View
                                     </a>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-12 text-center text-xs text-[#666666]">
-                                    No registered vehicles found matching your search filters.
+                                <td colspan="6" class="py-12 text-center text-xs" style="color: var(--vc-ink-muted);">
+                                    No vehicles found.
                                 </td>
                             </tr>
                         @endforelse
@@ -174,7 +108,7 @@
             </div>
 
             @if($vehicles->hasPages())
-                <div class="p-4 border-t border-[#222222]">
+                <div class="px-5 py-3.5 border-t" style="border-color: var(--vc-border);">
                     {{ $vehicles->links() }}
                 </div>
             @endif
