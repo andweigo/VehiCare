@@ -157,7 +157,7 @@
             // Place Draggable Marker on stored coordinates
             const marker = new maplibregl.Marker({
                 draggable: true,
-                color: '#F63B05'
+                color: '#FF5D2E'
             })
             .setLngLat([storedLng, storedLat])
             .addTo(map);

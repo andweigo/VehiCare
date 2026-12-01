@@ -150,7 +150,7 @@
             // Create Draggable Marker
             const marker = new maplibregl.Marker({
                 draggable: true,
-                color: '#F63B05'
+                color: '#FF5D2E'
             })
             .setLngLat([initialLng, initialLat])
             .addTo(map);

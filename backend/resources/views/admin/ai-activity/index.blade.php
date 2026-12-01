@@ -98,17 +98,34 @@
 
     </div>
 
-    <!-- Chart.js Integration -->
+    <!-- Theme-Aware Chart.js Integration -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const ctx = document.getElementById('aiDailyChart').getContext('2d');
+            const canvas = document.getElementById('aiDailyChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
 
             const labels = @json($chartLabels);
             const dataValues = @json($chartData);
             const userValues = @json($uniqueUserData);
 
-            new Chart(ctx, {
+            const readPalette = () => {
+                const styles = getComputedStyle(document.documentElement);
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                return {
+                    grid: styles.getPropertyValue('--vc-chart-grid').trim() || 'rgba(16, 16, 20, 0.06)',
+                    tick: styles.getPropertyValue('--vc-chart-tick').trim() || '#6B6B74',
+                    legend: styles.getPropertyValue('--vc-ink-soft').trim() || '#4B4B52',
+                    tooltipBg: styles.getPropertyValue('--vc-tooltip-bg').trim() || '#16161B',
+                    tooltipBorder: styles.getPropertyValue('--vc-tooltip-border').trim() || 'rgba(255,255,255,0.1)',
+                    line: isDark ? '#67D5E8' : '#0EA5C6',
+                };
+            };
+
+            const palette = readPalette();
+
+            const chart = new Chart(ctx, {
                 type: 'bar',
                 data: {
                     labels: labels,
@@ -117,24 +134,24 @@
                             type: 'bar',
                             label: 'AI Diagnostic Runs',
                             data: dataValues,
-                            backgroundColor: '#F63B05',
-                            hoverBackgroundColor: '#FF5722',
-                            borderRadius: 4,
+                            backgroundColor: '#FF5D2E',
+                            hoverBackgroundColor: '#E54B1F',
+                            borderRadius: 7,
                             borderSkipped: false,
-                            maxBarThickness: 32,
+                            maxBarThickness: 30,
                             order: 2,
                         },
                         {
                             type: 'line',
                             label: 'Unique Active Users',
                             data: userValues,
-                            borderColor: '#38BDF8',
-                            backgroundColor: 'rgba(56, 189, 248, 0.10)',
+                            borderColor: palette.line,
+                            backgroundColor: 'rgba(14, 165, 198, 0.12)',
                             borderWidth: 2,
                             borderDash: [4, 4],
-                            pointBackgroundColor: '#38BDF8',
+                            pointBackgroundColor: palette.line,
                             pointBorderColor: '#FFFFFF',
-                            pointRadius: 3,
+                            pointRadius: 3.5,
                             pointHoverRadius: 5,
                             fill: false,
                             tension: 0.25,
@@ -154,9 +171,9 @@
                             display: true,
                             position: 'top',
                             labels: {
-                                color: '#A1A1AA',
+                                color: palette.legend,
                                 font: {
-                                    family: 'Inter, sans-serif',
+                                    family: 'Plus Jakarta Sans, sans-serif',
                                     size: 11,
                                     weight: '600'
                                 },
@@ -165,11 +182,12 @@
                             }
                         },
                         tooltip: {
-                            backgroundColor: '#181818',
-                            titleColor: '#FFFFFF',
-                            bodyColor: '#A1A1AA',
-                            borderColor: '#222222',
+                            backgroundColor: palette.tooltipBg,
+                            titleColor: '#F5F5F7',
+                            bodyColor: '#B4B4BE',
+                            borderColor: palette.tooltipBorder,
                             borderWidth: 1,
+                            cornerRadius: 10,
                             padding: 12,
                             boxPadding: 6,
                             usePointStyle: true,
@@ -184,14 +202,11 @@
                     },
                     scales: {
                         x: {
-                            grid: {
-                                display: false,
-                            },
+                            grid: { display: false },
+                            border: { display: false },
                             ticks: {
-                                color: '#71717A',
-                                font: {
-                                    size: 10
-                                },
+                                color: palette.tick,
+                                font: { family: 'JetBrains Mono, monospace', size: 10 },
                                 maxRotation: 45,
                                 autoSkip: true,
                                 maxTicksLimit: 15
@@ -199,21 +214,33 @@
                         },
                         y: {
                             beginAtZero: true,
+                            border: { display: false },
                             ticks: {
                                 precision: 0,
                                 stepSize: 1,
-                                color: '#71717A',
-                                font: {
-                                    size: 10
-                                }
+                                color: palette.tick,
+                                font: { family: 'JetBrains Mono, monospace', size: 10 }
                             },
                             grid: {
-                                color: 'rgba(255, 255, 255, 0.05)',
+                                color: palette.grid,
                                 drawBorder: false
                             }
                         }
                     }
                 }
+            });
+
+            window.addEventListener('vehicare:themechange', function () {
+                const next = readPalette();
+                chart.data.datasets[1].borderColor = next.line;
+                chart.data.datasets[1].pointBackgroundColor = next.line;
+                chart.options.plugins.legend.labels.color = next.legend;
+                chart.options.plugins.tooltip.backgroundColor = next.tooltipBg;
+                chart.options.plugins.tooltip.borderColor = next.tooltipBorder;
+                chart.options.scales.x.ticks.color = next.tick;
+                chart.options.scales.y.ticks.color = next.tick;
+                chart.options.scales.y.grid.color = next.grid;
+                chart.update();
             });
         });
     </script>

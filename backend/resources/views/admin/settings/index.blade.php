@@ -8,12 +8,17 @@
         <div class="rounded-xl border border-[#222222] bg-[#111111] p-5 space-y-4">
             <h2 class="text-sm font-heading font-bold text-white uppercase tracking-wider">Admin Preferences</h2>
             <div class="space-y-4 text-xs">
-                <div class="flex items-center justify-between pb-3 border-b border-[#222222]">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#222222]">
                     <div>
-                        <p class="font-heading font-semibold text-white">Dark-First Ecosystem Theme</p>
-                        <p class="text-[11px] text-[#A1A1AA]">Matches VehiCare mobile app dark-first design system (#000000 & #111111)</p>
+                        <p class="font-heading font-semibold text-white">VehiCare Studio Appearance</p>
+                        <p class="text-[11px] text-[#A1A1AA]">Switch between Studio Light (#F4F4F0) and Studio Dark (#0D0D10), matching the VehiCare mobile app and website</p>
                     </div>
-                    <span class="rounded bg-[#F63B05]/15 border border-[#F63B05]/30 px-2.5 py-1 text-[10px] font-heading font-bold text-[#F63B05]">SYSTEM DARK</span>
+                    <div class="flex items-center gap-2">
+                        <span data-vc-theme-current class="rounded-full bg-[#F63B05]/15 border border-[#F63B05]/30 px-2.5 py-1 font-mono text-[10px] font-bold text-[#F63B05]">STUDIO LIGHT</span>
+                        <button type="button" data-vc-theme-toggle class="vc-btn-secondary px-3 py-1.5 text-[11px] cursor-pointer">
+                            Switch Theme
+                        </button>
+                    </div>
                 </div>
 
                 <div class="flex items-center justify-between">
