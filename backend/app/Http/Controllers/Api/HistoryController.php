@@ -132,15 +132,33 @@ class HistoryController extends Controller
             $sessions = $chatQuery->get();
 
             foreach ($sessions as $sess) {
+                // Skip unstarted sessions that only contain the default AI welcome greeting
+                $userMessages = $sess->messages->filter(function ($m) {
+                    $role = strtolower((string) ($m->role ?: $m->sender ?: ''));
+                    return $role === 'user' && trim((string) ($m->text ?? '')) !== '';
+                });
+
+                if ($userMessages->isEmpty()) {
+                    continue;
+                }
+
                 $vehicleData = $getVehicleData($sess->vehicle);
+                $firstUserMsg = $userMessages->first();
                 $lastMsg = $sess->messages->last();
+
+                $rawTitle = trim((string) ($sess->title ?? ''));
+                $isGenericTitle = $rawTitle === ''
+                    || in_array(strtolower($rawTitle), ['ask vehicare chat', 'ask revy consultation'], true);
+                $derivedTitle = ! $isGenericTitle
+                    ? $rawTitle
+                    : \Illuminate\Support\Str::limit(trim((string) $firstUserMsg->text), 55);
 
                 $items->push([
                     'id' => "chat:{$sess->id}",
                     'raw_id' => (string) $sess->id,
                     'type' => 'chat',
-                    'title' => $sess->title ?: ($vehicleData ? "Chat ({$vehicleData['name']})" : 'Ask VehiCare Chat'),
-                    'summary' => $lastMsg ? $lastMsg->text : 'Vehicle diagnostic consultation',
+                    'title' => $derivedTitle ?: ($vehicleData ? "Revy Chat ({$vehicleData['name']})" : 'Revy Consultation'),
+                    'summary' => $lastMsg ? $lastMsg->text : $firstUserMsg->text,
                     'vehicle' => $vehicleData,
                     'vehicle_id' => $sess->vehicle_id,
                     'vehicleName' => $vehicleData['name'] ?? null,

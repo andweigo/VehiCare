@@ -175,7 +175,17 @@ export const ChatProvider = ({ children }) => {
           const session = sessionToSync || Object.values(nextMap).find(
             s => s && s.status === 'active' && getVehicleKey(s.vehicleId) === vehicleKey
           );
-          if (session && (session.messages || []).length > 0) {
+          const hasUserMessage = Boolean(
+            session &&
+              Array.isArray(session.messages) &&
+              session.messages.some(m => {
+                const role = String(m?.role || m?.sender || '').toLowerCase();
+                if (role !== 'user') return false;
+                const txt = String(m?.text || m?.message || '').trim();
+                return Boolean(txt || m?.imageUri || m?.audioUri || m?.videoUri);
+              }),
+          );
+          if (hasUserMessage) {
             await syncSessionToServer(session);
           }
         }

@@ -20,6 +20,11 @@ class ChatSessionController extends Controller
         }
 
         $sessions = ChatSession::where('user_id', $user->id)
+            ->whereHas('messages', function ($q) {
+                $q->where(function ($w) {
+                    $w->where('role', 'user')->orWhere('sender', 'user');
+                })->whereRaw("TRIM(COALESCE(text, '')) <> ''");
+            })
             ->with(['vehicle.vehicleBrand', 'vehicle.vehicleModel', 'vehicle.vehicleYear', 'messages'])
             ->latest('updated_at')
             ->get();
@@ -145,6 +150,24 @@ class ChatSessionController extends Controller
         ]);
 
         $sessionId = $validated['id'];
+
+        $incomingMessages = is_array($validated['messages'] ?? null) ? $validated['messages'] : [];
+        $hasUserTurn = false;
+        foreach ($incomingMessages as $msg) {
+            $role = strtolower((string) ($msg['role'] ?? $msg['sender'] ?? ''));
+            $text = trim((string) ($msg['text'] ?? $msg['message'] ?? ''));
+            if ($role === 'user' && $text !== '') {
+                $hasUserTurn = true;
+                break;
+            }
+        }
+        if (! $hasUserTurn) {
+            return response()->json([
+                'status' => 'skipped',
+                'message' => 'Session skipped until the user sends a message.',
+                'data' => null,
+            ], 200);
+        }
 
         // If vehicle_id is passed, verify user owns vehicle
         $vehicleId = $validated['vehicle_id'] ?? null;

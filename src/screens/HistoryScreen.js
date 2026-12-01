@@ -276,6 +276,7 @@ const HistoryScreen = ({ navigation, route }) => {
 
   const targetDiagnosticId =
     route?.params?.selectedDiagnosticId || route?.params?.diagnosticId;
+  const handledTargetDiagnosticIdRef = useRef(null);
 
   useEffect(() => {
     const nextFilter = route?.params?.initialFilter || route?.params?.filter;
@@ -288,6 +289,10 @@ const HistoryScreen = ({ navigation, route }) => {
     if (!targetDiagnosticId) return;
 
     const targetIdStr = String(targetDiagnosticId);
+    if (handledTargetDiagnosticIdRef.current === targetIdStr) {
+      return;
+    }
+
     const match = history.find(item => {
       const id = String(item.id || '');
       const diagId = String(
@@ -301,8 +306,18 @@ const HistoryScreen = ({ navigation, route }) => {
     });
 
     if (match) {
+      handledTargetDiagnosticIdRef.current = targetIdStr;
+      navigation.setParams?.({
+        selectedDiagnosticId: undefined,
+        diagnosticId: undefined,
+      });
       setSelectedItem(match);
-    } else {
+    } else if (!loading) {
+      handledTargetDiagnosticIdRef.current = targetIdStr;
+      navigation.setParams?.({
+        selectedDiagnosticId: undefined,
+        diagnosticId: undefined,
+      });
       vehicleApi
         .getDiagnosticsHistory()
         .then(items => {
@@ -315,7 +330,7 @@ const HistoryScreen = ({ navigation, route }) => {
           console.warn('Failed to load targeted diagnostic history item:', err?.message);
         });
     }
-  }, [targetDiagnosticId, history]);
+  }, [targetDiagnosticId, history, loading, navigation]);
 
   const activeVehicle = useMemo(
     () =>
@@ -417,9 +432,14 @@ const HistoryScreen = ({ navigation, route }) => {
             });
           }
 
-          if (activeSessions && typeof activeSessions === 'object') {
-            Object.keys(activeSessions).forEach(sessionKey => {
-              const session = activeSessions[sessionKey];
+          const sessionsDict =
+            activeSessions && typeof activeSessions === 'object'
+              ? activeSessions.sessions || activeSessions
+              : null;
+
+          if (sessionsDict && typeof sessionsDict === 'object') {
+            Object.keys(sessionsDict).forEach(sessionKey => {
+              const session = sessionsDict[sessionKey];
 
               if (
                 session &&
@@ -427,30 +447,55 @@ const HistoryScreen = ({ navigation, route }) => {
                 session.messages.length > 0 &&
                 (!session.userId || !userId || String(session.userId) === String(userId))
               ) {
-                const lastUserMsg = session.messages
-                  .slice()
-                  .reverse()
-                  .find(m => m.role === 'user' || m.sender === 'user');
+                // Only show conversations actually started by the user (skip default greeting-only chats)
+                const userMessages = session.messages.filter(m => {
+                  const role = String(m?.role || m?.sender || '').toLowerCase();
+                  if (role !== 'user') return false;
+                  const txt = String(m?.text || m?.message || '').trim();
+                  return Boolean(txt || m?.imageUri || m?.audioUri || m?.videoUri);
+                });
 
-                const lastAiMsg = session.messages
-                  .slice()
-                  .reverse()
-                  .find(m => m.role === 'assistant' || m.sender === 'assistant');
+                if (userMessages.length === 0) {
+                  return;
+                }
+
+                const firstUserMsg = userMessages[0];
+                const lastUserMsg = userMessages[userMessages.length - 1];
+                const nonWelcomeAiMsgs = session.messages.filter(m => {
+                  const role = String(m?.role || m?.sender || '').toLowerCase();
+                  if (role !== 'assistant' && role !== 'ai') return false;
+                  const txt = String(m?.text || m?.message || '').trim();
+                  return txt.length > 0 && !/^(hello|kamusta|kumusta)[^.!\n]*ready\s+(to|akong)\s+(analyze|i-analyze)/i.test(txt);
+                });
+                const lastAiMsg = nonWelcomeAiMsgs[nonWelcomeAiMsgs.length - 1];
+
+                const firstUserText = String(firstUserMsg?.text || firstUserMsg?.message || '').trim();
+                const derivedTitle =
+                  session.title &&
+                  session.title !== 'Ask VehiCare Chat' &&
+                  session.title !== 'Ask Revy Consultation'
+                    ? session.title
+                    : firstUserText
+                    ? firstUserText.length > 48
+                      ? `${firstUserText.slice(0, 48)}...`
+                      : firstUserText
+                    : session.vehicleName
+                    ? `Revy Chat (${session.vehicleName})`
+                    : 'Revy Consultation';
 
                 const summaryText =
                   lastAiMsg?.summary ||
                   lastAiMsg?.text ||
                   lastAiMsg?.message ||
                   lastUserMsg?.text ||
+                  lastUserMsg?.message ||
                   'Revy Consultation';
 
                 combinedItems.push(
                   normalizeHistoryItem({
                     id: `chat:${sessionKey}`,
                     type: 'chat',
-                    title: session.vehicleName
-                      ? `Revy Chat (${session.vehicleName})`
-                      : 'Ask Revy Consultation',
+                    title: derivedTitle,
                     summary:
                       typeof summaryText === 'string'
                         ? summaryText
@@ -595,7 +640,30 @@ const HistoryScreen = ({ navigation, route }) => {
   }, [navigation, loadHistory]);
 
   const filteredHistory = useMemo(() => {
-    let result = [...history];
+    const isDefaultWelcomeOnlyChat = item => {
+      if (normalizeItemType(item?.type) !== 'chat') return false;
+      if (Array.isArray(item.messages) && item.messages.length > 0) {
+        const hasUserTurn = item.messages.some(m => {
+          const role = String(m?.role || m?.sender || '').toLowerCase();
+          if (role !== 'user') return false;
+          const txt = String(m?.text || m?.message || '').trim();
+          return Boolean(txt || m?.imageUri || m?.audioUri || m?.videoUri);
+        });
+        if (!hasUserTurn) return true;
+      }
+      const summaryStr = String(item?.summary || '').trim();
+      const titleStr = String(item?.title || '').trim();
+      const isGenericTitle =
+        !titleStr ||
+        /^(ask vehicare chat|ask revy consultation|revy chat|chat\b)/i.test(titleStr);
+      const isWelcomeGreeting =
+        /^(hello|kamusta|kumusta)[^.!\n]*ready\s+(to|akong)\s+(analyze|i-analyze)/i.test(
+          summaryStr,
+        );
+      return isGenericTitle && isWelcomeGreeting;
+    };
+
+    let result = history.filter(item => !isDefaultWelcomeOnlyChat(item));
 
     if (filter !== 'all') {
       result = result.filter(item => normalizeItemType(item.type) === filter);
