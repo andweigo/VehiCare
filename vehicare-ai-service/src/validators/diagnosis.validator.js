@@ -129,6 +129,16 @@ export const diagnosisInputSchema = z.object({
     media_base64: z.string().optional().nullable(),
     media_mime: z.string().optional(),
     history: historySchema.optional().default([]),
+    step_context: z.object({
+      guide_title: z.string().max(250).optional(),
+      step_number: z.number().int().min(1).max(100).optional(),
+      total_steps: z.number().int().min(1).max(100).optional(),
+      step_title: z.string().max(250).optional(),
+      step_instructions: z.string().max(1500).optional(),
+      step_check: z.string().max(600).optional().nullable(),
+      step_warning: z.string().max(600).optional().nullable(),
+      steps_summary: z.array(z.string().max(300)).max(20).optional().default([]),
+    }).optional().nullable(),
   }),
 }).superRefine((payload, context) => {
   const mediaTypes = ['image', 'voice', 'video', 'audio'];

@@ -73,16 +73,13 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
     );
   }, [activeCategory, allRecommendations, categoryId]);
 
-  const TODO_PAGE_SIZE = 15;
-  const [todoPage, setTodoPage] = useState(1);
-  const totalTodoPages = Math.max(
-    1,
-    Math.ceil(categoryTodoItems.length / TODO_PAGE_SIZE),
+  const LAZY_STEP = 10;
+  const [visibleTodoCount, setVisibleTodoCount] = useState(LAZY_STEP);
+  const paginatedTodoItems = useMemo(
+    () => categoryTodoItems.slice(0, visibleTodoCount),
+    [categoryTodoItems, visibleTodoCount],
   );
-  const paginatedTodoItems = useMemo(() => {
-    const start = (todoPage - 1) * TODO_PAGE_SIZE;
-    return categoryTodoItems.slice(start, start + TODO_PAGE_SIZE);
-  }, [categoryTodoItems, todoPage]);
+  const hasMoreTodos = categoryTodoItems.length > visibleTodoCount;
 
   const categoryHistoryItems = useMemo(
     () =>
@@ -355,47 +352,26 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
           })
         )}
 
-        {/* Pagination */}
-        {categoryTodoItems.length > TODO_PAGE_SIZE && (
+        {/* Lazy Loading Footer */}
+        {categoryTodoItems.length > LAZY_STEP && (
           <View style={styles.paginationWrap}>
             <Text style={[styles.paginationInfo, { color: theme.muted }]}>
-              {(todoPage - 1) * TODO_PAGE_SIZE + 1}–
-              {Math.min(todoPage * TODO_PAGE_SIZE, categoryTodoItems.length)} of{' '}
+              Showing {Math.min(visibleTodoCount, categoryTodoItems.length)} of{' '}
               {categoryTodoItems.length}
             </Text>
-            <View style={styles.paginationRow}>
+            {hasMoreTodos ? (
               <TouchableOpacity
-                style={[
-                  styles.pageBtn,
-                  {
-                    backgroundColor: theme.surface,
-                    opacity: todoPage === 1 ? 0.38 : 1,
-                  },
-                ]}
-                disabled={todoPage === 1}
-                onPress={() => setTodoPage((p) => Math.max(1, p - 1))}
-              >
-                <Icon name="chevron-left" size={18} color={theme.text} />
-              </TouchableOpacity>
-              <Text style={[styles.pageNumText, { color: theme.text }]}>
-                {todoPage} / {totalTodoPages}
-              </Text>
-              <TouchableOpacity
-                style={[
-                  styles.pageBtn,
-                  {
-                    backgroundColor: theme.surface,
-                    opacity: todoPage >= totalTodoPages ? 0.38 : 1,
-                  },
-                ]}
-                disabled={todoPage >= totalTodoPages}
+                style={[styles.pageBtn, { backgroundColor: theme.surface, paddingHorizontal: 14, width: 'auto' }]}
+                activeOpacity={0.8}
                 onPress={() =>
-                  setTodoPage((p) => Math.min(totalTodoPages, p + 1))
+                  setVisibleTodoCount((c) => Math.min(categoryTodoItems.length, c + LAZY_STEP))
                 }
               >
-                <Icon name="chevron-right" size={18} color={theme.text} />
+                <Text style={[styles.pageNumText, { color: theme.text }]}>
+                  Load more ({categoryTodoItems.length - visibleTodoCount} left)
+                </Text>
               </TouchableOpacity>
-            </View>
+            ) : null}
           </View>
         )}
 

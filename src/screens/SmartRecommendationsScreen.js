@@ -94,7 +94,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     setLocalCompletedIds([]);
     setExpandedCardIds(new Set());
     setSelectedDiagnosisModal(null);
-    setRecPage(1);
+    setVisibleRecCount(10);
   }, [activeVehicleId]);
 
   const handleOpenDiagnosisModal = useCallback(item => {
@@ -211,8 +211,8 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     });
   }, []);
 
-  const REC_PAGE_SIZE = 15;
-  const [recPage, setRecPage] = useState(1);
+  const REC_LAZY_STEP = 10;
+  const [visibleRecCount, setVisibleRecCount] = useState(REC_LAZY_STEP);
   const mainScrollViewRef = useRef(null);
 
   /*
@@ -258,21 +258,19 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     return allOrderedItems;
   }, [activeTab, triSections, allOrderedItems]);
 
-  const totalRecPages = Math.max(1, Math.ceil(currentTabItems.length / REC_PAGE_SIZE));
+  const paginatedRecItems = useMemo(
+    () => currentTabItems.slice(0, visibleRecCount),
+    [currentTabItems, visibleRecCount],
+  );
+  const hasMoreRecs = currentTabItems.length > visibleRecCount;
 
-  const paginatedRecItems = useMemo(() => {
-    const start = (recPage - 1) * REC_PAGE_SIZE;
-    return currentTabItems.slice(start, start + REC_PAGE_SIZE);
-  }, [currentTabItems, recPage]);
-
-  const handlePageChange = useCallback(newPage => {
-    setRecPage(newPage);
-    mainScrollViewRef.current?.scrollTo({ y: 0, animated: true });
-  }, []);
+  const handleLoadMoreRecs = useCallback(() => {
+    setVisibleRecCount(prev => Math.min(currentTabItems.length, prev + REC_LAZY_STEP));
+  }, [currentTabItems.length]);
 
   const handleTabChange = useCallback(tabKey => {
     setActiveTab(tabKey);
-    setRecPage(1);
+    setVisibleRecCount(REC_LAZY_STEP);
   }, []);
 
   const isRecommendationCompleted = useCallback(
@@ -708,62 +706,26 @@ const SmartRecommendationsScreen = ({ navigation }) => {
             </View>
           )}
 
-          {/* PAGINATION CONTROLS */}
-          {currentTabItems.length > REC_PAGE_SIZE && (
+          {/* LAZY LOAD FOOTER */}
+          {currentTabItems.length > REC_LAZY_STEP && (
             <View style={[styles.paginationContainer, { borderTopColor: theme.border }]}>
               <Text style={[styles.paginationSummary, { color: theme.textSecondary }]}>
-                Showing {((recPage - 1) * REC_PAGE_SIZE) + 1}–{Math.min(recPage * REC_PAGE_SIZE, currentTabItems.length)} of {currentTabItems.length} recommendations
+                Showing {Math.min(visibleRecCount, currentTabItems.length)} of {currentTabItems.length} recommendations
               </Text>
-              <View style={styles.paginationControls}>
+              {hasMoreRecs ? (
                 <TouchableOpacity
                   style={[
                     styles.pageNavButton,
-                    { backgroundColor: theme.subtleFill, opacity: recPage === 1 ? 0.4 : 1 },
+                    { backgroundColor: theme.subtleFill, alignSelf: 'center', paddingHorizontal: 18 },
                   ]}
-                  disabled={recPage === 1}
-                  onPress={() => handlePageChange(Math.max(1, recPage - 1))}
+                  activeOpacity={0.8}
+                  onPress={handleLoadMoreRecs}
                 >
-                  <Icon name="chevron-left" size={18} color={theme.text} />
-                  <Text style={[styles.pageNavButtonText, { color: theme.text }]}>Prev</Text>
+                  <Text style={[styles.pageNavButtonText, { color: theme.text }]}>
+                    Load more ({currentTabItems.length - visibleRecCount} left)
+                  </Text>
                 </TouchableOpacity>
-
-                <View style={styles.pagePillsRow}>
-                  {Array.from({ length: totalRecPages }, (_, idx) => idx + 1).map(pageNum => {
-                    const isActive = pageNum === recPage;
-                    return (
-                      <TouchableOpacity
-                        key={pageNum}
-                        style={[
-                          styles.pagePill,
-                          { backgroundColor: isActive ? BRAND : theme.subtleFill },
-                        ]}
-                        onPress={() => handlePageChange(pageNum)}
-                      >
-                        <Text
-                          style={[
-                            styles.pagePillText,
-                            { color: isActive ? '#FFFFFF' : theme.textSecondary },
-                          ]}
-                        >
-                          {pageNum}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.pageNavButton,
-                    { backgroundColor: theme.subtleFill, opacity: recPage >= totalRecPages ? 0.4 : 1 },
-                  ]}
-                  disabled={recPage >= totalRecPages}
-                  onPress={() => handlePageChange(Math.min(totalRecPages, recPage + 1))}
-                >
-                  <Text style={[styles.pageNavButtonText, { color: theme.text }]}>Next</Text>
-                  <Icon name="chevron-right" size={18} color={theme.text} />
-                </TouchableOpacity>
-              </View>
+              ) : null}
             </View>
           )}
         </View>

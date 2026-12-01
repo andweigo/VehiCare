@@ -28,7 +28,8 @@ import {
   handleActivityPress,
 } from '../utils/activityUtils';
 
-const ITEMS_PER_PAGE = 15;
+const INITIAL_VISIBLE_COUNT = 10;
+const LOAD_MORE_STEP = 10;
 
 const getActivityLabel = type => {
   const norm = String(type || '').toLowerCase();
@@ -46,142 +47,60 @@ const ActivityScreen = ({ navigation }) => {
   const isDark = theme?.name === 'dark';
   const { activities, loading } = useRecentActivities(100);
   const showSkeleton = useScreenSkeleton(loading, 'Activity');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
   const listRef = useRef(null);
 
   const surfaceBg = isDark ? '#16161B' : '#F3F4F6';
-  const activePillBg = isDark ? STUDIO_PAPER : STUDIO_INK_DARK;
-  const activePillText = isDark ? STUDIO_INK_DARK : '#FFFFFF';
 
-  const shouldPaginate = activities.length >= ITEMS_PER_PAGE;
-  const totalPages = Math.max(1, Math.ceil(activities.length / ITEMS_PER_PAGE));
+  const hasMore = activities.length > visibleCount;
 
-  const paginatedActivities = useMemo(() => {
-    if (!shouldPaginate) return activities;
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return activities.slice(start, start + ITEMS_PER_PAGE);
-  }, [activities, currentPage, shouldPaginate]);
-
-  const sections = useMemo(
-    () => groupActivitiesByDate(paginatedActivities),
-    [paginatedActivities],
+  const visibleActivities = useMemo(
+    () => activities.slice(0, visibleCount),
+    [activities, visibleCount],
   );
 
-  const scrollToTop = () => {
-    listRef.current?.scrollToLocation({ sectionIndex: 0, itemIndex: 0, animated: true });
+  const sections = useMemo(
+    () => groupActivitiesByDate(visibleActivities),
+    [visibleActivities],
+  );
+
+  const handleLoadMore = () => {
+    if (hasMore) {
+      setVisibleCount(prev => Math.min(activities.length, prev + LOAD_MORE_STEP));
+    }
   };
 
   const renderPaginationFooter = () => {
-    if (!shouldPaginate) {
+    if (activities.length <= INITIAL_VISIBLE_COUNT) {
       return <View style={styles.footerSpacer} />;
     }
 
-    const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
-    const endItem = Math.min(activities.length, currentPage * ITEMS_PER_PAGE);
+    const shown = Math.min(visibleCount, activities.length);
+    const remaining = Math.max(0, activities.length - shown);
 
     return (
       <View style={[styles.paginationBlock, { borderTopColor: theme.border }]}>
-        <View style={styles.paginationInfoRow}>
-          <Text style={[styles.paginationInfoText, { color: theme.textSecondary }]}>
-            Showing{' '}
-            <Text style={[styles.paginationBold, { color: theme.text }]}>
-              {startItem}–{endItem}
-            </Text>{' '}
-            of{' '}
-            <Text style={[styles.paginationBold, { color: theme.text }]}>
-              {activities.length}
+        <Text style={[styles.paginationInfoText, { color: theme.textSecondary, textAlign: 'center', marginBottom: remaining > 0 ? 10 : 0 }]}>
+          Showing{' '}
+          <Text style={[styles.paginationBold, { color: theme.text }]}>
+            {shown}
+          </Text>{' '}
+          of{' '}
+          <Text style={[styles.paginationBold, { color: theme.text }]}>
+            {activities.length}
+          </Text>
+        </Text>
+        {remaining > 0 ? (
+          <TouchableOpacity
+            onPress={handleLoadMore}
+            activeOpacity={0.8}
+            style={[styles.paginationNavButton, { backgroundColor: surfaceBg, alignSelf: 'center', paddingHorizontal: 18 }]}
+          >
+            <Text style={[styles.paginationNavText, { color: theme.text }]}>
+              Load more ({remaining} left)
             </Text>
-          </Text>
-          <Text style={[styles.pageIndicatorText, { color: BRAND }]}>
-            Page {currentPage} / {totalPages}
-          </Text>
-        </View>
-
-        <View style={styles.paginationControlsRow}>
-          <TouchableOpacity
-            disabled={currentPage === 1}
-            onPress={() => {
-              if (currentPage > 1) {
-                setCurrentPage(p => p - 1);
-                scrollToTop();
-              }
-            }}
-            activeOpacity={0.75}
-            style={[
-              styles.paginationNavButton,
-              {
-                backgroundColor: surfaceBg,
-                opacity: currentPage === 1 ? 0.35 : 1,
-              },
-            ]}
-          >
-            <Icon name="chevron-left" size={18} color={theme.text} />
-            <Text style={[styles.paginationNavText, { color: theme.text }]}>Prev</Text>
           </TouchableOpacity>
-
-          <View style={styles.pagePillsRow}>
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(p => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
-              .map((p, idx, arr) => {
-                const showEllipsis = idx > 0 && p - arr[idx - 1] > 1;
-                const isActive = p === currentPage;
-                return (
-                  <React.Fragment key={p}>
-                    {showEllipsis ? (
-                      <Text style={[styles.paginationDots, { color: theme.textSecondary }]}>
-                        ···
-                      </Text>
-                    ) : null}
-                    <TouchableOpacity
-                      onPress={() => {
-                        setCurrentPage(p);
-                        scrollToTop();
-                      }}
-                      activeOpacity={0.8}
-                      style={[
-                        styles.pagePill,
-                        {
-                          backgroundColor: isActive ? activePillBg : surfaceBg,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.pagePillText,
-                          {
-                            color: isActive ? activePillText : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {p}
-                      </Text>
-                    </TouchableOpacity>
-                  </React.Fragment>
-                );
-              })}
-          </View>
-
-          <TouchableOpacity
-            disabled={currentPage === totalPages}
-            onPress={() => {
-              if (currentPage < totalPages) {
-                setCurrentPage(p => p + 1);
-                scrollToTop();
-              }
-            }}
-            activeOpacity={0.75}
-            style={[
-              styles.paginationNavButton,
-              {
-                backgroundColor: surfaceBg,
-                opacity: currentPage === totalPages ? 0.35 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.paginationNavText, { color: theme.text }]}>Next</Text>
-            <Icon name="chevron-right" size={18} color={theme.text} />
-          </TouchableOpacity>
-        </View>
+        ) : null}
       </View>
     );
   };
@@ -304,6 +223,8 @@ const ActivityScreen = ({ navigation }) => {
             </TouchableOpacity>
           );
         }}
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.4}
         ListFooterComponent={renderPaginationFooter}
         ListEmptyComponent={
           !loading ? (

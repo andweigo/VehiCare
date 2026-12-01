@@ -161,7 +161,7 @@ export const VehicleProvider = ({ children }) => {
       const result = await vehicleApi.getMyVehicles();
 
       const rawList = Array.isArray(result)
-        ? result
+        ? result.filter(v => v && !v.isArchived && !v.archived_at && v.status !== 'archived')
         : [];
 
       let photoMap = {};

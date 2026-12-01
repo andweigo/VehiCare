@@ -19,6 +19,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import apiClient from '../api/apiClient';
 import RevMascot from '../components/RevMascot';
 import SplitScreenHeader from '../components/SplitScreenHeader';
+import StudioDropdown from '../components/StudioDropdown';
 import { useAuth } from '../context/AuthContext';
 import {
   BRAND,
@@ -233,39 +234,14 @@ const ReportProblemScreen = ({ navigation }) => {
                   PROBLEM CATEGORY *
                 </Text>
 
-                <View style={styles.categoryGrid}>
-                  {PROBLEM_CATEGORIES.map(cat => {
-                    const isSelected = category === cat.id;
-                    return (
-                      <TouchableOpacity
-                        key={cat.id}
-                        style={[
-                          styles.categoryPill,
-                          {
-                            backgroundColor: isSelected ? activePillBg : inputBg,
-                          },
-                        ]}
-                        activeOpacity={0.8}
-                        onPress={() => setCategory(cat.id)}
-                      >
-                        <Icon
-                          name={cat.icon}
-                          size={15}
-                          color={isSelected ? activePillText : theme.textSecondary}
-                          style={styles.pillIcon}
-                        />
-                        <Text
-                          style={[
-                            styles.categoryPillText,
-                            { color: isSelected ? activePillText : theme.text },
-                          ]}
-                        >
-                          {cat.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <StudioDropdown
+                  testID="problem-category-dropdown"
+                  label="Problem Category"
+                  placeholder="Select problem category"
+                  options={PROBLEM_CATEGORIES}
+                  value={category}
+                  onChange={setCategory}
+                />
               </View>
 
               {/* TITLE */}

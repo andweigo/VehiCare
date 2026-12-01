@@ -111,16 +111,18 @@ class AIAssistantActionService
             $allowance = $lockedUser->vehicleAllowance();
             $isPremium = $lockedUser->isPremium();
 
-            $countToCheck = $isPremium
-                ? $lockedUser->vehicles()->count()
-                : $lockedUser->activeVehicles()->count();
+            if ($lockedUser->vehicles()->whereNotNull('archived_at')->exists()) {
+                $lockedUser->vehicles()->whereNotNull('archived_at')->delete();
+            }
+
+            $countToCheck = $lockedUser->vehicles()->whereNull('archived_at')->count();
 
             if ($countToCheck >= $allowance) {
                 return [
                     'success' => false,
                     'message' => $isPremium
-                        ? "Your Premium plan allows up to {$allowance} vehicle profile(s) (including archived vehicles)."
-                        : "Your current plan allows only {$allowance} active vehicle profile. Upgrade to Premium to add more vehicles.",
+                        ? "Your Premium plan allows up to {$allowance} vehicle profile(s)."
+                        : "Your Free plan allows only {$allowance} vehicle profile. Upgrade to Premium to add more vehicles.",
                     'code' => 'VEHICLE_LIMIT_REACHED',
                 ];
             }

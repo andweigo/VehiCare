@@ -37,7 +37,8 @@ class AIServiceClient
         array $historicalContext = [],
         array $diagnosticState = [],
         ?string $rootSymptom = null,
-        ?string $analysisDepth = 'balanced'
+        ?string $analysisDepth = 'balanced',
+        ?array $stepContext = null
     ): array {
         if ($this->secret === '') {
             throw new AIServiceException(
@@ -81,6 +82,7 @@ class AIServiceClient
                 'media_base64' => $mediaBase64,
                 'media_mime' => $mediaMime ?: 'image/jpeg',
                 'history' => $history,
+                'step_context' => !empty($stepContext) ? $stepContext : null,
             ],
         ];
 

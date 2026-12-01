@@ -13,6 +13,7 @@ import { useAuth } from './AuthContext';
 import { useVehicle } from './VehicleContext';
 import vehicleApi from '../api/vehicleApi';
 import { getAiErrorMessage } from '../utils/aiErrorHelper';
+import { isRequestCancelledError } from '../utils/networkError';
 import {
   loadActiveChatSessions,
   saveActiveChatSessions,
@@ -99,6 +100,8 @@ export const ChatProvider = ({ children }) => {
   const identityLoadPendingRef = useRef(false);
   const requestPayloadsRef = useRef(new Map());
   const inFlightRequestsRef = useRef(new Set());
+  const abortControllersRef = useRef(new Map());
+  const reopenedSessionIdRef = useRef(null);
   const identityEpochRef = useRef({ userId, logoutSignal, epoch: 0 });
 
   if (
@@ -571,6 +574,16 @@ export const ChatProvider = ({ children }) => {
     if (inFlightRequestsRef.current.has(sessionId)) return { busy: true };
     inFlightRequestsRef.current.add(sessionId);
 
+    const abortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (abortController) {
+      abortControllersRef.current.set(sessionId, {
+        controller: abortController,
+        key,
+        ownerUserId,
+        userMessageId,
+      });
+    }
+
     try {
       const requestPayload = withRequestId(payload);
       requestPayloadsRef.current.set(key, { payload: requestPayload, ownerUserId, sessionId });
@@ -579,11 +592,31 @@ export const ChatProvider = ({ children }) => {
         [key]: { status: 'pending', sessionId, userMessageId },
       }));
       removeMessageFromSession(sessionId, ownerUserId, `assistant-err-${userMessageId}`);
+      removeMessageFromSession(sessionId, ownerUserId, `assistant-stopped-${userMessageId}`);
 
       let data;
       try {
-        data = await vehicleApi.submitDiagnostic(requestPayload, token);
+        data = await vehicleApi.submitDiagnostic(
+          requestPayload,
+          token,
+          abortController ? { signal: abortController.signal } : {},
+        );
       } catch (error) {
+        if (isRequestCancelledError(error) || abortController?.signal?.aborted) {
+          setRequestStates(previous => {
+            const next = { ...previous };
+            next[key] = {
+              status: 'failed',
+              sessionId,
+              userMessageId,
+              error: 'Response stopped.',
+              retryable: true,
+              cancelled: true,
+            };
+            return next;
+          });
+          return { cancelled: true };
+        }
         if (
           identityEpochRef.current.epoch !== ownerEpoch ||
           String(identityEpochRef.current.userId ?? '') !== String(ownerUserId ?? '')
@@ -628,6 +661,10 @@ export const ChatProvider = ({ children }) => {
         return { error };
       }
 
+      if (abortController?.signal?.aborted) {
+        return { cancelled: true };
+      }
+
       if (
         identityEpochRef.current.epoch !== ownerEpoch ||
         String(identityEpochRef.current.userId ?? '') !== String(ownerUserId ?? '')
@@ -644,7 +681,9 @@ export const ChatProvider = ({ children }) => {
         text,
         message: text,
         diagnosisData: (data?.type === 'diagnostic' || data?.type === 'action_proposal' || data?.upgrade_required || data?.status === 'needs_clarification'
-          || (data?.clarification_questions && data.clarification_questions.length > 0)) ? data : null,
+          || (data?.clarification_questions && data.clarification_questions.length > 0)
+          || (Array.isArray(data?.suggested_actions) && data.suggested_actions.length > 0)) ? data : null,
+        suggestedActions: Array.isArray(data?.suggested_actions) ? data.suggested_actions : [],
         clarificationQuestions: data?.clarification_questions || data?.clarificationQuestions || [],
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
@@ -702,9 +741,62 @@ export const ChatProvider = ({ children }) => {
       console.warn('[ChatContext] Failed to format diagnostic response:', error?.message);
       return { processingError: error };
     } finally {
+      if (abortControllersRef.current.get(sessionId)?.controller === abortController) {
+        abortControllersRef.current.delete(sessionId);
+      }
       inFlightRequestsRef.current.delete(sessionId);
     }
-  }, [addMessageToSession, removeMessageFromSession, token]);
+  }, [addMessageToSession, removeMessageFromSession, token, isAuthenticated]);
+
+  const cancelDiagnosticRequest = useCallback((sessionId) => {
+    const targetSessionId = sessionId || currentSessionId;
+    if (!targetSessionId) return false;
+
+    const active = abortControllersRef.current.get(targetSessionId);
+    if (active) {
+      try {
+        active.controller.abort();
+      } catch {
+        // ignore abort errors
+      }
+      abortControllersRef.current.delete(targetSessionId);
+      inFlightRequestsRef.current.delete(targetSessionId);
+      addMessageToSession(targetSessionId, active.ownerUserId, {
+        id: `assistant-stopped-${active.userMessageId}`,
+        role: 'assistant',
+        sender: 'assistant',
+        text: 'Stopped generating response. You can edit your message or tap Try Again anytime.',
+        message: 'Stopped generating response. You can edit your message or tap Try Again anytime.',
+        requestErrorFor: active.userMessageId,
+        isStoppedNote: true,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+      setRequestStates(previous => ({
+        ...previous,
+        [active.key]: {
+          status: 'failed',
+          sessionId: targetSessionId,
+          userMessageId: active.userMessageId,
+          error: 'Response stopped.',
+          retryable: true,
+          cancelled: true,
+        },
+      }));
+      return true;
+    }
+
+    inFlightRequestsRef.current.delete(targetSessionId);
+    setRequestStates(previous => {
+      const next = { ...previous };
+      Object.keys(next).forEach(k => {
+        if (next[k]?.sessionId === targetSessionId && next[k]?.status === 'pending') {
+          next[k] = { ...next[k], status: 'failed', retryable: true, cancelled: true };
+        }
+      });
+      return next;
+    });
+    return true;
+  }, [currentSessionId, addMessageToSession]);
 
   const retryDiagnosticRequest = useCallback(async ({
     sessionId,
@@ -834,19 +926,71 @@ export const ChatProvider = ({ children }) => {
 
   const fetchChatSession = useCallback(async (sessionId) => {
     if (!sessionId) return null;
-    const cleanId = String(sessionId).replace(/^chat:/, '');
+    const cleanId = String(sessionId).replace(/^(chat:|diag-remote:|diagnosis:)/, '');
     const ownerUserId = userId;
     const ownerEpoch = identityEpochRef.current.epoch;
 
-    // Check local map first
-    const currentMap = { ...sessionsMapRef.current };
-    if (currentMap[cleanId]) {
-      if (String(currentMap[cleanId].userId ?? '') !== String(ownerUserId ?? '')) return null;
-      setCurrentSessionId(cleanId);
-      return currentMap[cleanId];
+    const formatTimeLabel = ts => {
+      if (!ts) return '';
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    };
+
+    // Check local in-memory map first (and AsyncStorage backup if not in memory yet)
+    let currentMap = { ...sessionsMapRef.current };
+    let localMatch =
+      currentMap[cleanId] ||
+      Object.values(currentMap).find(
+        s => s && (String(s.id) === cleanId || String(s.serverId || '') === cleanId),
+      );
+
+    if (!localMatch) {
+      try {
+        const stored = await loadActiveChatSessions(ownerUserId);
+        if (stored && typeof stored === 'object' && stored.sessions) {
+          localMatch =
+            stored.sessions[cleanId] ||
+            Object.values(stored.sessions).find(
+              s => s && (String(s.id) === cleanId || String(s.serverId || '') === cleanId),
+            );
+          if (localMatch) {
+            currentMap = { ...currentMap, [localMatch.id]: localMatch };
+          }
+        }
+      } catch {
+        // ignore storage read errors
+      }
     }
 
-    // Otherwise fetch from Laravel
+    if (
+      localMatch &&
+      Array.isArray(localMatch.messages) &&
+      localMatch.messages.length > 0 &&
+      (localMatch.userId == null || String(localMatch.userId) === String(ownerUserId ?? ''))
+    ) {
+      const hydratedLocal = {
+        ...localMatch,
+        userId: localMatch.userId ?? ownerUserId,
+        messages: localMatch.messages.map((m, idx) => ({
+          ...m,
+          id: m.id || `hist-msg-${cleanId}-${idx}`,
+          sender: m.sender || m.role || 'user',
+          role: m.role || m.sender || 'user',
+          message: m.message || m.text || '',
+          text: m.text || m.message || '',
+          time: m.time || formatTimeLabel(m.createdAt || m.created_at),
+        })),
+      };
+      const updatedMap = { ...sessionsMapRef.current, [hydratedLocal.id]: hydratedLocal };
+      setSessionsMap(updatedMap);
+      sessionsMapRef.current = updatedMap;
+      reopenedSessionIdRef.current = hydratedLocal.id;
+      setCurrentSessionId(hydratedLocal.id);
+      return hydratedLocal;
+    }
+
+    // Otherwise fetch full conversation from Laravel
     if (isAuthenticated) {
       try {
         const serverSession = await vehicleApi.getChatSessionById(cleanId);
@@ -855,29 +999,40 @@ export const ChatProvider = ({ children }) => {
           String(identityEpochRef.current.userId ?? '') !== String(ownerUserId ?? '')
         ) return null;
         if (serverSession && serverSession.id) {
+          const rawMessages = Array.isArray(serverSession.messages) ? serverSession.messages : [];
           const formattedSession = {
-            id: serverSession.id,
+            id: String(serverSession.id),
+            serverId: serverSession.id,
             userId: ownerUserId,
-            vehicleId: serverSession.vehicle?.id || null,
+            vehicleId: serverSession.vehicle?.id || serverSession.vehicle_id || null,
             vehicleName: serverSession.vehicle?.name || null,
-            title: serverSession.title,
+            title: serverSession.title || 'Revy Consultation',
             type: serverSession.type || 'general',
             status: serverSession.status || 'completed',
             createdAt: serverSession.created_at,
             updatedAt: serverSession.updated_at,
-            messages: (serverSession.messages || []).map(m => ({
-              id: m.id,
-              sender: m.sender || m.role || 'user',
-              role: m.role || m.sender || 'user',
-              message: m.text || m.message || '',
-              text: m.text || m.message || '',
-              createdAt: m.created_at,
-            })),
+            messages: rawMessages.map((m, idx) => {
+              const role = (m.role || m.sender || 'user') === 'ai' ? 'assistant' : (m.role || m.sender || 'user');
+              const meta = m.metadata && typeof m.metadata === 'object' ? m.metadata : {};
+              return {
+                id: String(m.id || `srv-msg-${serverSession.id}-${idx}`),
+                sender: role,
+                role,
+                message: m.text || m.message || m.content || '',
+                text: m.text || m.message || m.content || '',
+                diagnosisData: m.diagnosisData || meta.diagnosisData || meta.diagnosis_data || null,
+                suggestedActions: m.suggestedActions || meta.suggestedActions || meta.suggested_actions || [],
+                imageUri: m.imageUri || meta.imageUri || m.image_url || null,
+                createdAt: m.created_at,
+                time: m.time || formatTimeLabel(m.created_at),
+              };
+            }),
           };
 
           const updatedMap = { ...sessionsMapRef.current, [formattedSession.id]: formattedSession };
           setSessionsMap(updatedMap);
           sessionsMapRef.current = updatedMap;
+          reopenedSessionIdRef.current = formattedSession.id;
           setCurrentSessionId(formattedSession.id);
           return formattedSession;
         }
@@ -923,6 +1078,7 @@ export const ChatProvider = ({ children }) => {
         conversationUiState,
         updateConversationUiState,
         submitDiagnosticRequest: executeDiagnosticRequest,
+        cancelDiagnosticRequest,
         retryDiagnosticRequest,
         clearActiveChat,
         completeCurrentSession,

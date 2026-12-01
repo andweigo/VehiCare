@@ -238,17 +238,12 @@ const VehicleProfileModal = ({
       vehicleProfile?.is_active,
   );
 
-  const isArchived = Boolean(
-    vehicleProfile?.isArchived || vehicleProfile?.status === 'archived',
-  );
   const photoUri = resolveVehiclePhoto(vehicleProfile);
 
-  const statusColor = isArchived
-    ? theme.textSecondary
-    : isCurrentlyActive
+  const statusColor = isCurrentlyActive
     ? STUDIO_LIME
     : theme.textSecondary;
-  const statusLabel = isArchived ? 'ARCHIVED' : isCurrentlyActive ? 'ACTIVE' : 'SAVED';
+  const statusLabel = isCurrentlyActive ? 'ACTIVE' : 'SAVED';
 
   const handlePickVehiclePhoto = async () => {
     if (!vehicleProfile) return;
@@ -579,7 +574,7 @@ const VehicleProfileModal = ({
                 </TouchableOpacity>
               ) : (
                 <>
-                  {!isArchived && !isCurrentlyActive ? (
+                  {!isCurrentlyActive ? (
                     <TouchableOpacity
                       style={styles.primaryActionBtn}
                       activeOpacity={0.85}
@@ -595,69 +590,21 @@ const VehicleProfileModal = ({
                     </TouchableOpacity>
                   ) : null}
 
-                  {!isArchived ? (
-                    <View style={styles.multiActionRow}>
-                      <TouchableOpacity
-                        style={[styles.secondaryActionBtn, { backgroundColor: surfaceBg }]}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          onClose?.();
-                          onCorrectVehicle?.();
-                        }}
-                      >
-                        <Icon name="edit" size={16} color={BRAND} />
-                        <Text style={[styles.secondaryActionBtnText, { color: theme.text }]}>
-                          Correct Info
-                        </Text>
-                      </TouchableOpacity>
-
-                      {isPremium ? (
-                        <TouchableOpacity
-                          style={[styles.secondaryActionBtn, { backgroundColor: surfaceBg }]}
-                          activeOpacity={0.8}
-                          onPress={() => {
-                            onClose?.();
-                            onArchiveVehicle?.();
-                          }}
-                        >
-                          <Icon name="archive" size={16} color={theme.textSecondary} />
-                          <Text
-                            style={[
-                              styles.secondaryActionBtnText,
-                              { color: theme.textSecondary },
-                            ]}
-                          >
-                            Archive
-                          </Text>
-                        </TouchableOpacity>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  {isArchived ? (
-                    <View style={styles.archivedBox}>
-                      {typeof onRestoreVehicle === 'function' ? (
-                        <TouchableOpacity
-                          style={styles.primaryActionBtn}
-                          activeOpacity={0.85}
-                          onPress={() => {
-                            onClose?.();
-                            onRestoreVehicle();
-                          }}
-                        >
-                          <Icon name="unarchive" size={17} color={STUDIO_INK_DARK} />
-                          <Text style={styles.primaryActionBtnText}>
-                            Restore Vehicle
-                          </Text>
-                        </TouchableOpacity>
-                      ) : null}
-                      <Text
-                        style={[styles.archivedActionText, { color: theme.textSecondary }]}
-                      >
-                        Restore this vehicle to request corrections or set it active.
+                  <View style={styles.multiActionRow}>
+                    <TouchableOpacity
+                      style={[styles.secondaryActionBtn, { backgroundColor: surfaceBg }]}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        onClose?.();
+                        onCorrectVehicle?.();
+                      }}
+                    >
+                      <Icon name="edit" size={16} color={BRAND} />
+                      <Text style={[styles.secondaryActionBtnText, { color: theme.text }]}>
+                        Correct Info
                       </Text>
-                    </View>
-                  ) : null}
+                    </TouchableOpacity>
+                  </View>
                 </>
               )}
             </View>

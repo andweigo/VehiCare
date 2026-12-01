@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -262,11 +263,14 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
     if (tabKey === 'Profile')       return navigationRef.navigate('Profile');
   };
 
+  const { width: viewportWidth } = useWindowDimensions();
+  const isCompactWidth = viewportWidth < 360;
   const activeIconColor = theme.accent || BRAND;
   const dockBg = isDark ? 'rgba(23, 23, 29, 0.96)' : 'rgba(255, 255, 255, 0.97)';
-  const activeTabBg = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(16, 16, 20, 0.08)';
+  const activeTabBg = isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(16, 16, 20, 0.075)';
   const inactiveIconColor = isDark ? '#8E8E98' : '#6B6B76';
   const bottomOffset = Math.max(14, (insets?.bottom || 0) + 8);
+  const horizontalInset = isCompactWidth ? 10 : 16;
 
   return (
     <>
@@ -285,7 +289,14 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
       />
       {!isVisible || sidebarOpen ? null : (
         <View
-          style={[styles.wrapper, { bottom: bottomOffset }]}
+          style={[
+            styles.wrapper,
+            {
+              bottom: bottomOffset,
+              left: horizontalInset,
+              right: horizontalInset,
+            },
+          ]}
           pointerEvents="box-none"
         >
           <View
@@ -293,6 +304,7 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
               styles.dock,
               {
                 backgroundColor: dockBg,
+                paddingHorizontal: isCompactWidth ? 6 : 8,
                 shadowColor: isDark ? '#000000' : '#101014',
                 shadowOpacity: isDark ? 0.52 : 0.14,
               },
@@ -311,6 +323,8 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
                       {
                         backgroundColor: activeIconColor,
                         shadowColor: activeIconColor,
+                        paddingHorizontal: isCompactWidth ? 13 : 17,
+                        marginHorizontal: isCompactWidth ? 3 : 5,
                       },
                     ]}
                     activeOpacity={0.86}
@@ -319,8 +333,14 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
                     accessibilityState={{ selected: isActive }}
                     accessibilityLabel="Ask Revy"
                   >
-                    <Icon name={tab.icon} size={20} color={STUDIO_INK_DARK} />
-                    <Text style={styles.primaryRevyLabel} numberOfLines={1}>
+                    <Icon name={tab.icon} size={isCompactWidth ? 18 : 20} color={STUDIO_INK_DARK} />
+                    <Text
+                      style={[
+                        styles.primaryRevyLabel,
+                        isCompactWidth && { fontSize: 12 },
+                      ]}
+                      numberOfLines={1}
+                    >
                       {tab.label}
                     </Text>
                   </TouchableOpacity>
@@ -330,27 +350,39 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
               return (
                 <TouchableOpacity
                   key={tab.key}
-                  style={[
-                    styles.tabBtn,
-                    isActive && { backgroundColor: activeTabBg },
-                  ]}
+                  style={styles.tabSlot}
                   activeOpacity={0.76}
                   onPress={() => handleTabPress(tab.key)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: isActive }}
                   accessibilityLabel={tab.label}
                 >
-                  <Icon
-                    name={tab.icon}
-                    size={21}
-                    color={isActive ? activeIconColor : inactiveIconColor}
-                  />
-                  {tab.key === 'Notifications' && unread > 0 ? (
-                    <View style={[styles.unreadDot, { backgroundColor: activeIconColor }]} />
-                  ) : null}
-                  {isActive ? (
-                    <View style={[styles.activeDot, { backgroundColor: activeIconColor }]} />
-                  ) : null}
+                  <View
+                    style={[
+                      styles.tabBtn,
+                      isActive && { backgroundColor: activeTabBg },
+                    ]}
+                  >
+                    <View style={styles.iconStack}>
+                      <Icon
+                        name={tab.icon}
+                        size={isCompactWidth ? 20 : 22}
+                        color={isActive ? activeIconColor : inactiveIconColor}
+                      />
+                      <View
+                        style={[
+                          styles.activeIndicatorBar,
+                          {
+                            backgroundColor: isActive ? activeIconColor : 'transparent',
+                            opacity: isActive ? 1 : 0,
+                          },
+                        ]}
+                      />
+                    </View>
+                    {tab.key === 'Notifications' && unread > 0 ? (
+                      <View style={[styles.unreadDot, { backgroundColor: activeIconColor }]} />
+                    ) : null}
+                  </View>
                 </TouchableOpacity>
               );
             })}
@@ -371,10 +403,10 @@ const styles = StyleSheet.create({
   },
   dock: {
     width: '100%',
-    maxWidth: 400,
-    height: 60,
+    maxWidth: 420,
+    height: 62,
     borderRadius: 999,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -384,11 +416,12 @@ const styles = StyleSheet.create({
   },
   primaryRevyBtn: {
     height: 46,
-    paddingHorizontal: 18,
+    paddingHorizontal: 17,
     borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
     gap: 6,
     shadowOpacity: 0.42,
     shadowRadius: 14,
@@ -401,24 +434,34 @@ const styles = StyleSheet.create({
     color: STUDIO_INK_DARK,
     letterSpacing: -0.2,
   },
+  tabSlot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: '100%',
+  },
   tabBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  activeDot: {
-    position: 'absolute',
-    bottom: 5,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+  iconStack: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingTop: 2,
+  },
+  activeIndicatorBar: {
+    width: 14,
+    height: 3,
+    borderRadius: 999,
   },
   unreadDot: {
     position: 'absolute',
-    top: 9,
+    top: 8,
     right: 10,
     width: 7,
     height: 7,

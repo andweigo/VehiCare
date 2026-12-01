@@ -316,8 +316,26 @@ class DiagnosticController extends Controller
             'model_number' => 'nullable|string|max:120',
             'history' => 'nullable|array',
             'diagnostic_state' => 'nullable',
+            'step_context' => 'nullable',
         ]);
         $diagnosticState = $this->sanitizeDiagnosticState($validated['diagnostic_state'] ?? []);
+        $rawStepContext = $request->input('step_context');
+        if (is_string($rawStepContext)) {
+            $decodedStep = json_decode($rawStepContext, true);
+            $rawStepContext = is_array($decodedStep) ? $decodedStep : null;
+        }
+        $stepContext = is_array($rawStepContext) && !empty($rawStepContext) ? [
+            'guide_title' => substr(trim((string) ($rawStepContext['guide_title'] ?? '')), 0, 250),
+            'step_number' => max(1, min(100, (int) ($rawStepContext['step_number'] ?? 1))),
+            'total_steps' => max(1, min(100, (int) ($rawStepContext['total_steps'] ?? 1))),
+            'step_title' => substr(trim((string) ($rawStepContext['step_title'] ?? '')), 0, 250),
+            'step_instructions' => substr(trim((string) ($rawStepContext['step_instructions'] ?? '')), 0, 1500),
+            'step_check' => isset($rawStepContext['step_check']) ? substr(trim((string) $rawStepContext['step_check']), 0, 600) : null,
+            'step_warning' => isset($rawStepContext['step_warning']) ? substr(trim((string) $rawStepContext['step_warning']), 0, 600) : null,
+            'steps_summary' => is_array($rawStepContext['steps_summary'] ?? null)
+                ? array_values(array_map(fn ($s) => substr(trim((string) $s), 0, 300), array_slice($rawStepContext['steps_summary'], 0, 20)))
+                : [],
+        ] : null;
 
         $vehicle = null;
         $rawVehicleId = $request->input('vehicle_id');
@@ -732,7 +750,7 @@ class DiagnosticController extends Controller
             $aiSource = 'gemini';
 
             // 1. Conversational Vehicle Onboarding (Add Vehicle through Chat with Plan & Allowance Check)
-            if ($inputType === 'text' && empty($mediaBase64)) {
+            if ($stepContext === null && $inputType === 'text' && empty($mediaBase64)) {
                 $onboardingTurn = $this->onboardingService->handleTurn(
                     $validated['symptoms'],
                     $validated['history'] ?? [],
@@ -758,9 +776,12 @@ class DiagnosticController extends Controller
                 $analysisDepth = 'balanced';
             }
             $vehicleInfo['analysis_depth'] = $analysisDepth;
+            if ($stepContext !== null) {
+                $vehicleInfo['step_context'] = $stepContext;
+            }
 
-            // 2. Fast local database cache lookup for text diagnoses (skip for action proposals/onboarding and non-balanced depth overrides)
-            if ($analysis === null && $inputType === 'text' && empty($mediaBase64) && empty($validated['history']) && $analysisDepth === 'balanced') {
+            // 2. Fast local database cache lookup for text diagnoses (skip for action proposals/onboarding/step-clarification and non-balanced depth overrides)
+            if ($analysis === null && $stepContext === null && $inputType === 'text' && empty($mediaBase64) && empty($validated['history']) && $analysisDepth === 'balanced') {
                 $cached = $this->cacheService->find($vehicleInfo, $validated['symptoms']);
                 if ($cached !== null) {
                     $analysis = $cached;
@@ -783,7 +804,8 @@ class DiagnosticController extends Controller
                         $historicalContext,
                         $diagnosticState,
                         $rootSymptom,
-                        $analysisDepth
+                        $analysisDepth,
+                        $stepContext
                     );
                     $aiSource = $analysis['ai_source'] ?? 'gemini';
                 } catch (AIServiceException $microserviceException) {
@@ -853,6 +875,7 @@ class DiagnosticController extends Controller
                     'requires_confirmation' => $requiresConfirmation,
                     'confirmation_summary' => $analysis['confirmation_summary'] ?? null,
                     'response' => $responseText,
+                    'suggested_actions' => is_array($analysis['suggested_actions'] ?? null) ? $analysis['suggested_actions'] : [],
                     'action_result' => $actionResult,
                     'vehicle_created' => !$requiresConfirmation && $action === 'create_vehicle' && !empty($actionResult['vehicle']),
                     'out_of_scope' => (bool) ($analysis['out_of_scope'] ?? false),
@@ -927,7 +950,8 @@ class DiagnosticController extends Controller
                 $responseData = [
                     'type' => 'conversation',
                     'status' => 'conversation',
-                    'response' => $analysis['response'] ?? 'I am here to assist with your vehicle.',
+                    'response' => $analysis['response'] ?? 'I am Revy, here to assist with your vehicle.',
+                    'suggested_actions' => is_array($analysis['suggested_actions'] ?? null) ? $analysis['suggested_actions'] : [],
                     'upgrade_required' => (bool) ($analysis['upgrade_required'] ?? false),
                     'out_of_scope' => (bool) ($analysis['out_of_scope'] ?? false),
                     'scope_notice' => $analysis['scope_notice'] ?? null,
@@ -1098,6 +1122,7 @@ class DiagnosticController extends Controller
                         'severity' => $diagnostic->professional_help_priority,
                     ],
                     'ai_source' => $aiSource,
+                    'suggested_actions' => is_array($analysis['suggested_actions'] ?? null) ? $analysis['suggested_actions'] : [],
                     'out_of_scope' => (bool) ($analysis['out_of_scope'] ?? false),
                     'scope_notice' => $analysis['scope_notice'] ?? null,
                     'media_fallback' => (bool) ($analysis['media_fallback'] ?? false),

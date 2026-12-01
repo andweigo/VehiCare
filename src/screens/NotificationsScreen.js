@@ -417,9 +417,9 @@ const NotificationsScreen = ({ navigation, route }) => {
     badgeLabel: 'ANNOUNCEMENT',
     badgeIcon: 'campaign',
   });
-  const [currentPage, setCurrentPage] = useState(1);
+  const LAZY_STEP = 10;
+  const [visibleCount, setVisibleCount] = useState(LAZY_STEP);
   const listRef = useRef(null);
-  const ITEMS_PER_PAGE = 15;
   const mountedRef = useRef(false);
   const loadInFlightRef = useRef(false);
   const refreshPendingRef = useRef(false);
@@ -677,7 +677,7 @@ const NotificationsScreen = ({ navigation, route }) => {
   ]);
 
   useEffect(() => {
-    setCurrentPage(1);
+    setVisibleCount(LAZY_STEP);
   }, [category]);
 
   const filteredNotifications = useMemo(() => {
@@ -687,17 +687,23 @@ const NotificationsScreen = ({ navigation, route }) => {
     );
   }, [notifications, category]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredNotifications.length / ITEMS_PER_PAGE));
+  const hasMoreNotifications = filteredNotifications.length > visibleCount;
 
-  const currentPageItems = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredNotifications.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredNotifications, currentPage]);
+  const visibleNotificationItems = useMemo(
+    () => filteredNotifications.slice(0, visibleCount),
+    [filteredNotifications, visibleCount],
+  );
 
   const sections = useMemo(
-    () => groupByDate(currentPageItems),
-    [currentPageItems],
+    () => groupByDate(visibleNotificationItems),
+    [visibleNotificationItems],
   );
+
+  const handleLoadMoreNotifications = useCallback(() => {
+    if (hasMoreNotifications) {
+      setVisibleCount(prev => Math.min(filteredNotifications.length, prev + LAZY_STEP));
+    }
+  }, [hasMoreNotifications, filteredNotifications.length]);
 
   const unreadCount = useMemo(
     () => notifications.filter(n => !n.isRead).length,
@@ -705,114 +711,39 @@ const NotificationsScreen = ({ navigation, route }) => {
   );
 
   /* ==========================================================
-     FOOTER PAGINATION RENDERER
+     FOOTER LAZY LOAD RENDERER
   ========================================================== */
 
   const renderFooter = () => {
-    if (filteredNotifications.length <= ITEMS_PER_PAGE) return null;
+    if (filteredNotifications.length <= LAZY_STEP) return null;
 
-    const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
-    const endItem = Math.min(filteredNotifications.length, currentPage * ITEMS_PER_PAGE);
+    const shown = Math.min(visibleCount, filteredNotifications.length);
+    const remaining = Math.max(0, filteredNotifications.length - shown);
 
     return (
       <View style={[styles.paginationCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <View style={styles.paginationInfoRow}>
-          <Text style={[styles.paginationInfoText, { color: theme.textSecondary }]}>
-            Showing <Text style={{ color: theme.text, fontFamily: 'Inter_18pt-Bold' }}>{startItem}–{endItem}</Text> of <Text style={{ color: theme.text, fontFamily: 'Inter_18pt-Bold' }}>{filteredNotifications.length}</Text>
-          </Text>
-          <View style={[styles.pageIndicatorPill, { backgroundColor: isDark ? '#27160F' : '#FFF4F0' }]}>
-            <Text style={[styles.pageIndicatorText, { color: isDark ? '#FF5D2E' : '#C2410C' }]}>
-              Page {currentPage} of {totalPages}
+        <Text style={[styles.paginationInfoText, { color: theme.textSecondary, textAlign: 'center', marginBottom: remaining > 0 ? 10 : 0 }]}>
+          Showing <Text style={{ color: theme.text, fontFamily: 'Inter_18pt-Bold' }}>{shown}</Text> of <Text style={{ color: theme.text, fontFamily: 'Inter_18pt-Bold' }}>{filteredNotifications.length}</Text>
+        </Text>
+        {remaining > 0 ? (
+          <TouchableOpacity
+            onPress={handleLoadMoreNotifications}
+            activeOpacity={0.8}
+            style={[
+              styles.paginationNavButton,
+              {
+                backgroundColor: theme.surfaceAlt,
+                borderColor: theme.border,
+                alignSelf: 'center',
+                paddingHorizontal: 18,
+              },
+            ]}
+          >
+            <Text style={[styles.paginationNavText, { color: theme.text }]}>
+              Load more ({remaining} left)
             </Text>
-          </View>
-        </View>
-
-        <View style={styles.paginationControlsRow}>
-          <TouchableOpacity
-            disabled={currentPage === 1}
-            onPress={() => {
-              if (currentPage > 1) {
-                setCurrentPage(p => p - 1);
-                listRef.current?.scrollToLocation({ sectionIndex: 0, itemIndex: 0, animated: true });
-              }
-            }}
-            activeOpacity={0.75}
-            style={[
-              styles.paginationNavButton,
-              {
-                backgroundColor: theme.surfaceAlt,
-                borderColor: theme.border,
-                opacity: currentPage === 1 ? 0.35 : 1,
-              },
-            ]}
-          >
-            <Icon name="chevron-left" size={18} color={theme.text} />
-            <Text style={[styles.paginationNavText, { color: theme.text }]}>Prev</Text>
           </TouchableOpacity>
-
-          <View style={styles.pagePillsRow}>
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(p => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
-              .map((p, idx, arr) => {
-                const showEllipsis = idx > 0 && p - arr[idx - 1] > 1;
-                const isActive = p === currentPage;
-                return (
-                  <React.Fragment key={p}>
-                    {showEllipsis && (
-                      <Text style={[styles.paginationDots, { color: theme.textSecondary }]}>•••</Text>
-                    )}
-                    <TouchableOpacity
-                      onPress={() => {
-                        setCurrentPage(p);
-                        listRef.current?.scrollToLocation({ sectionIndex: 0, itemIndex: 0, animated: true });
-                      }}
-                      activeOpacity={0.8}
-                      style={[
-                        styles.pagePill,
-                        isActive
-                          ? { backgroundColor: '#FF5D2E', borderColor: '#FF5D2E' }
-                          : { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.pagePillText,
-                          {
-                            color: isActive ? '#FFFFFF' : theme.textSecondary,
-                            fontFamily: isActive ? 'Inter_18pt-Bold' : 'Inter-Medium',
-                          },
-                        ]}
-                      >
-                        {p}
-                      </Text>
-                    </TouchableOpacity>
-                  </React.Fragment>
-                );
-              })}
-          </View>
-
-          <TouchableOpacity
-            disabled={currentPage === totalPages}
-            onPress={() => {
-              if (currentPage < totalPages) {
-                setCurrentPage(p => p + 1);
-                listRef.current?.scrollToLocation({ sectionIndex: 0, itemIndex: 0, animated: true });
-              }
-            }}
-            activeOpacity={0.75}
-            style={[
-              styles.paginationNavButton,
-              {
-                backgroundColor: theme.surfaceAlt,
-                borderColor: theme.border,
-                opacity: currentPage === totalPages ? 0.35 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.paginationNavText, { color: theme.text }]}>Next</Text>
-            <Icon name="chevron-right" size={18} color={theme.text} />
-          </TouchableOpacity>
-        </View>
+        ) : null}
       </View>
     );
   };
@@ -942,9 +873,11 @@ const NotificationsScreen = ({ navigation, route }) => {
           sections={sections}
           keyExtractor={item => String(item.id)}
           removeClippedSubviews={Platform.OS === 'android'}
-          initialNumToRender={12}
+          initialNumToRender={10}
           maxToRenderPerBatch={10}
           windowSize={7}
+          onEndReached={handleLoadMoreNotifications}
+          onEndReachedThreshold={0.4}
           ListHeaderComponent={renderHeader}
           ListFooterComponent={renderFooter}
           renderItem={({ item }) => (

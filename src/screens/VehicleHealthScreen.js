@@ -111,8 +111,8 @@ const VehicleHealthScreen = ({ navigation }) => {
 
   const factors = healthData?.factors || {};
 
-  const COMPLETED_PAGE_SIZE = 15;
-  const [completedPage, setCompletedPage] = useState(1);
+  const LAZY_STEP = 10;
+  const [visibleCompletedCount, setVisibleCompletedCount] = useState(LAZY_STEP);
 
   const reversedCompleted = useMemo(
     () =>
@@ -122,15 +122,11 @@ const VehicleHealthScreen = ({ navigation }) => {
     [completedRecommendations],
   );
 
-  const totalCompletedPages = Math.max(
-    1,
-    Math.ceil(reversedCompleted.length / COMPLETED_PAGE_SIZE),
+  const paginatedCompleted = useMemo(
+    () => reversedCompleted.slice(0, visibleCompletedCount),
+    [reversedCompleted, visibleCompletedCount],
   );
-
-  const paginatedCompleted = useMemo(() => {
-    const start = (completedPage - 1) * COMPLETED_PAGE_SIZE;
-    return reversedCompleted.slice(start, start + COMPLETED_PAGE_SIZE);
-  }, [reversedCompleted, completedPage]);
+  const hasMoreCompleted = reversedCompleted.length > visibleCompletedCount;
 
   const showSkeleton = useScreenSkeleton(loading && !refreshing, 'VehicleHealth');
 
@@ -333,85 +329,30 @@ const VehicleHealthScreen = ({ navigation }) => {
                 ))}
               </View>
 
-              {reversedCompleted.length > COMPLETED_PAGE_SIZE ? (
+              {reversedCompleted.length > LAZY_STEP ? (
                 <View style={styles.paginationContainer}>
                   <Text style={[styles.paginationSummary, { color: theme.textSecondary }]}>
-                    Showing {(completedPage - 1) * COMPLETED_PAGE_SIZE + 1}–
-                    {Math.min(
-                      completedPage * COMPLETED_PAGE_SIZE,
-                      reversedCompleted.length,
-                    )}{' '}
-                    of {reversedCompleted.length}
+                    Showing {Math.min(visibleCompletedCount, reversedCompleted.length)} of{' '}
+                    {reversedCompleted.length}
                   </Text>
-                  <View style={styles.paginationControls}>
+                  {hasMoreCompleted ? (
                     <TouchableOpacity
                       style={[
                         styles.pageNavButton,
-                        {
-                          backgroundColor: surfaceBg,
-                          opacity: completedPage === 1 ? 0.35 : 1,
-                        },
+                        { backgroundColor: surfaceBg, alignSelf: 'center', paddingHorizontal: 18 },
                       ]}
-                      disabled={completedPage === 1}
-                      onPress={() => setCompletedPage(p => Math.max(1, p - 1))}
-                    >
-                      <Icon name="chevron-left" size={18} color={theme.text} />
-                      <Text style={[styles.pageNavButtonText, { color: theme.text }]}>
-                        Prev
-                      </Text>
-                    </TouchableOpacity>
-
-                    <View style={styles.pagePillsRow}>
-                      {Array.from(
-                        { length: totalCompletedPages },
-                        (_, idx) => idx + 1,
-                      ).map(pageNum => {
-                        const isActive = pageNum === completedPage;
-                        return (
-                          <TouchableOpacity
-                            key={pageNum}
-                            style={[
-                              styles.pagePill,
-                              {
-                                backgroundColor: isActive ? activePillBg : surfaceBg,
-                              },
-                            ]}
-                            onPress={() => setCompletedPage(pageNum)}
-                          >
-                            <Text
-                              style={[
-                                styles.pagePillText,
-                                {
-                                  color: isActive ? activePillText : theme.textSecondary,
-                                },
-                              ]}
-                            >
-                              {pageNum}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.pageNavButton,
-                        {
-                          backgroundColor: surfaceBg,
-                          opacity: completedPage >= totalCompletedPages ? 0.35 : 1,
-                        },
-                      ]}
-                      disabled={completedPage >= totalCompletedPages}
+                      activeOpacity={0.8}
                       onPress={() =>
-                        setCompletedPage(p => Math.min(totalCompletedPages, p + 1))
+                        setVisibleCompletedCount(c =>
+                          Math.min(reversedCompleted.length, c + LAZY_STEP),
+                        )
                       }
                     >
                       <Text style={[styles.pageNavButtonText, { color: theme.text }]}>
-                        Next
+                        Load more ({reversedCompleted.length - visibleCompletedCount} left)
                       </Text>
-                      <Icon name="chevron-right" size={18} color={theme.text} />
                     </TouchableOpacity>
-                  </View>
+                  ) : null}
                 </View>
               ) : null}
             </>

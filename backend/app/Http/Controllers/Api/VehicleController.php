@@ -236,9 +236,12 @@ class VehicleController extends Controller
             $vehicleAllowance = $lockedUser->vehicleAllowance();
             $isPremium = $lockedUser->isPremium();
 
-            $countToCheck = $isPremium
-                ? $lockedUser->vehicles()->count()
-                : $lockedUser->activeVehicles()->count();
+            // Permanently enforce total registered vehicles against allowance for ALL plans
+            // (eliminates any archive-based unlimited vehicle loophole).
+            $countToCheck = $lockedUser->vehicles()->whereNull('archived_at')->count();
+            if ($lockedUser->vehicles()->whereNotNull('archived_at')->exists()) {
+                $lockedUser->vehicles()->whereNotNull('archived_at')->delete();
+            }
 
             if ($countToCheck >= $vehicleAllowance) {
                 return [
@@ -269,8 +272,8 @@ class VehicleController extends Controller
 
         if (! $result['allowed']) {
             $message = $result['is_premium']
-                ? 'Your Premium plan allows up to '.$result['allowance'].' vehicle profile(s) (including archived vehicles).'
-                : 'Your current plan allows only '.$result['allowance'].' active vehicle(s). Upgrade to add more vehicles.';
+                ? 'Your Premium plan allows up to '.$result['allowance'].' vehicle profile(s).'
+                : 'Your Free plan allows only '.$result['allowance'].' registered vehicle. Upgrade to Premium to add more vehicles.';
 
             return response()->json([
                 'status' => 'error',
@@ -290,10 +293,17 @@ class VehicleController extends Controller
      */
     public function myVehicles(Request $request): JsonResponse
     {
-        $activeVehicleId = $request->user()->active_vehicle_id;
+        $user = $request->user();
+        // Permanently purge any legacy archived vehicles for this user.
+        if ($user->vehicles()->whereNotNull('archived_at')->exists()) {
+            $user->vehicles()->whereNotNull('archived_at')->delete();
+        }
 
-        $vehicles = $request->user()
+        $activeVehicleId = $user->active_vehicle_id;
+
+        $vehicles = $user
             ->vehicles()
+            ->whereNull('archived_at')
             ->with([
                 'vehicleType',
                 'vehicleBrand',
@@ -304,7 +314,7 @@ class VehicleController extends Controller
             ->get()
             ->transform(function ($vehicle) use ($activeVehicleId) {
                 $vehicle->isActive = $activeVehicleId && $vehicle->id === $activeVehicleId;
-                $vehicle->isArchived = !is_null($vehicle->archived_at);
+                $vehicle->isArchived = false;
                 return $vehicle;
             });
 
@@ -554,121 +564,17 @@ class VehicleController extends Controller
 
     public function destroy(Request $request, $id): JsonResponse
     {
-        $user = $request->user();
-        $vehicle = $user
-            ->vehicles()
-            ->findOrFail($id);
-
-        if ($vehicle->archived_at) {
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Vehicle already archived.',
-                'data' => [
-                    'archived_at' => $vehicle->archived_at,
-                    'active_vehicle_id' => $user->active_vehicle_id,
-                ],
-            ]);
-        }
-
-        $nextActiveVehicle = null;
-
-        DB::transaction(function () use ($user, $vehicle, &$nextActiveVehicle) {
-            $vehicle->archived_at = now();
-            $vehicle->save();
-
-            if ((int) $user->active_vehicle_id === (int) $vehicle->id) {
-                $nextActiveVehicle = $user->activeVehicles()
-                    ->where('id', '!=', $vehicle->id)
-                    ->latest()
-                    ->first();
-
-                $user->active_vehicle_id = $nextActiveVehicle?->id;
-                $user->save();
-            }
-        });
-
         return response()->json([
-            'status' => 'success',
-            'message' => 'Vehicle archived successfully.',
-            'data' => [
-                'archived_at' => $vehicle->archived_at,
-                'active_vehicle_id' => $user->active_vehicle_id,
-                'next_active_vehicle' => $nextActiveVehicle ? $nextActiveVehicle->load([
-                    'vehicleType',
-                    'vehicleBrand',
-                    'vehicleModel',
-                    'vehicleYear',
-                ]) : null,
-            ],
-        ]);
+            'status' => 'error',
+            'message' => 'Archiving vehicles has been removed. To fix a vehicle profile, submit a Vehicle Correction Request.',
+        ], 410);
     }
 
     public function unarchive(Request $request, $id): JsonResponse
     {
-        $user = $request->user();
-        $result = DB::transaction(function () use ($user, $id) {
-            $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-            $lockedUser->checkSubscriptionStatus();
-            $vehicle = $lockedUser->vehicles()->lockForUpdate()->findOrFail($id);
-
-            if (! $vehicle->archived_at) {
-                return [
-                    'status' => 'already_active',
-                    'active_vehicle_id' => $lockedUser->active_vehicle_id,
-                ];
-            }
-
-            $vehicleAllowance = $lockedUser->vehicleAllowance();
-            if ($lockedUser->activeVehicles()->count() >= $vehicleAllowance) {
-                return [
-                    'status' => 'limit',
-                    'allowance' => $vehicleAllowance,
-                ];
-            }
-
-            $vehicle->archived_at = null;
-            $vehicle->save();
-
-            $hasActive = $lockedUser->active_vehicle_id
-                && $lockedUser->activeVehicles()->whereKey($lockedUser->active_vehicle_id)->exists();
-            if (! $hasActive) {
-                $lockedUser->active_vehicle_id = $vehicle->id;
-                $lockedUser->save();
-            }
-
-            return [
-                'status' => 'unarchived',
-                'vehicle' => $vehicle->load([
-                    'vehicleType',
-                    'vehicleBrand',
-                    'vehicleModel',
-                    'vehicleYear',
-                ]),
-                'active_vehicle_id' => $lockedUser->active_vehicle_id,
-            ];
-        }, 3);
-
-        if ($result['status'] === 'limit') {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Your current plan allows only '.$result['allowance'].' active vehicle(s). Upgrade to unarchive or add more vehicles.',
-            ], 422);
-        }
-
-        $responseData = [
-            'archived_at' => null,
-            'active_vehicle_id' => $result['active_vehicle_id'],
-        ];
-        if ($result['status'] === 'unarchived') {
-            $responseData['vehicle'] = $result['vehicle'];
-        }
-
         return response()->json([
-            'status' => 'success',
-            'message' => $result['status'] === 'already_active'
-                ? 'Vehicle is already active.'
-                : 'Vehicle unarchived successfully.',
-            'data' => $responseData,
-        ]);
+            'status' => 'error',
+            'message' => 'Vehicle archiving is no longer available in VehiCare.',
+        ], 410);
     }
 }

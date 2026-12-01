@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -21,6 +22,7 @@ const RepairShopDetails = ({
 }) => {
   const { theme, themeName } = useTheme();
   const isDark = themeName === 'dark';
+  const insets = useSafeAreaInsets();
 
   if (!shop) return null;
 
@@ -136,7 +138,10 @@ const RepairShopDetails = ({
           </View>
 
           <ScrollView
-            contentContainerStyle={styles.bodyContent}
+            contentContainerStyle={[
+              styles.bodyContent,
+              { paddingBottom: Math.max(insets.bottom, 20) + 22 },
+            ]}
             showsVerticalScrollIndicator={false}
           >
             <View
@@ -267,86 +272,90 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingHorizontal: 22,
+    paddingTop: 4,
+    paddingBottom: 18,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   titleWrap: {
     flex: 1,
-    marginRight: 12,
+    marginRight: 14,
   },
   eyebrow: {
     fontFamily: 'Inter_18pt-SemiBold',
-    fontSize: 10,
+    fontSize: 10.5,
     letterSpacing: 1.1,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   shopName: {
     fontFamily: 'Inter_24pt-Bold',
     fontSize: 21,
+    lineHeight: 27,
     letterSpacing: -0.4,
     flexShrink: 1,
   },
   closeButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bodyContent: {
-    paddingHorizontal: 20,
-    paddingTop: 6,
-    paddingBottom: 32,
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 38,
   },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 14,
+    gap: 14,
+    paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowIcon: {
-    marginTop: 2,
+    marginTop: 3,
   },
   rowTextCol: {
     flex: 1,
   },
   rowLabel: {
     fontFamily: 'Inter_18pt-SemiBold',
-    fontSize: 10,
+    fontSize: 10.5,
     letterSpacing: 0.9,
-    marginBottom: 3,
+    marginBottom: 5,
   },
   rowValue: {
     fontFamily: 'Inter_18pt-Medium',
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 14.5,
+    lineHeight: 21,
   },
   directionsBtn: {
-    height: 52,
+    height: 54,
     borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 22,
-    marginBottom: 14,
+    marginTop: 26,
+    marginBottom: 16,
   },
   directionsBtnText: {
     fontFamily: 'Inter_18pt-Bold',
-    fontSize: 14.5,
+    fontSize: 15,
     color: STUDIO_INK_DARK,
   },
   disclaimerText: {
     fontFamily: 'Inter_18pt-Regular',
-    fontSize: 11.5,
-    lineHeight: 17,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+    paddingHorizontal: 8,
   },
 });
 

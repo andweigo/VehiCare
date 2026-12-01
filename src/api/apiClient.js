@@ -1,6 +1,12 @@
 
 import axios from 'axios';
 import { getGuestUuid, getToken } from '../services/storageService';
+import {
+  getFriendlyNetworkMessage,
+  isOfflineOrNetworkError,
+  isRequestCancelledError,
+  setGlobalOfflineState,
+} from '../utils/networkError';
 
 const getApiBaseUrl = () =>
   'https://vehicare-backend-n3v4.onrender.com/api';
@@ -163,10 +169,12 @@ apiClient.interceptors.response.use(
       fullURL,
     });
 
+    setGlobalOfflineState(false);
+
     return response;
   },
   error => {
-    if (isSessionChangedError(error)) {
+    if (isSessionChangedError(error) || isRequestCancelledError(error)) {
       return Promise.reject(error);
     }
 
@@ -233,7 +241,10 @@ apiClient.interceptors.response.use(
           }, 3000);
         }
       }
-    } else if (isNetworkError) {
+    } else if (isNetworkError || isOfflineOrNetworkError(error)) {
+      error.isOffline = true;
+      error.userMessage = getFriendlyNetworkMessage(error);
+      setGlobalOfflineState(true);
       console.warn('[apiClient] Network / Connection unavailable:', {
         method: error?.config?.method?.toUpperCase() || 'GET',
         fullURL,

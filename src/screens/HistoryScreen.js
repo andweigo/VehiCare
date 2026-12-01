@@ -351,7 +351,7 @@ const HistoryScreen = ({ navigation, route }) => {
               search: search.trim(),
               sort,
               page: pageNum,
-              per_page: 30,
+              per_page: 10,
             });
 
             const remoteItems = response?.data || [];
@@ -617,9 +617,30 @@ const HistoryScreen = ({ navigation, route }) => {
     return result;
   }, [history, filter, search, sort]);
 
+  const [visibleHistoryCount, setVisibleHistoryCount] = useState(10);
+
+  useEffect(() => {
+    setVisibleHistoryCount(10);
+  }, [filter, search, sort]);
+
+  const visibleHistoryItems = useMemo(
+    () => filteredHistory.slice(0, visibleHistoryCount),
+    [filteredHistory, visibleHistoryCount],
+  );
+
+  const hasMoreLocalHistory = filteredHistory.length > visibleHistoryCount;
+
+  const handleLazyLoadMoreHistory = useCallback(() => {
+    if (hasMoreLocalHistory) {
+      setVisibleHistoryCount(prev => Math.min(filteredHistory.length, prev + 10));
+      return;
+    }
+    handleLoadMore();
+  }, [hasMoreLocalHistory, filteredHistory.length, handleLoadMore]);
+
   const groupedHistory = useMemo(() => {
     const groups = [];
-    filteredHistory.forEach(item => {
+    visibleHistoryItems.forEach(item => {
       const groupName = getDateGroup(item.createdAt);
       const existingGroup = groups.find(group => group.title === groupName);
       if (existingGroup) {
@@ -629,7 +650,7 @@ const HistoryScreen = ({ navigation, route }) => {
       }
     });
     return groups;
-  }, [filteredHistory]);
+  }, [visibleHistoryItems]);
 
   const renderHistoryItem = (item, index) => {
     const config = getTypeConfig(item.type, isDark);
@@ -644,7 +665,16 @@ const HistoryScreen = ({ navigation, route }) => {
         key={item.id || `hist-item-${index}`}
         activeOpacity={0.75}
         style={[styles.historyRow, { borderBottomColor: theme.border }]}
-        onPress={() => setSelectedItem(item)}
+        onPress={() => {
+          const normType = normalizeItemType(item.type);
+          if (normType === 'chat') {
+            navigation.navigate('AskVehiCare', {
+              historyId: item.session_id || item.id,
+            });
+            return;
+          }
+          setSelectedItem(item);
+        }}
       >
         {/* Notifications-inspired open editorial row: colored dot + crisp typography + right timestamp */}
         <View style={styles.rowLeft}>
@@ -869,12 +899,24 @@ const HistoryScreen = ({ navigation, route }) => {
         ]}
         refreshing={refreshing}
         onRefresh={handleRefresh}
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.5}
+        onEndReached={handleLazyLoadMoreHistory}
+        onEndReachedThreshold={0.4}
         ListFooterComponent={
           loadingMore ? (
             <View style={styles.loadingMore}>
               <ActivityIndicator size="small" color={BRAND} />
+            </View>
+          ) : hasMoreLocalHistory || hasMore ? (
+            <View style={styles.loadingMore}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={handleLazyLoadMoreHistory}
+                style={[styles.sortPill, { backgroundColor: surfaceBg, paddingHorizontal: 18, paddingVertical: 10 }]}
+              >
+                <Text style={[styles.sortValue, { color: theme.text }]}>
+                  Load more ({Math.max(0, filteredHistory.length - visibleHistoryCount)} more loaded)
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : null
         }
@@ -1242,7 +1284,8 @@ const HistoryScreen = ({ navigation, route }) => {
                       ) : null}
                     </ScrollView>
 
-                    {selectedItem.type === 'chat' ? (
+                    {normalizeItemType(selectedItem.type) === 'chat' ||
+                    selectedItem.session_id ? (
                       <TouchableOpacity
                         style={styles.primaryPill}
                         activeOpacity={0.85}
@@ -1255,7 +1298,7 @@ const HistoryScreen = ({ navigation, route }) => {
                         }}
                       >
                         <Icon name="chat" size={16} color={STUDIO_INK_DARK} />
-                        <Text style={styles.primaryPillText}>Open Consultation</Text>
+                        <Text style={styles.primaryPillText}>Open Full Chat</Text>
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity

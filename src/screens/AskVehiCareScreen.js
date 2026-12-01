@@ -42,7 +42,7 @@ import CustomToast from '../components/CustomToast';
 import DiagnosisLimitModal from '../components/DiagnosisLimitModal';
 import DiagnosticResultModal from '../components/DiagnosticResultModal';
 import NearbyShopsModal from '../components/NearbyShopsModal';
-import RevMascot from '../components/RevMascot';
+import RevMascot, { getSeverityMascotPose } from '../components/RevMascot';
 import RevyPromptBar from '../components/RevyPromptBar';
 import VideoPlayerModal from '../components/VideoPlayerModal';
 import VoiceMessagePlayer from '../components/VoiceMessagePlayer';
@@ -546,6 +546,7 @@ export default function AskVehiCareScreen({
     conversationUiState,
     updateConversationUiState,
     submitDiagnosticRequest,
+    cancelDiagnosticRequest,
     retryDiagnosticRequest,
     createNewSession,
     fetchChatSession,
@@ -609,6 +610,21 @@ export default function AskVehiCareScreen({
         : [],
     [vehicles],
   );
+
+  const vehiclePlanLimit = useMemo(() => {
+    const rawLimit =
+      usage?.vehicle_allowance ??
+      usage?.vehicle_limit ??
+      usage?.entitlements?.vehicle_allowance ??
+      usage?.entitlements?.max_saved_vehicles ??
+      user?.vehicle_allowance ??
+      (isPremium ? 3 : 1);
+    const parsed = Number(rawLimit);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : isPremium ? 3 : 1;
+  }, [usage, user, isPremium]);
+
+  const registeredVehicleCount = Array.isArray(vehicles) ? vehicles.length : 0;
+  const remainingVehicleSlots = Math.max(0, vehiclePlanLimit - registeredVehicleCount);
 
   const vehicleName =
     getVehicleDisplayName(
@@ -881,16 +897,25 @@ export default function AskVehiCareScreen({
 
   useEffect(() => {
     if (historyId) {
+      let active = true;
       const loadReopenedSession = async () => {
         const cleanId = String(historyId).replace(/^(chat:|diag-remote:|diagnosis:)/, '');
         const session = await fetchChatSession(cleanId);
+        if (!active) return;
+        navigation.setParams?.({ historyId: undefined, sessionId: undefined });
         if (session) {
-          scrollToBottom();
+          setTimeout(() => {
+            scrollToBottom();
+          }, 120);
         }
       };
       loadReopenedSession();
+      return () => {
+        active = false;
+      };
     }
-  }, [historyId, fetchChatSession]);
+    return undefined;
+  }, [historyId, fetchChatSession, navigation]);
 
   useEffect(() => {
     loadUsageStats();
@@ -1229,6 +1254,63 @@ export default function AskVehiCareScreen({
   |--------------------------------------------------------------------------
   */
 
+  const handleStopGeneration = useCallback(() => {
+    cancelDiagnosticRequest?.(currentSessionId);
+    setIsSendingLocally(false);
+  }, [cancelDiagnosticRequest, currentSessionId]);
+
+  const handleSuggestedActionPress = (suggestion, messageId) => {
+    if (!suggestion || isSendingLocally || isExecutingAction) return;
+    const kind = String(suggestion.kind || '').toLowerCase();
+
+    if (kind === 'navigate' && suggestion.route) {
+      const allowedRoutes = ['RepairShops', 'Maintenance', 'MyVehicles', 'History', 'ManagePlan'];
+      if (allowedRoutes.includes(suggestion.route)) {
+        navigation.navigate(suggestion.route);
+        return;
+      }
+    }
+
+    if (kind === 'assistant_action' && suggestion.action) {
+      const params = {
+        ...(suggestion.parameters && typeof suggestion.parameters === 'object'
+          ? suggestion.parameters
+          : {}),
+      };
+      const rawVid = vehicleProfile?.id ?? vehicleProfile?.vehicle_id;
+      if (!params.vehicle_id && rawVid && !isNaN(Number(rawVid))) {
+        params.vehicle_id = Number(rawVid);
+      }
+
+      if (suggestion.requires_confirmation === false) {
+        handleConfirmAIAction(`${messageId}-sug-${suggestion.action}`, suggestion.action, params);
+        return;
+      }
+
+      Alert.alert(
+        suggestion.label || 'Confirm Revy Action',
+        suggestion.confirmation_summary || `Let Revy perform "${suggestion.label}" for your vehicle?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Confirm',
+            onPress: () =>
+              handleConfirmAIAction(
+                `${messageId}-sug-${suggestion.action}-${Date.now()}`,
+                suggestion.action,
+                params,
+              ),
+          },
+        ],
+      );
+      return;
+    }
+
+    if (suggestion.prompt) {
+      sendMessage(suggestion.prompt);
+    }
+  };
+
   const handleAddVehicle = () => {
     setShowVehicleDropdown(false);
 
@@ -1254,13 +1336,27 @@ export default function AskVehiCareScreen({
       return;
     }
 
-    if (!isPremium && selectableVehicles.length >= 1) {
-      setVehicleLimitToast({
-        visible: true,
-        type: 'error',
-        title: 'Vehicle Limit Reached',
-        message: 'Free accounts are limited to 1 registered vehicle. Upgrade to Premium to manage multiple vehicles.',
-      });
+    if (remainingVehicleSlots <= 0) {
+      if (!isPremium) {
+        Alert.alert(
+          'Vehicle Limit Reached',
+          `Your Free plan includes ${vehiclePlanLimit} vehicle profile (0 slots remaining). Upgrade to VehiCare Premium to manage up to 3 vehicles.`,
+          [
+            { text: 'Not Now', style: 'cancel' },
+            {
+              text: 'Upgrade Plan',
+              onPress: () => navigation.navigate('ManagePlan'),
+            },
+          ],
+        );
+      } else {
+        setVehicleLimitToast({
+          visible: true,
+          type: 'error',
+          title: 'Vehicle Limit Reached',
+          message: `You have used all ${vehiclePlanLimit} of ${vehiclePlanLimit} vehicle slots on your Premium plan (0 slots remaining).`,
+        });
+      }
       return;
     }
 
@@ -2535,23 +2631,45 @@ export default function AskVehiCareScreen({
               style={[
                 styles.studioSheetPrimaryBtn,
                 {
-                  backgroundColor: isAuthenticated ? theme.accent : theme.subtleFill,
+                  backgroundColor:
+                    isAuthenticated && remainingVehicleSlots > 0
+                      ? theme.accent
+                      : theme.subtleFill,
                 },
               ]}
               onPress={handleAddVehicle}
             >
               <Ionicons
-                name={isAuthenticated ? 'add' : 'lock-closed-outline'}
+                name={
+                  !isAuthenticated
+                    ? 'lock-closed-outline'
+                    : remainingVehicleSlots > 0
+                    ? 'add'
+                    : 'alert-circle-outline'
+                }
                 size={17}
-                color={isAuthenticated ? STUDIO_INK_DARK : theme.textSecondary}
+                color={
+                  isAuthenticated && remainingVehicleSlots > 0
+                    ? STUDIO_INK_DARK
+                    : theme.textSecondary
+                }
               />
               <Text
                 style={[
                   styles.studioSheetPrimaryText,
-                  { color: isAuthenticated ? STUDIO_INK_DARK : theme.textSecondary },
+                  {
+                    color:
+                      isAuthenticated && remainingVehicleSlots > 0
+                        ? STUDIO_INK_DARK
+                        : theme.textSecondary,
+                  },
                 ]}
               >
-                {isAuthenticated ? 'Add vehicle' : 'Sign in to add vehicles'}
+                {!isAuthenticated
+                  ? 'Sign in to add vehicles'
+                  : remainingVehicleSlots > 0
+                  ? `Add vehicle (${remainingVehicleSlots} slot${remainingVehicleSlots === 1 ? '' : 's'} left)`
+                  : `Vehicle limit reached (${registeredVehicleCount}/${vehiclePlanLimit})`}
               </Text>
             </TouchableOpacity>
           </View>
@@ -2594,8 +2712,12 @@ export default function AskVehiCareScreen({
                 >
                   <View style={{ marginRight: 10, marginTop: 2 }}>
                     <RevMascot
-                      pose="scan"
-                      size={28}
+                      pose={
+                        item.diagnosisData?.severity
+                          ? getSeverityMascotPose(item.diagnosisData.severity)
+                          : 'scan'
+                      }
+                      size={30}
                       animated={false}
                     />
                   </View>
@@ -2605,6 +2727,62 @@ export default function AskVehiCareScreen({
                       styles.assistantBody
                     }
                   >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                        marginBottom: 4,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: 'Inter_18pt-Bold',
+                          fontSize: 12,
+                          color: theme.text,
+                          letterSpacing: -0.1,
+                        }}
+                      >
+                        Revy
+                      </Text>
+                      {item.diagnosisData?.severity ? (
+                        <View
+                          style={{
+                            paddingHorizontal: 7,
+                            paddingVertical: 2,
+                            borderRadius: 999,
+                            backgroundColor:
+                              String(item.diagnosisData.severity).toUpperCase() === 'CRITICAL'
+                                ? 'rgba(239, 68, 68, 0.16)'
+                                : String(item.diagnosisData.severity).toUpperCase() === 'HIGH'
+                                ? 'rgba(255, 93, 46, 0.16)'
+                                : String(item.diagnosisData.severity).toUpperCase() === 'MODERATE'
+                                ? 'rgba(245, 185, 66, 0.18)'
+                                : 'rgba(22, 163, 74, 0.16)',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: 'Inter_18pt-Bold',
+                              fontSize: 9.5,
+                              letterSpacing: 0.6,
+                              color:
+                                String(item.diagnosisData.severity).toUpperCase() === 'CRITICAL'
+                                  ? '#EF4444'
+                                  : String(item.diagnosisData.severity).toUpperCase() === 'HIGH'
+                                  ? '#FF5D2E'
+                                  : String(item.diagnosisData.severity).toUpperCase() === 'MODERATE'
+                                  ? '#D97706'
+                                  : isDark
+                                  ? '#C8F550'
+                                  : '#16A34A',
+                            }}
+                          >
+                            {String(item.diagnosisData.severity).toUpperCase()}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
                     <View
                       style={[
                         styles.assistantBubble,
@@ -2888,55 +3066,189 @@ export default function AskVehiCareScreen({
                         item.diagnosisData.status === 'diagnosis_ready' &&
                         Array.isArray(item.diagnosisData.possible_causes) &&
                         item.diagnosisData.possible_causes.length > 0
-                      ) && (
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-                          <TouchableOpacity
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 6,
-                              backgroundColor: isDark ? 'rgba(255, 93, 46, 0.15)' : '#FFF2EE',
-                              paddingHorizontal: 12,
-                              paddingVertical: 8,
-                              borderRadius: 10,
-                              borderWidth: 1,
-                              borderColor: theme.accent || '#FF5D2E',
-                            }}
-                            onPress={() => {
-                              setSelectedDiagnosis(item.diagnosisData);
-                              setResultModalVisible(true);
-                            }}
-                            activeOpacity={0.8}
-                          >
-                            <Feather name="bar-chart-2" size={14} color={theme.accent || '#FF5D2E'} />
-                            <Text style={{ fontFamily: 'Inter_18pt-Bold', fontSize: 11, color: theme.accent || '#FF5D2E' }}>
-                              View Detailed Assessment →
-                            </Text>
-                          </TouchableOpacity>
+                      ) && (() => {
+                        const sev = String(item.diagnosisData.severity || 'LOW').toUpperCase();
+                        const sevColor =
+                          sev === 'CRITICAL'
+                            ? '#EF4444'
+                            : sev === 'HIGH'
+                            ? '#FF5D2E'
+                            : sev === 'MODERATE'
+                            ? '#F59E0B'
+                            : isDark
+                            ? '#C8F550'
+                            : '#16A34A';
+                        const causeCount = item.diagnosisData.possible_causes.length;
+                        return (
+                          <View style={{ marginTop: 14, gap: 10 }}>
+                            <TouchableOpacity
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                backgroundColor: isDark ? '#1A1A22' : '#FFFFFF',
+                                paddingHorizontal: 14,
+                                paddingVertical: 13,
+                                borderRadius: 16,
+                                borderWidth: 1,
+                                borderColor: isDark
+                                  ? 'rgba(255, 255, 255, 0.10)'
+                                  : 'rgba(16, 16, 20, 0.10)',
+                              }}
+                              onPress={() => {
+                                setSelectedDiagnosis(item.diagnosisData);
+                                setResultModalVisible(true);
+                              }}
+                              activeOpacity={0.82}
+                            >
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                                <View
+                                  style={{
+                                    width: 40,
+                                    height: 40,
+                                    borderRadius: 12,
+                                    backgroundColor: `${sevColor}1F`,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  <RevMascot
+                                    pose={getSeverityMascotPose(sev)}
+                                    size={32}
+                                    animated={false}
+                                  />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                  <Text
+                                    style={{
+                                      fontFamily: 'Inter_18pt-Bold',
+                                      fontSize: 13.5,
+                                      color: theme.text,
+                                    }}
+                                  >
+                                    View Detailed Assessment
+                                  </Text>
+                                  <Text
+                                    style={{
+                                      fontFamily: 'Inter_18pt-Regular',
+                                      fontSize: 11.5,
+                                      color: theme.textSecondary,
+                                      marginTop: 2,
+                                    }}
+                                    numberOfLines={1}
+                                  >
+                                    {sev} severity · {causeCount} possible cause{causeCount === 1 ? '' : 's'} & repair steps
+                                  </Text>
+                                </View>
+                              </View>
+                              <View
+                                style={{
+                                  width: 30,
+                                  height: 30,
+                                  borderRadius: 15,
+                                  backgroundColor: theme.accent || '#FF5D2E',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  marginLeft: 10,
+                                }}
+                              >
+                                <Feather name="arrow-right" size={15} color={STUDIO_INK_DARK} />
+                              </View>
+                            </TouchableOpacity>
 
-                          <TouchableOpacity
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 6,
-                              paddingHorizontal: 12,
-                              paddingVertical: 8,
-                              borderRadius: 10,
-                              borderWidth: 1,
-                              borderColor: theme.border,
-                              backgroundColor: theme.surfaceAlt || 'rgba(255, 255, 255, 0.05)',
-                            }}
-                            disabled={isSendingLocally}
-                            onPress={handleNewChatPress}
-                            activeOpacity={0.8}
-                          >
-                            <Feather name="plus-circle" size={13} color={theme.textSecondary} />
-                            <Text style={{ fontFamily: 'Inter_18pt-Medium', fontSize: 11, color: theme.text }}>
-                              Start New Chat
+                            <TouchableOpacity
+                              style={{
+                                alignSelf: 'flex-start',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                paddingHorizontal: 12,
+                                paddingVertical: 7,
+                                borderRadius: 999,
+                                borderWidth: StyleSheet.hairlineWidth,
+                                borderColor: theme.border,
+                                backgroundColor: theme.surfaceAlt || 'rgba(255, 255, 255, 0.05)',
+                              }}
+                              disabled={isSendingLocally}
+                              onPress={handleNewChatPress}
+                              activeOpacity={0.8}
+                            >
+                              <Feather name="plus-circle" size={13} color={theme.textSecondary} />
+                              <Text style={{ fontFamily: 'Inter_18pt-Medium', fontSize: 11.5, color: theme.text }}>
+                                Start New Chat
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        );
+                      })()}
+
+                      {(() => {
+                        const suggestions = Array.isArray(item.suggestedActions) && item.suggestedActions.length > 0
+                          ? item.suggestedActions
+                          : Array.isArray(item.diagnosisData?.suggested_actions)
+                          ? item.diagnosisData.suggested_actions
+                          : [];
+                        if (suggestions.length === 0) return null;
+                        return (
+                          <View style={{ marginTop: 12, gap: 6 }}>
+                            <Text
+                              style={{
+                                fontFamily: 'Inter_18pt-SemiBold',
+                                fontSize: 10,
+                                letterSpacing: 0.8,
+                                color: theme.muted,
+                                textTransform: 'uppercase',
+                              }}
+                            >
+                              Revy can do next
                             </Text>
-                          </TouchableOpacity>
-                        </View>
-                      )}
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                              {suggestions.slice(0, 3).map((sug, sIdx) => (
+                                <TouchableOpacity
+                                  key={`${item.id}-sug-${sIdx}`}
+                                  activeOpacity={0.82}
+                                  disabled={isSendingLocally || isExecutingAction}
+                                  onPress={() => handleSuggestedActionPress(sug, item.id)}
+                                  style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    gap: 6,
+                                    paddingHorizontal: 12,
+                                    paddingVertical: 8,
+                                    borderRadius: 999,
+                                    backgroundColor: isDark
+                                      ? 'rgba(255, 255, 255, 0.07)'
+                                      : 'rgba(16, 16, 20, 0.05)',
+                                    borderWidth: StyleSheet.hairlineWidth,
+                                    borderColor: theme.border,
+                                  }}
+                                >
+                                  <Ionicons
+                                    name={
+                                      sug.kind === 'navigate'
+                                        ? 'navigate-outline'
+                                        : sug.kind === 'assistant_action'
+                                        ? 'flash-outline'
+                                        : 'sparkles-outline'
+                                    }
+                                    size={13}
+                                    color={theme.accent || '#FF5D2E'}
+                                  />
+                                  <Text
+                                    style={{
+                                      fontFamily: 'Inter_18pt-SemiBold',
+                                      fontSize: 12,
+                                      color: theme.text,
+                                    }}
+                                  >
+                                    {sug.label}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </View>
+                          </View>
+                        );
+                      })()}
                       {item.requestErrorFor && (
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                           {requestStates[`${currentSessionId}:${item.requestErrorFor}`]?.status === 'failed'
@@ -3416,10 +3728,10 @@ export default function AskVehiCareScreen({
           inputRef={textInputRef}
           value={message}
           onChangeText={setMessage}
-          placeholder={t('askVehiCareInput', 'Ask Revy about sounds or symptoms...')}
+          placeholder={t('askVehiCareInput', 'Ask Revy')}
           busy={isSending}
           onSend={() => sendMessage()}
-          onStop={() => setIsSendingLocally(false)}
+          onStop={handleStopGeneration}
           effort={
             !isAuthenticated
               ? 'Quick'

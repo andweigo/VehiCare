@@ -502,9 +502,69 @@ const ENGLISH_MARKERS = new Set([
   'from', 'by', 'should', 'may', 'have', 'has', 'not', 'or', 'as', 'at', 'on', 'in',
 ]);
 
+const FILIPINO_STRONG_MARKERS = new Set([
+  'ano', 'bakit', 'paano', 'saan', 'kailan', 'sino', 'alin', 'gaano', 'magkano', 'pwede', 'puwede',
+  'kumusta', 'kamusta', 'salamat', 'tulungan', 'tulong', 'ayaw', 'hindi', 'wala', 'meron', 'mayroon',
+  'sasakyan', 'kotse', 'makina', 'preno', 'gulong', 'langis', 'baterya', 'tunog', 'usok', 'tulo',
+  'palitan', 'paayos', 'sira', 'umandar', 'umaandar', 'umilaw', 'umiilaw', 'nangyayari', 'kailangan',
+  'gusto', 'lagay', 'dagdag', 'palit', 'tingnan', 'tignan', 'ilagay', 'gawin', 'sabihin', 'paki',
+  'yung', 'iyong', 'aking', 'naman', 'kasi', 'dahil', 'pero', 'kung', 'kapag', 'habang', 'bago',
+  'po', 'opo', 'ko', 'mo', 'natin', 'namin', 'niya', 'sila', 'kayo', 'tayo', 'ito', 'iyan', 'iyon',
+  'mga', 'ang', 'ng', 'nang', 'sa', 'lang', 'din', 'rin', 'ba',
+]);
+
+const ENGLISH_STRONG_MARKERS = new Set([
+  'the', 'and', 'is', 'are', 'was', 'were', 'you', 'your', 'with', 'that', 'this', 'for', 'can', 'could',
+  'should', 'would', 'will', 'when', 'where', 'what', 'why', 'how', 'have', 'has', 'had', 'not', 'from',
+  'about', 'my', 'car', 'engine', 'brake', 'brakes', 'noise', 'sound', 'check', 'oil', 'tire', 'wheel',
+  'battery', 'light', 'leak', 'smoke', 'start', 'starting', 'issue', 'problem', 'please', 'help', 'schedule',
+  'remind', 'add', 'switch', 'vehicle', 'maintenance', 'repair', 'step', 'cost',
+]);
+
 /**
- * True when the response text is clearly in the wrong language for the saved
- * preference. Only `en` and `fil` are enforced; Taglish is intentionally mixed.
+ * Detects the language the user actually wrote in for this turn.
+ * If the user clearly writes in Filipino/Tagalog or Taglish, Revy matches their
+ * input language; for short, ambiguous, or media-only messages, falls back to
+ * the user's saved language preference.
+ */
+export const detectUserInputLanguage = (text, savedLanguage = 'en') => {
+  const fallback = normLang(savedLanguage);
+  const normalized = normalizeText(String(text || ''));
+  if (!normalized) return fallback;
+
+  const tokens = normalized.split(' ').filter(Boolean);
+  if (tokens.length === 0) return fallback;
+
+  const filHits = tokens.filter((t) => FILIPINO_STRONG_MARKERS.has(t)).length;
+  const engHits = tokens.filter((t) => ENGLISH_STRONG_MARKERS.has(t)).length;
+
+  // Explicit Tagalog greetings/questions even on short 1-3 word inputs
+  const hasExplicitTagalogWord = tokens.some((t) => [
+    'kumusta', 'kamusta', 'salamat', 'paano', 'bakit', 'saan', 'magkano', 'tulungan',
+    'sasakyan', 'kotse', 'makina', 'preno', 'gulong', 'langis', 'ayaw', 'hindi', 'pwede', 'puwede',
+    'paki', 'gusto', 'palitan', 'sira', 'umandar', 'umaandar', 'nangyayari', 'kailangan', 'po',
+  ].includes(t));
+
+  if (filHits >= 2 && engHits >= 2) {
+    // Clearly mixed Tagalog + English
+    return filHits >= engHits * 3 ? 'fil' : 'taglish';
+  }
+  if (filHits >= 2 || (hasExplicitTagalogWord && engHits === 0)) {
+    return 'fil';
+  }
+  if (hasExplicitTagalogWord && engHits >= 1) {
+    return 'taglish';
+  }
+  if (engHits >= 2 && filHits === 0) {
+    return 'en';
+  }
+
+  return fallback;
+};
+
+/**
+ * True when the response text is clearly in the wrong language for the target
+ * turn language. Only `en` and `fil` are enforced; Taglish is intentionally mixed.
  */
 export const detectLanguageMismatch = (text, language = 'en') => {
   const lang = normLang(language);

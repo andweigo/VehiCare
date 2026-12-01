@@ -84,7 +84,7 @@ export const translations = {
     askVehiCareSubtitle: 'Intelligent Automotive Assistant',
     diagnoseIssue: 'Diagnose Vehicle Issue',
     enterSymptoms: 'Describe vehicle symptoms or noise...',
-    askVehiCareInput: 'Ask VehiCare',
+    askVehiCareInput: 'Ask Revy',
 
     // Toasts
     languageUpdated: 'Language Updated',
@@ -176,7 +176,7 @@ export const translations = {
     askVehiCareSubtitle: 'Matalinong Katuwang sa Sasakyan',
     diagnoseIssue: 'Suriin ang Sira ng Sasakyan',
     enterSymptoms: 'Ilarawan ang tunog o problema ng sasakyan...',
-    askVehiCareInput: 'Magtanong sa VehiCare',
+    askVehiCareInput: 'Magtanong kay Revy',
 
     // Toasts
     languageUpdated: 'Na-update ang Wika',
@@ -268,7 +268,7 @@ export const translations = {
     askVehiCareSubtitle: 'Intelligent Automotive Assistant',
     diagnoseIssue: 'Diagnose Vehicle Problem',
     enterSymptoms: 'Describe ang symptoms o ingay ng sasakyan...',
-    askVehiCareInput: 'Ask VehiCare',
+    askVehiCareInput: 'Ask Revy',
 
     // Toasts
     languageUpdated: 'Updated na ang Language',

@@ -53,14 +53,16 @@ class GeminiService
         /*
          * Pre-model strict relevance & prompt-injection gate.
          */
-        if (!$hasMedia && $userMessage !== '') {
+        $hasStepContext = is_array($vehicleInfo['step_context'] ?? null)
+            && (!empty($vehicleInfo['step_context']['step_title']) || !empty($vehicleInfo['step_context']['guide_title']));
+        if (!$hasMedia && $userMessage !== '' && !$hasStepContext) {
             $relevance = $this->evaluateRelevance($userMessage, $history);
             if ($relevance['verdict'] === 'unrelated' || $relevance['verdict'] === 'injection') {
                 return [
                     'type' => 'conversation',
                     'status' => 'conversation',
                     'out_of_scope' => true,
-                    'response' => $this->buildOutOfScopeRefusal($preferredLanguage, $vTypeLower),
+                    'response' => $this->buildOutOfScopeRefusal($this->detectInputLanguage($userMessage, $preferredLanguage), $vTypeLower),
                 ];
             }
         }
@@ -418,6 +420,60 @@ class GeminiService
     }
 
     /**
+     * Detect user's input language (Tagalog / Taglish / English) falling back to saved preference.
+     */
+    protected function detectInputLanguage(string $text, string $savedLanguage = 'en'): string
+    {
+        $fallback = in_array(strtolower($savedLanguage), ['en', 'fil', 'taglish'], true)
+            ? strtolower($savedLanguage)
+            : 'en';
+        $clean = strtolower(preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', trim($text)) ?? '');
+        $tokens = array_values(array_filter(preg_split('/\s+/', $clean) ?: []));
+        if (empty($tokens)) {
+            return $fallback;
+        }
+
+        $filMarkers = [
+            'ano', 'bakit', 'paano', 'saan', 'kailan', 'magkano', 'pwede', 'puwede',
+            'kumusta', 'kamusta', 'salamat', 'tulungan', 'tulong', 'ayaw', 'hindi', 'wala', 'meron',
+            'sasakyan', 'kotse', 'makina', 'preno', 'gulong', 'langis', 'baterya', 'tunog', 'usok', 'tulo',
+            'palitan', 'paayos', 'sira', 'umandar', 'umaandar', 'umilaw', 'umiilaw', 'nangyayari', 'kailangan',
+            'gusto', 'paki', 'yung', 'naman', 'kasi', 'dahil', 'pero', 'kung', 'kapag', 'habang', 'po', 'opo',
+            'ko', 'mo', 'natin', 'namin', 'mga', 'ang', 'ng', 'nang', 'sa', 'lang', 'din', 'rin', 'ba',
+        ];
+        $engMarkers = [
+            'the', 'and', 'is', 'are', 'you', 'your', 'with', 'that', 'this', 'for', 'can', 'should',
+            'when', 'where', 'what', 'why', 'how', 'have', 'not', 'from', 'my', 'car', 'engine', 'brake',
+            'brakes', 'noise', 'sound', 'check', 'oil', 'tire', 'battery', 'light', 'leak', 'smoke',
+            'start', 'issue', 'problem', 'please', 'help', 'schedule', 'remind', 'vehicle', 'step', 'cost',
+        ];
+        $explicitFil = [
+            'kumusta', 'kamusta', 'salamat', 'paano', 'bakit', 'saan', 'magkano', 'tulungan',
+            'sasakyan', 'kotse', 'makina', 'preno', 'gulong', 'langis', 'ayaw', 'hindi', 'pwede', 'puwede',
+            'paki', 'gusto', 'palitan', 'sira', 'umandar', 'umaandar', 'nangyayari', 'kailangan', 'po',
+        ];
+
+        $filHits = count(array_intersect($tokens, $filMarkers));
+        $engHits = count(array_intersect($tokens, $engMarkers));
+        $hasExplicitFil = count(array_intersect($tokens, $explicitFil)) > 0;
+
+        if ($filHits >= 2 && $engHits >= 2) {
+            return $filHits >= $engHits * 3 ? 'fil' : 'taglish';
+        }
+        if ($filHits >= 2 || ($hasExplicitFil && $engHits === 0)) {
+            return 'fil';
+        }
+        if ($hasExplicitFil && $engHits >= 1) {
+            return 'taglish';
+        }
+        if ($engHits >= 2 && $filHits === 0) {
+            return 'en';
+        }
+
+        return $fallback;
+    }
+
+    /**
      * Build the VehiCare AI prompt.
      */
     protected function buildSystemPrompt(
@@ -492,26 +548,56 @@ class GeminiService
         }
 
         /*
-         * Preferred language (AUTHORITATIVE).
+         * Preferred language with automatic user input language matching.
          */
-        $preferredLanguage =
-            strtolower(
-                (string) (
-                    $vehicleInfo['preferred_language']
-                    ?? 'en'
-                )
-            );
+        $preferredLanguage = strtolower((string) ($vehicleInfo['preferred_language'] ?? 'en'));
+        $effectiveLanguage = $this->detectInputLanguage($userMessage, $preferredLanguage);
 
-        $langInstruction = match ($preferredLanguage) {
+        $langInstruction = match ($effectiveLanguage) {
             'fil' =>
-                'MANDATORY LANGUAGE RULE (AUTHORITATIVE): The user\'s saved language preference is FILIPINO (Tagalog). Respond strictly in natural Filipino/Tagalog across all explanations, diagnostics, and follow-up questions. Do NOT switch to English just because the user writes in English, unless the user explicitly asks to switch languages.',
+                'MANDATORY LANGUAGE: Filipino/Tagalog. Respond as Revy in natural Filipino/Tagalog across all explanations, diagnostics, steps, and follow-up questions (automotive part names may stay in English when natural).',
 
             'taglish' =>
-                'MANDATORY LANGUAGE RULE (AUTHORITATIVE): The user\'s saved language preference is TAGLISH. Respond naturally using a conversational mix of Filipino and English.',
+                'MANDATORY LANGUAGE: Taglish. Respond naturally as Revy using a warm conversational mix of Tagalog and English (Taglish).',
 
             default =>
-                'MANDATORY LANGUAGE RULE (AUTHORITATIVE): The user\'s saved language preference is ENGLISH. You MUST respond strictly in clear, natural English across all explanations, diagnostics, maintenance guides, and follow-up questions. Do NOT switch to Filipino or Taglish even if the user writes in Filipino/Tagalog, unless the user explicitly asks you to respond in Filipino in this message.',
+                'MANDATORY LANGUAGE: English. Respond clearly and naturally as Revy in English across all explanations, diagnostics, steps, and follow-up questions.',
         };
+
+        $stepContext = is_array($vehicleInfo['step_context'] ?? null) ? $vehicleInfo['step_context'] : null;
+        if ($stepContext !== null && (!empty($stepContext['step_title']) || !empty($stepContext['guide_title']))) {
+            $guideTitle = trim((string) ($stepContext['guide_title'] ?? 'Vehicle Maintenance Guide'));
+            $stepNum = (int) ($stepContext['step_number'] ?? 1);
+            $totalSteps = (int) ($stepContext['total_steps'] ?? 1);
+            $stepTitle = trim((string) ($stepContext['step_title'] ?? "Step {$stepNum}"));
+            $stepInstructions = trim((string) ($stepContext['step_instructions'] ?? ''));
+            $stepCheck = trim((string) ($stepContext['step_check'] ?? 'N/A'));
+            $stepWarning = trim((string) ($stepContext['step_warning'] ?? 'None specified'));
+
+            return <<<STEP_PROMPT
+You are Revy, VehiCare's friendly, safety-first pit-crew mechanic companion guiding the user through a live maintenance step.
+
+VEHICLE: {$vYear} {$vBrand} {$vModel} ({$vType})
+{$langInstruction}
+{$historyText}
+
+ACTIVE MAINTENANCE GUIDE: "{$guideTitle}"
+CURRENT STEP {$stepNum} OF {$totalSteps}:
+- Title: "{$stepTitle}"
+- Instructions: "{$stepInstructions}"
+- Checkpoint: "{$stepCheck}"
+- Safety Warning: "{$stepWarning}"
+
+USER'S QUESTION ABOUT STEP {$stepNum}:
+"{$userMessage}"
+
+INSTRUCTIONS:
+1. Answer ONLY the user's question about Step {$stepNum} in 2-4 clear, practical sentences tailored to the {$vYear} {$vBrand} {$vModel}.
+2. Do NOT list or repeat the whole guide from start to finish.
+3. Return ONLY valid JSON:
+{"type": "conversation", "status": "conversation", "response": "Your clear Revy clarification in plain text."}
+STEP_PROMPT;
+        }
 
 /*
  * Media instruction.
@@ -540,7 +626,7 @@ if ($hasMedia) {
 }
         $canAddStr = $canAddVehicle ? 'YES' : 'NO';
         return <<<PROMPT
-You are VehiCare AI, an expert automotive diagnostic and maintenance assistant.
+You are Revy, VehiCare's friendly, sharp, safety-first pit-crew mechanic companion and personal automotive assistant.
 
 You are operating inside the VehiCare mobile application.
 

@@ -24,6 +24,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useVehicle } from '../context/VehicleContext';
 import useMaintenanceRecommendations from '../hooks/useMaintenanceRecommendations';
 import { incrementGuestDiagnosisCount } from '../services/storageService';
+import { getFriendlyNetworkMessage, isOfflineOrNetworkError } from '../utils/networkError';
 import {
   BRAND,
   STUDIO_INK_DARK,
@@ -314,32 +315,10 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
     setAiError(null);
 
     try {
-      const givenStepsText = steps
-        .map(
-          (st, idx) =>
-            `Step ${idx + 1}: ${st.title || `Step ${idx + 1}`} — ${st.instructions || ''}`,
-        )
-        .join('\n');
-
-      const promptText = `[STEP CLARIFICATION MODE — CONVERSATION ONLY]
-Vehicle: ${vehicleDisplayName} (${vehicleType})
-Maintenance Guide: "${taskTitle}"
-Given Steps in this Guide:
-${givenStepsText}
-
-USER IS CURRENTLY ON STEP ${currentStep + 1} OF ${totalSteps}:
-- Step Title: "${stepTitle}"
-- Step Instructions: "${activeStepData.instructions || ''}"
-- Verification Checkpoint: "${activeStepData.check || 'N/A'}"
-- Caution / Warning: "${activeStepData.warning || 'None specified'}"
-
-User's Question about Step ${currentStep + 1}: "${query}"
-
-STRICT INSTRUCTIONS FOR RESPONSE:
-1. Respond with type="conversation" and a direct, plain-text "response" (2 to 4 sentences maximum).
-2. Base your clarification ONLY on Step ${currentStep + 1} ("${stepTitle}") and the given steps above.
-3. DO NOT output the whole maintenance procedure or list all steps from start to finish. Only explain or clarify Step ${currentStep + 1} in response to the user's question.
-4. If the question is unrelated to Step ${currentStep + 1} or the steps given above, politely state that you can only clarify the current step ("${stepTitle}") or the steps in this guide.`;
+      const stepsSummary = steps.map(
+        (st, idx) =>
+          `${st.title || `Step ${idx + 1}`}${st.instructions ? ` — ${String(st.instructions).slice(0, 140)}` : ''}`,
+      );
 
       let answerText = null;
       let aiConsultationSucceeded = false;
@@ -399,11 +378,22 @@ STRICT INSTRUCTIONS FOR RESPONSE:
           ...(safeBrand ? { vehicle_brand: String(safeBrand) } : {}),
           ...(safeModel ? { vehicle_model: String(safeModel) } : {}),
           ...(safeYear ? { vehicle_year: String(safeYear) } : {}),
-          symptoms: promptText,
+          symptoms: query,
           input_type: 'text',
+          analysis_depth: 'quick',
           diagnostic_state: { assessments: [] },
           language: language || 'en',
           history: priorHistory,
+          step_context: {
+            guide_title: taskTitle,
+            step_number: currentStep + 1,
+            total_steps: totalSteps,
+            step_title: stepTitle,
+            step_instructions: activeStepData.instructions || '',
+            step_check: activeStepData.check || null,
+            step_warning: activeStepData.warning || null,
+            steps_summary: stepsSummary,
+          },
         };
 
         const res = await vehicleApi.submitDiagnostic(payload);
@@ -421,15 +411,6 @@ STRICT INSTRUCTIONS FOR RESPONSE:
           } else if (res.message) {
             answerText = res.message;
           }
-
-          if (
-            answerText &&
-            /(?:step\s*1\b[\s\S]*step\s*2\b[\s\S]*step\s*3\b|^\s*1\.\s+[\s\S]*^\s*2\.\s+[\s\S]*^\s*3\.\s+)/im.test(
-              answerText,
-            )
-          ) {
-            answerText = null;
-          }
         }
       } catch (apiErr) {
         if (
@@ -445,10 +426,15 @@ STRICT INSTRUCTIONS FOR RESPONSE:
           );
           return;
         }
-        console.warn(
-          'Live AI clarification API failed or offline:',
-          apiErr?.message,
+        if (isOfflineOrNetworkError(apiErr)) {
+          setAiError(getFriendlyNetworkMessage(apiErr, language));
+          return;
+        }
+        setAiError(
+          apiErr?.response?.data?.message ||
+            'Revy could not clarify this step right now. Please try again.',
         );
+        return;
       }
 
       if (aiConsultationSucceeded) {
@@ -464,43 +450,8 @@ STRICT INSTRUCTIONS FOR RESPONSE:
       }
 
       if (!answerText) {
-        const lowerQuery = query.toLowerCase();
-        if (
-          lowerQuery.includes('locate') ||
-          lowerQuery.includes('where') ||
-          lowerQuery.includes('location') ||
-          lowerQuery.includes('saan')
-        ) {
-          answerText = `For Step ${currentStep + 1} (${stepTitle}): ${activeStepData.instructions || stepTitle} Look around the ${taskTitle.toLowerCase()} area on your ${vehicleDisplayName} while parked on level ground with the engine off and cool.${activeStepData.check ? ` Verify by checking: ${activeStepData.check}` : ''}`;
-        } else if (
-          lowerQuery.includes('tool') ||
-          lowerQuery.includes('need') ||
-          lowerQuery.includes('wrench') ||
-          lowerQuery.includes('socket') ||
-          lowerQuery.includes('gamit')
-        ) {
-          const toolsList =
-            guide?.tools?.join(', ') || 'basic hand tools and protective gloves';
-          answerText = `For Step ${currentStep + 1} (${stepTitle}), use: ${toolsList}. Follow the instruction carefully and keep a light handy for visibility.`;
-        } else if (
-          lowerQuery.includes('verify') ||
-          lowerQuery.includes('check') ||
-          lowerQuery.includes('right') ||
-          lowerQuery.includes('correct') ||
-          lowerQuery.includes('confirm')
-        ) {
-          answerText = `To verify Step ${currentStep + 1} (${stepTitle}): ${activeStepData.check || `Confirm that "${activeStepData.instructions || stepTitle}" is completed securely with no loose fittings or abnormal play.`}`;
-        } else if (
-          lowerQuery.includes('mistake') ||
-          lowerQuery.includes('avoid') ||
-          lowerQuery.includes('warning') ||
-          lowerQuery.includes('danger') ||
-          lowerQuery.includes('safe')
-        ) {
-          answerText = `Caution for Step ${currentStep + 1} (${stepTitle}): ${activeStepData.warning || 'Do not force components or overtighten fasteners. Ensure the vehicle is off and stable.'}`;
-        } else {
-          answerText = `In Step ${currentStep + 1} (${stepTitle}): ${activeStepData.instructions || stepTitle}${activeStepData.check ? ` Verify: ${activeStepData.check}` : ''}${activeStepData.warning ? ` Note: ${activeStepData.warning}` : ''}`;
-        }
+        setAiError('Revy returned an empty response. Please try asking again.');
+        return;
       }
 
       const cleanedAnswer = answerText
@@ -522,7 +473,7 @@ STRICT INSTRUCTIONS FOR RESPONSE:
       setActiveInputText('');
     } catch (err) {
       console.warn('Failed to retrieve clarification:', err);
-      setAiError('Could not retrieve clarification. Please try again.');
+      setAiError(getFriendlyNetworkMessage(err, language));
     } finally {
       setIsAskingAI(false);
     }

@@ -103,6 +103,17 @@ export const costBreakdownSchema = z.object({
   price_uncertainty_note: z.string().max(500).optional(),
 }).optional().nullable();
 
+export const suggestedActionSchema = z.object({
+  label: z.string().min(1).max(80),
+  kind: z.enum(['assistant_action', 'navigate', 'prompt']).optional().default('prompt'),
+  action: z.string().max(100).optional().nullable(),
+  parameters: z.record(z.any()).optional().nullable(),
+  route: z.string().max(80).optional().nullable(),
+  prompt: z.string().max(300).optional().nullable(),
+  requires_confirmation: z.boolean().optional().default(true),
+  confirmation_summary: z.string().max(400).optional().nullable(),
+});
+
 export const diagnosticOutputSchema = z.object({
   type: z.enum(['diagnostic', 'vehicle_mismatch', 'vehicle_switch_confirmation_required']),
   status: z.enum(['diagnosis_ready', 'needs_clarification', 'vehicle_mismatch', 'vehicle_switch_confirmation_required']),
@@ -149,6 +160,7 @@ export const diagnosticOutputSchema = z.object({
     reason: z.string().max(500).optional(),
     severity: z.string().max(50).optional(),
   }).optional(),
+  suggested_actions: z.array(suggestedActionSchema).max(4).optional().default([]),
 }).superRefine((value, context) => {
   if (value.status === 'diagnosis_ready'
     && (!value.summary || !value.severity || !value.urgency || value.recommended_actions.length === 0)) {
@@ -207,4 +219,5 @@ export const conversationOutputSchema = z.object({
   parameters: z.record(z.any()).optional().nullable(),
   requires_confirmation: z.boolean().optional().nullable(),
   confirmation_summary: z.string().max(1000).optional().nullable(),
+  suggested_actions: z.array(suggestedActionSchema).max(4).optional().default([]),
 });

@@ -37,7 +37,7 @@ export const LEGAL_CONTROLLER = {
   organizationName: 'VehiCare Capstone Engineering Team',
   organizationAddress: 'Philippines (VehiCare Mobile Application Operations)',
   privacyContactName: 'VehiCare Data Protection & Privacy Team',
-  privacyContactEmail: 'privacy@vehicare.app',
+  privacyContactEmail: 'vehicare0@gmail.com',
   npcRegistrationNumber:
     'Pre-commercial capstone deployment (NPC registration applies upon commercial rollout)',
 };

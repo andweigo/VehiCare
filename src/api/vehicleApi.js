@@ -672,7 +672,7 @@ const vehicleApi = {
     }
   },
 
-  submitDiagnostic: async (payload, authTokenSnapshot) => {
+  submitDiagnostic: async (payload, authTokenSnapshot, options = {}) => {
     try {
       const config = authTokenSnapshot === undefined
         ? await buildAuthConfig()
@@ -689,10 +689,16 @@ const vehicleApi = {
         ...config,
         timeout: isMultipart ? 90000 : 60000,
         headers: requestHeaders,
+        ...(options?.signal ? { signal: options.signal } : {}),
       });
       return response?.data?.data || response?.data;
     } catch (error) {
-      if (error?.response?.status !== 422) {
+      if (
+        error?.response?.status !== 422 &&
+        error?.code !== 'ERR_CANCELED' &&
+        error?.name !== 'CanceledError' &&
+        error?.name !== 'AbortError'
+      ) {
         console.warn('API Error in submitDiagnostic:', error?.message);
       }
       throw error;

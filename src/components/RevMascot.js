@@ -7,12 +7,29 @@ const REV_ASSETS = {
   wrench: require('../assets/rev/rev_wrench.png'),
   alert: require('../assets/rev/rev_alert.png'),
   clear: require('../assets/rev/rev_clear.png'),
+  severity_low: require('../assets/rev/rev_severity_low.png'),
+  severity_moderate: require('../assets/rev/rev_severity_moderate.png'),
+  severity_high: require('../assets/rev/rev_severity_high.png'),
+  severity_critical: require('../assets/rev/rev_severity_critical.png'),
+};
+
+/**
+ * Resolve the matching Revy diagnostic severity pose from a severity string.
+ */
+export const getSeverityMascotPose = severity => {
+  const s = String(severity || '').trim().toUpperCase();
+  if (s === 'CRITICAL' || s === 'EXTREME' || s === 'EMERGENCY') return 'severity_critical';
+  if (s === 'HIGH' || s === 'URGENT' || s === 'SEVERE') return 'severity_high';
+  if (s === 'MODERATE' || s === 'MEDIUM' || s === 'ATTENTION') return 'severity_moderate';
+  if (s === 'LOW' || s === 'ROUTINE' || s === 'MINOR') return 'severity_low';
+  return 'scan';
 };
 
 /**
  * Revy — VehiCare's Pit-Crew Mechanic Fox mascot.
  * Renders directly on transparent canvas (no background card/circle).
- * Supports 5 poses: 'wave' | 'scan' | 'wrench' | 'alert' | 'clear'.
+ * Supports poses: 'wave' | 'scan' | 'wrench' | 'alert' | 'clear'
+ * and diagnostic severity poses: 'severity_low' | 'severity_moderate' | 'severity_high' | 'severity_critical'.
  */
 const RevMascot = React.memo(({
   pose = 'wave',

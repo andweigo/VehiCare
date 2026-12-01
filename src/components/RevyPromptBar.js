@@ -196,7 +196,7 @@ const SparkParticles = React.memo(({ active, color }) => {
 const RevyPromptBar = ({
   value = '',
   onChangeText,
-  placeholder = 'Ask Revy anything about your vehicle...',
+  placeholder = 'Ask Revy',
   busy = false,
   onSend,
   onStop,
@@ -803,6 +803,7 @@ const RevyPromptBar = ({
           {/* Morphing Send / Stop Action Tile */}
           <Animated.View style={{ transform: [{ scale: sendPressScale }] }}>
             <Pressable
+              testID={busy ? 'revy-stop-button' : 'revy-send-button'}
               disabled={!armed}
               onPressIn={handleSendPressIn}
               onPressOut={handleSendPressOut}
@@ -810,7 +811,13 @@ const RevyPromptBar = ({
               style={[
                 styles.sendTile,
                 {
-                  backgroundColor: armed ? BRAND : subtlePillBg,
+                  backgroundColor: busy
+                    ? isDark
+                      ? '#FFFFFF'
+                      : '#101014'
+                    : armed
+                    ? BRAND
+                    : subtlePillBg,
                 },
               ]}
               accessibilityRole="button"
@@ -824,7 +831,15 @@ const RevyPromptBar = ({
                 <Icon
                   name={busy ? 'stop' : 'arrow-upward'}
                   size={17}
-                  color={armed ? STUDIO_INK_DARK : theme.textSecondary}
+                  color={
+                    busy
+                      ? isDark
+                        ? '#101014'
+                        : '#FFFFFF'
+                      : armed
+                      ? STUDIO_INK_DARK
+                      : theme.textSecondary
+                  }
                 />
               </Animated.View>
             </Pressable>

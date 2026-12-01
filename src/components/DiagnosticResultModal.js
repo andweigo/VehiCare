@@ -20,7 +20,7 @@ import {
 import { useTheme } from '../theme/ThemeContext';
 import ConfidenceCard from './ConfidenceCard';
 import PossibleCauseCard from './PossibleCauseCard';
-import RevMascot from './RevMascot';
+import RevMascot, { getSeverityMascotPose } from './RevMascot';
 
 const parseStep = (step, idx) => {
   if (!step) return { num: idx + 1, title: '', desc: '', caution: null };
@@ -164,11 +164,6 @@ const DiagnosticResultModal = ({
             style={[styles.header, { borderBottomColor: theme.border }]}
           >
             <View style={styles.headerLeft}>
-              <RevMascot
-                pose={isHighOrCritical ? 'alert' : 'scan'}
-                size={38}
-                animated={false}
-              />
               <View style={styles.headerTextCol}>
                 <Text style={[styles.eyebrow, { color: severityColor }]}>
                   {isPremiumReport
@@ -197,32 +192,72 @@ const DiagnosticResultModal = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            {/* High / Critical Safety Notice — sleek left accent stripe, no heavy box */}
-            {isHighOrCritical && (
-              <View
-                style={[
-                  styles.safetyStrip,
-                  {
-                    backgroundColor:
-                      severity === 'CRITICAL'
-                        ? 'rgba(239, 68, 68, 0.12)'
-                        : 'rgba(255, 93, 46, 0.12)',
-                    borderLeftColor: severityColor,
-                  },
-                ]}
-              >
-                <Text style={[styles.safetyTitle, { color: severityColor }]}>
+            {/* Revy Severity Hero Card */}
+            <View
+              style={[
+                styles.severityHeroCard,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.04)'
+                    : '#F7F7FA',
+                  borderColor: isDark
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(16,16,20,0.08)',
+                },
+              ]}
+            >
+              <RevMascot
+                pose={getSeverityMascotPose(severity)}
+                size={84}
+                animated={true}
+              />
+              <View style={styles.severityHeroTextCol}>
+                <View
+                  style={[
+                    styles.severityPill,
+                    { backgroundColor: `${severityColor}22` },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.severityDot,
+                      { backgroundColor: severityColor },
+                    ]}
+                  />
+                  <Text
+                    style={[styles.severityPillText, { color: severityColor }]}
+                  >
+                    {severity === 'CRITICAL'
+                      ? 'CRITICAL / EXTREME'
+                      : severity === 'HIGH'
+                      ? 'HIGH / URGENT'
+                      : severity === 'MODERATE'
+                      ? 'MODERATE / ATTENTION'
+                      : 'LOW / ROUTINE'}
+                  </Text>
+                </View>
+                <Text style={[styles.severityHeadline, { color: theme.text }]}>
                   {severity === 'CRITICAL'
-                    ? 'Safety alert — stop when safe'
-                    : 'High priority inspection advised'}
+                    ? 'Stop safely — urgent safety risk'
+                    : severity === 'HIGH'
+                    ? 'High-priority inspection advised'
+                    : severity === 'MODERATE'
+                    ? 'Needs attention soon'
+                    : 'Routine check — looking manageable'}
                 </Text>
-                <Text style={[styles.safetyBody, { color: theme.text }]}>
+                <Text
+                  style={[styles.severitySubcopy, { color: theme.textSecondary }]}
+                >
                   {severity === 'CRITICAL'
-                    ? 'Continued driving may be unsafe. Pull over safely and arrange qualified inspection.'
-                    : 'Symptoms point to major component wear or safety risk. Have a mechanic verify soon.'}
+                    ? 'Continued driving may be unsafe. Pull over safely and arrange a qualified mechanic.'
+                    : severity === 'HIGH'
+                    ? 'Symptoms point to significant wear or safety risk. Have a mechanic verify promptly.'
+                    : severity === 'MODERATE'
+                    ? 'Schedule a checkup soon before this turns into a larger repair.'
+                    : 'No immediate hazard detected. Monitor and follow Revy’s routine checks below.'}
                 </Text>
               </View>
-            )}
+            </View>
 
             {/* Open Summary */}
             <View style={styles.summaryBlock}>
@@ -794,19 +829,45 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 36,
   },
-  safetyStrip: {
-    borderLeftWidth: 3,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+  severityHeroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 18,
   },
-  safetyTitle: {
-    fontFamily: 'Inter_18pt-SemiBold',
-    fontSize: 13,
-    marginBottom: 4,
+  severityHeroTextCol: {
+    flex: 1,
+    gap: 5,
   },
-  safetyBody: {
+  severityPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  severityDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  severityPillText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 10,
+    letterSpacing: 0.7,
+  },
+  severityHeadline: {
+    fontFamily: 'Inter_24pt-Bold',
+    fontSize: 15.5,
+    letterSpacing: -0.2,
+    lineHeight: 20,
+  },
+  severitySubcopy: {
     fontFamily: 'Inter_18pt-Regular',
     fontSize: 12.5,
     lineHeight: 18,

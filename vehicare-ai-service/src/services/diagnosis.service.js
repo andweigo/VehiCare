@@ -1,6 +1,6 @@
 import config from '../config/env.js';
 import { getGeminiModelName } from '../config/gemini.js';
-import { buildDiagnosisPrompt, isGeneralQuestion } from '../prompts/diagnosis.prompt.js';
+import { buildDiagnosisPrompt, buildStepClarificationPrompt, isGeneralQuestion } from '../prompts/diagnosis.prompt.js';
 import { applySafetyRules } from '../safety/diagnosis-safety.js';
 import {
   RELEVANCE_VERDICT,
@@ -8,6 +8,7 @@ import {
   buildScopeResponse,
   collectResponseText,
   detectLanguageMismatch,
+  detectUserInputLanguage,
   enforceResponseScope,
   evaluateRelevance,
 } from '../safety/relevance.js';
@@ -23,8 +24,35 @@ import { queueService } from './queue.service.js';
 import { classifyVehicleSound } from './vehicle-sound-validation.service.js';
 
 // Bumped when prompt policy changes so previously cached answers (for example
-// answers generated before strict language enforcement) are never reused.
-const PROMPT_POLICY_VERSION = 'diagnosis-v3';
+// answers generated before Revy persona & adaptive input-language matching) are never reused.
+const PROMPT_POLICY_VERSION = 'diagnosis-v4';
+
+const normalizeSuggestedActions = (items) => {
+  if (!Array.isArray(items)) return [];
+  return items
+    .slice(0, 3)
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const label = typeof item.label === 'string' ? item.label.trim().slice(0, 80) : '';
+      if (!label) return null;
+      const kind = ['assistant_action', 'navigate', 'prompt'].includes(String(item.kind || '').toLowerCase())
+        ? String(item.kind).toLowerCase()
+        : (item.action ? 'assistant_action' : item.route ? 'navigate' : 'prompt');
+      return {
+        label,
+        kind,
+        action: typeof item.action === 'string' && item.action.trim() ? item.action.trim().slice(0, 100) : null,
+        parameters: item.parameters && typeof item.parameters === 'object' && !Array.isArray(item.parameters) ? item.parameters : {},
+        route: typeof item.route === 'string' && item.route.trim() ? item.route.trim().slice(0, 80) : null,
+        prompt: typeof item.prompt === 'string' && item.prompt.trim() ? item.prompt.trim().slice(0, 300) : null,
+        requires_confirmation: item.requires_confirmation !== false,
+        confirmation_summary: typeof item.confirmation_summary === 'string' && item.confirmation_summary.trim()
+          ? item.confirmation_summary.trim().slice(0, 400)
+          : null,
+      };
+    })
+    .filter(Boolean);
+};
 
 export const isSyntheticPlaceholder = (text) => {
   if (!text || typeof text !== 'string') return true;
@@ -61,6 +89,7 @@ const runDiagnosisPipeline = async (payload) => {
     media_base64: mediaBase64,
     media_mime: mediaMime,
     history,
+    step_context: stepContext = null,
   } = diagnosis;
   const requestedDepth = ['quick', 'balanced', 'deep'].includes(String(rawAnalysisDepth || '').toLowerCase())
     ? String(rawAnalysisDepth).toLowerCase()
@@ -74,7 +103,9 @@ const runDiagnosisPipeline = async (payload) => {
       ? 'balanced'
       : requestedDepth;
   const inputType = rawInputType === 'voice' ? 'audio' : rawInputType;
-  const language = userContext?.language || 'en';
+  const savedLanguage = userContext?.language || 'en';
+  const language = detectUserInputLanguage(symptoms, savedLanguage);
+  const isStepClarification = Boolean(stepContext && typeof stepContext === 'object' && (stepContext.step_title || stepContext.guide_title));
 
   // Audio is always validated before cache lookup, deduplication, text
   // fallback, or diagnosis generation. A cached diagnosis can never bypass
@@ -123,9 +154,9 @@ const runDiagnosisPipeline = async (payload) => {
     }
   }
 
-  const isGeneral = !mediaBase64 && isGeneralQuestion(symptoms, history, diagnosticState);
-  const isRepair = !mediaBase64 && !isGeneral && isRepairGuideIntent(symptoms);
-  const requestType = isGeneral ? 'conversation' : (isRepair ? 'repair' : 'diagnostic');
+  const isGeneral = isStepClarification || (!mediaBase64 && isGeneralQuestion(symptoms, history, diagnosticState));
+  const isRepair = !isStepClarification && !mediaBase64 && !isGeneral && isRepairGuideIntent(symptoms);
+  const requestType = isStepClarification ? 'conversation' : (isGeneral ? 'conversation' : (isRepair ? 'repair' : 'diagnostic'));
 
   logger.info('AI_REQUEST_RECEIVED', requestId, {
     inputType,
@@ -145,7 +176,8 @@ const runDiagnosisPipeline = async (payload) => {
 
   // 1. Generate Cache Key
   const cacheKeyParams = {
-    requestType,
+    requestType: isStepClarification ? 'step_clarification' : requestType,
+    stepContextKey: isStepClarification ? `${stepContext.guide_title || ''}:${stepContext.step_number || ''}` : null,
     analysisDepth,
     vehicleContext,
     symptoms,
@@ -242,23 +274,32 @@ const runDiagnosisPipeline = async (payload) => {
       const geminiResult = await queueService.enqueue(async () => {
         const queueWaitMs = Date.now() - queueEnterTime;
         // 6. Build Prompt
-        const prompt = buildDiagnosisPrompt({
-          vehicleContext,
-          symptoms,
-          rootSymptom,
-          analysisDepth,
-          isAlternateVehicle,
-          targetVehicleDesc,
-          userLanguage: language,
-          languageRetry: Boolean(userContext?.language_retry),
-          history,
-          hasMedia: Boolean(mediaBase64),
-          inputType,
-          mediaMime,
-          entitlements,
-          historicalContext,
-          diagnosticState,
-        });
+        const prompt = isStepClarification
+          ? buildStepClarificationPrompt({
+              vehicleContext,
+              symptoms,
+              stepContext,
+              userLanguage: language,
+              history,
+              languageRetry: Boolean(userContext?.language_retry),
+            })
+          : buildDiagnosisPrompt({
+              vehicleContext,
+              symptoms,
+              rootSymptom,
+              analysisDepth,
+              isAlternateVehicle,
+              targetVehicleDesc,
+              userLanguage: language,
+              languageRetry: Boolean(userContext?.language_retry),
+              history,
+              hasMedia: Boolean(mediaBase64),
+              inputType,
+              mediaMime,
+              entitlements,
+              historicalContext,
+              diagnosticState,
+            });
 
         let response;
         let mediaFallbackUsed = false;
@@ -459,7 +500,7 @@ const runDiagnosisPipeline = async (payload) => {
       // 9. Validate & Normalize Output
       let finalDiagnosisData = null;
 
-      if (isActionProposal) {
+      if (isActionProposal && !isStepClarification) {
         const textResponse = typeof jsonObject.response === 'string' && jsonObject.response.trim()
           ? jsonObject.response.trim()
           : (typeof jsonObject.confirmation_summary === 'string' ? jsonObject.confirmation_summary.trim() : 'Action proposal prepared.');
@@ -472,18 +513,20 @@ const runDiagnosisPipeline = async (payload) => {
           requires_confirmation: jsonObject.requires_confirmation !== false,
           confirmation_summary: typeof jsonObject.confirmation_summary === 'string' ? jsonObject.confirmation_summary.slice(0, 1000) : null,
           response: textResponse.slice(0, 3000),
+          suggested_actions: normalizeSuggestedActions(jsonObject.suggested_actions),
         };
-      } else if (isConversationResponse) {
+      } else if (isConversationResponse || isStepClarification) {
         const textResponse = typeof jsonObject.response === 'string' && jsonObject.response.trim()
           ? jsonObject.response.trim()
           : (typeof jsonObject.message === 'string' && jsonObject.message.trim()
             ? jsonObject.message.trim()
-            : (typeof jsonObject.summary === 'string' ? jsonObject.summary.trim() : 'I am here to assist with your vehicle diagnostics and care.'));
+            : (typeof jsonObject.summary === 'string' ? jsonObject.summary.trim() : 'I am Revy, here to help with your vehicle diagnostics and care.'));
         
         finalDiagnosisData = {
           type: 'conversation',
           status: 'conversation',
           response: textResponse.slice(0, 3000),
+          suggested_actions: isStepClarification ? [] : normalizeSuggestedActions(jsonObject.suggested_actions),
         };
       } else {
         if (isMismatchResponse) {
@@ -735,6 +778,7 @@ const runDiagnosisPipeline = async (payload) => {
 
           // Apply Safety Rules
           diagnosticData = applySafetyRules(diagnosticData, symptoms);
+          diagnosticData.suggested_actions = normalizeSuggestedActions(jsonObject.suggested_actions);
           finalDiagnosisData = diagnosticData;
         }
       }
@@ -1117,13 +1161,21 @@ export const processDiagnosisRequest = async (payload) => {
   const diagnosis = payload?.diagnosis || {};
   const userContext = payload?.user_context || {};
   const vehicleContext = payload?.vehicle_context || {};
-  const language = userContext.language || 'en';
+  const savedLanguage = userContext.language || 'en';
+  const language = detectUserInputLanguage(diagnosis.symptoms, savedLanguage);
   const requestId = payload?.request_id;
   const inputType = diagnosis.input_type === 'voice' ? 'audio' : diagnosis.input_type;
   const hasMedia = Boolean(diagnosis.media_base64);
+  const isStepClarification = Boolean(
+    diagnosis.step_context
+    && typeof diagnosis.step_context === 'object'
+    && (diagnosis.step_context.step_title || diagnosis.step_context.guide_title)
+  );
 
   const evaluation = evaluateRelevance({
-    text: diagnosis.symptoms,
+    text: isStepClarification
+      ? `${diagnosis.step_context.guide_title || ''} ${diagnosis.step_context.step_title || ''} ${diagnosis.symptoms || ''}`
+      : diagnosis.symptoms,
     history: diagnosis.history,
     hasMedia,
     vehicleContext,
@@ -1135,11 +1187,17 @@ export const processDiagnosisRequest = async (payload) => {
     reasons: evaluation.reasons,
     hasMedia,
     inputType,
+    isStepClarification,
+    resolvedLanguage: language,
   });
 
   // Unrelated, manipulative, or unclear requests never reach the model, so an
   // unrelated question cannot be answered before (or after) being refused.
-  if (REFUSING_VERDICTS.has(evaluation.verdict)) {
+  // For active maintenance step clarification, only refuse explicit prompt injection.
+  const shouldRefuse = isStepClarification
+    ? evaluation.verdict === RELEVANCE_VERDICT.INJECTION
+    : REFUSING_VERDICTS.has(evaluation.verdict);
+  if (shouldRefuse) {
     return {
       success: true,
       ai_source: 'relevance_gate',

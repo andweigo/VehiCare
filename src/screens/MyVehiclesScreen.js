@@ -265,13 +265,14 @@ const MyVehiclesScreen = ({ navigation, route }) => {
       : null;
 
     let merged = vehicles
+      .filter(v => v && !v.isArchived && !v.archived_at && v.status !== 'archived')
       .map(vehicle => {
         const vehicleId =
           String(getVehicleId(vehicle));
 
         return {
           ...vehicle,
-
+          isArchived: false,
           isActive: activeId
             ? vehicleId === activeId
             : Boolean(vehicle.isActive || vehicle.is_active || vehicle.active),
@@ -355,9 +356,7 @@ const MyVehiclesScreen = ({ navigation, route }) => {
       [displayVehicles],
     );
 
-  const canAddVehicle = isPremium
-    ? vehicleCount < vehicleLimit
-    : activeVehicleCount < vehicleLimit;
+  const canAddVehicle = vehicleCount < vehicleLimit;
 
   /*
    * ============================================
@@ -419,13 +418,8 @@ const MyVehiclesScreen = ({ navigation, route }) => {
         sortedVehicles.filter(
           vehicle =>
             !vehicle.isArchived &&
+            !vehicle.archived_at &&
             !vehicle.isActive,
-        );
-
-      const archivedVehicles =
-        sortedVehicles.filter(
-          vehicle =>
-            vehicle.isArchived,
         );
 
       const sections = [];
@@ -436,16 +430,6 @@ const MyVehiclesScreen = ({ navigation, route }) => {
         sections.push({
           title: 'Other vehicles',
           data: otherVehicles,
-        });
-      }
-
-      if (
-        archivedVehicles.length > 0
-      ) {
-        sections.push({
-          title:
-            'Archived Vehicles',
-          data: archivedVehicles,
         });
       }
 
@@ -1616,16 +1600,6 @@ const MyVehiclesScreen = ({ navigation, route }) => {
               selectedVehicle,
             )
           }
-          onArchiveVehicle={() =>
-            handleArchiveVehicle(
-              selectedVehicle,
-            )
-          }
-          onRestoreVehicle={() =>
-            handleUnarchiveVehicle(
-              selectedVehicle,
-            )
-          }
           onSetActive={() =>
             handleSetActive(
               selectedVehicle,
@@ -1667,38 +1641,11 @@ const MyVehiclesScreen = ({ navigation, route }) => {
         visible={
           confirmVisible
         }
-        title={
-          confirmAction ===
-          'archive'
-            ? 'Archive Vehicle?'
-            : confirmAction ===
-              'unarchive'
-            ? 'Restore Vehicle?'
-            : 'Correct Vehicle Information'
-        }
-        message={
-          confirmAction ===
-          'archive'
-            ? 'This vehicle will no longer be available for active diagnostics, but its diagnostic, maintenance, and activity history will be preserved.'
-            : confirmAction ===
-              'unarchive'
-            ? 'Restore this archived vehicle so you can resume active diagnostics and submit correction requests if needed.'
-            : 'Vehicle information is protected to keep your diagnostic and maintenance history associated with the correct vehicle. If you entered incorrect information during setup, you can correct those details now.'
-        }
-        primaryLabel={
-          confirmAction ===
-          'archive'
-            ? 'Archive Vehicle'
-            : confirmAction ===
-              'unarchive'
-            ? 'Restore Vehicle'
-            : 'Continue'
-        }
+        title="Correct Vehicle Information"
+        message="Vehicle information is protected to keep your diagnostic and maintenance history associated with the correct vehicle. If you entered incorrect information during setup, you can correct those details now."
+        primaryLabel="Continue"
         secondaryLabel="Cancel"
-        destructive={
-          confirmAction ===
-          'archive'
-        }
+        destructive={false}
         onConfirm={
           handleConfirmAction
         }
