@@ -49,7 +49,6 @@ const orPlaceholder = value => (value && String(value).trim() ? value : PLACEHOL
 /** Open legal/operational items (also surfaced in the final report). */
 export const LEGAL_OPEN_ITEMS = [
   'Data retention periods have not been defined in the implementation.',
-  'There is no in-app account-deletion feature or privacy-request workflow yet; requests are handled through the privacy contact.',
   'The intended audience / minimum age and any parental-consent process have not been established.',
   'The app currently sends API requests to a Render-hosted backend. The production database provider, storage region, email provider, and any cross-border transfer safeguards must be confirmed by the operator.',
   'Diagnostic images are stored on Laravel public storage and their URLs are saved with diagnostic history; public access controls and retention need urgent review.',
@@ -371,7 +370,7 @@ export const PRIVACY_DOCUMENT = {
           'The AI service request logs record request metadata, not the submitted media or full symptom text. Logs still include technical identifiers such as IP address and request ID and should be access-controlled.',
         ]),
         note(
-          'No system is completely secure. We have not verified that all data is encrypted at rest by the hosting providers. Recommended improvements that are not yet complete include: a retention schedule, restricting diagnostic image access, an in-app deletion tool, and an independent security review.',
+          'No system is completely secure. We have not verified that all data is encrypted at rest by the hosting providers. Recommended improvements that are not yet complete include: a retention schedule, restricting diagnostic image access, and an independent security review.',
         ),
       ],
     },
@@ -389,7 +388,7 @@ export const PRIVACY_DOCUMENT = {
           'Payment records may need to be kept longer for accounting or legal reasons; a specific period is not defined.',
         ]),
         p(
-          'Deleting your account: there is no in-app delete button yet. Send an account-closure request to the privacy contact. When an account is closed, its profile, vehicles, maintenance records and diagnostic history are intended to be deleted or irreversibly de-identified, except records we must keep by law or need to establish or defend legal claims. Data may remain for a limited time in backups and in third-party systems (such as Google) under their own policies; we cannot promise immediate removal from those.',
+          'Deleting your account: you can permanently delete your account directly in the app from Settings → Delete account or Profile → Personal information → Delete account (or by contacting the privacy contact in Section A). When you confirm deletion, your active sessions are revoked and your profile, vehicles, maintenance and repair records, AI chat and diagnostic history, uploaded diagnostic images, notifications, and consent records are permanently deleted from VehiCare, along with your linked Firebase Authentication account where applicable. Data may remain for a limited time in hosting backups and in third-party systems (such as Google) under their own policies; we cannot promise immediate removal from those.',
         ),
       ],
     },

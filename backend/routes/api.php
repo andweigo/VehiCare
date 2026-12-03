@@ -186,6 +186,11 @@ Route::match(
     [AuthController::class, 'updateProfile']
 )->middleware('auth:sanctum');
 
+Route::delete(
+    '/user',
+    [AuthController::class, 'destroyAccount']
+)->middleware(['auth:sanctum', 'throttle:5,1']);
+
 Route::get(
     '/user/me',
     [AuthController::class, 'me']

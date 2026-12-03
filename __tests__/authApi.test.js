@@ -2,11 +2,12 @@ jest.mock('../src/api/apiClient', () => ({
   __esModule: true,
   default: {
     post: jest.fn(),
+    delete: jest.fn(),
   },
 }));
 
 import apiClient from '../src/api/apiClient';
-import { googleLogin, login, register } from '../src/api/authApi';
+import { deleteAccount, googleLogin, login, register } from '../src/api/authApi';
 
 describe('authApi', () => {
   beforeEach(() => {
@@ -63,6 +64,31 @@ describe('authApi', () => {
     expect(result).toEqual({
       user: { id: 3, email: 'new@example.com' },
       token: 'register-token',
+    });
+  });
+
+  it('sends DELETE /user with confirmation and password when deleting an account', async () => {
+    apiClient.delete.mockResolvedValue({
+      data: {
+        status: 'success',
+        message: 'Account deleted.',
+      },
+    });
+
+    const result = await deleteAccount({
+      password: 'SecurePass123!',
+      confirmation: 'DELETE',
+    });
+
+    expect(apiClient.delete).toHaveBeenCalledWith('/user', {
+      data: {
+        confirmation: 'DELETE',
+        password: 'SecurePass123!',
+      },
+    });
+    expect(result).toEqual({
+      status: 'success',
+      message: 'Account deleted.',
     });
   });
 });

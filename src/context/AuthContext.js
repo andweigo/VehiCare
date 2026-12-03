@@ -17,6 +17,7 @@ import {
 } from '../api/apiClient';
 
 import {
+  deleteAccount as deleteAccountApi,
   getMe as getMeApi,
   googleLogin,
   googleRegister,
@@ -33,6 +34,7 @@ import { getSubscriptionStatus } from '../api/subscriptionApi';
 import { configureGoogleSignIn } from '../config/googleSignIn';
 
 import {
+  deleteCurrentFirebaseUser,
   getIdToken,
   getUserProfile,
   loginWithEmail,
@@ -1415,6 +1417,36 @@ export const AuthProvider = ({
     };
 
   /*
+  |--------------------------------------------------------------------------
+  | DELETE ACCOUNT
+  |--------------------------------------------------------------------------
+  | Permanently erases the user's account and personal data on the backend
+  | first, then removes the Firebase user (best-effort) and wipes all local
+  | session storage so the app returns cleanly to the signed-out flow.
+  */
+
+  const deleteAccount = async ({ password = null, confirmation = 'DELETE' } = {}) => {
+    if (!tokenRef.current) {
+      throw new Error('You must be signed in to delete your account.');
+    }
+
+    const response = await deleteAccountApi({ password, confirmation });
+
+    try {
+      await deleteCurrentFirebaseUser(password);
+    } catch (firebaseErr) {
+      console.warn(
+        '[AuthContext] Client-side Firebase deletion note (handled server-side):',
+        firebaseErr?.message || firebaseErr,
+      );
+    }
+
+    await resetLocalSession();
+
+    return response;
+  };
+
+  /*
    * Refreshes the account from Laravel. Email verification state is owned by
    * the server (`email_verified_at`, set by the OTP service); this never
    * stamps a verification locally.
@@ -1463,6 +1495,7 @@ export const AuthProvider = ({
         loginGoogle,
 
         logout,
+        deleteAccount,
         refreshUser,
 
         isNewRegistration,

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -43,6 +44,8 @@ const CustomModal = ({
   onConfirm,
   onCancel,
   destructive = false,
+  primaryDisabled = false,
+  loading = false,
   children,
 }) => {
   const { theme } = useTheme();
@@ -50,6 +53,7 @@ const CustomModal = ({
   const typeMeta = getTypeMeta(type, iconColor, isDark);
 
   const handleConfirm = () => {
+    if (loading || primaryDisabled) return;
     if (typeof onConfirm === 'function') {
       onConfirm();
     } else if (typeof onCancel === 'function') {
@@ -58,6 +62,7 @@ const CustomModal = ({
   };
 
   const handleCancel = () => {
+    if (loading) return;
     if (typeof onCancel === 'function') {
       onCancel();
     }
@@ -146,9 +151,13 @@ const CustomModal = ({
               {Boolean(secondaryLabel) && (
                 <TouchableOpacity
                   activeOpacity={0.8}
+                  disabled={loading}
                   style={[
                     styles.actionBtn,
-                    { backgroundColor: theme.subtleFill },
+                    {
+                      backgroundColor: theme.subtleFill,
+                      opacity: loading ? 0.5 : 1,
+                    },
                   ]}
                   onPress={handleCancel}
                 >
@@ -162,22 +171,31 @@ const CustomModal = ({
 
               <TouchableOpacity
                 activeOpacity={0.86}
+                disabled={loading || primaryDisabled}
                 style={[
                   styles.actionBtn,
                   {
                     backgroundColor: destructive ? '#EF4444' : BRAND,
+                    opacity: loading || primaryDisabled ? 0.48 : 1,
                   },
                 ]}
                 onPress={handleConfirm}
               >
-                <Text
-                  style={[
-                    styles.primaryBtnText,
-                    { color: destructive ? '#FFFFFF' : STUDIO_INK_DARK },
-                  ]}
-                >
-                  {primaryLabel}
-                </Text>
+                {loading ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={destructive ? '#FFFFFF' : STUDIO_INK_DARK}
+                  />
+                ) : (
+                  <Text
+                    style={[
+                      styles.primaryBtnText,
+                      { color: destructive ? '#FFFFFF' : STUDIO_INK_DARK },
+                    ]}
+                  >
+                    {primaryLabel}
+                  </Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>

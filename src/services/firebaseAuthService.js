@@ -162,3 +162,38 @@ export const updateUserProfile = async profile => {
   return currentUser.updateProfile(profile);
 };
 
+export const deleteCurrentFirebaseUser = async (currentPassword = null) => {
+  const currentUser = auth().currentUser;
+
+  if (!currentUser) {
+    return { deleted: false, skipped: true };
+  }
+
+  const providers = Array.isArray(currentUser.providerData)
+    ? currentUser.providerData
+    : [];
+  const hasPasswordProvider = providers.some(p => p?.providerId === 'password');
+
+  if (currentPassword && currentUser.email && hasPasswordProvider) {
+    try {
+      const credential = auth.EmailAuthProvider.credential(
+        currentUser.email,
+        currentPassword,
+      );
+      await currentUser.reauthenticateWithCredential(credential);
+    } catch (reauthError) {
+      console.warn(
+        'Firebase re-authentication before account deletion skipped:',
+        reauthError?.message || reauthError,
+      );
+    }
+  }
+
+  if (typeof currentUser.delete === 'function') {
+    await currentUser.delete();
+    return { deleted: true, skipped: false };
+  }
+
+  return { deleted: false, skipped: true };
+};
+

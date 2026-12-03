@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import CharacterAvatarPicker from '../components/CharacterAvatarPicker';
 import CustomToast from '../components/CustomToast';
+import DeleteAccountModal from '../components/DeleteAccountModal';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
@@ -31,7 +32,8 @@ import {
 const PersonalInformationScreen = ({ navigation }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
-  const { user, updateProfile } = useAuth();
+  const { user, isAuthenticated, updateProfile } = useAuth();
+  const canDeleteAccount = Boolean(isAuthenticated && user && user.role !== 'admin');
 
   const initialName = user?.displayName || user?.name || '';
   const initialEmail = user?.email || '';
@@ -46,6 +48,7 @@ const PersonalInformationScreen = ({ navigation }) => {
   const [photoLoadFailed, setPhotoLoadFailed] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -360,7 +363,40 @@ const PersonalInformationScreen = ({ navigation }) => {
             </Text>
           )}
         </TouchableOpacity>
+
+        {canDeleteAccount && (
+          <View style={styles.dangerSection}>
+            <Text style={[styles.fieldLabel, { color: theme.muted }]}>
+              DATA PRIVACY
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.76}
+              onPress={() => setDeleteModalVisible(true)}
+              style={[
+                styles.deleteRow,
+                {
+                  borderTopColor: theme.border,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+              testID="personal-info-delete-account-button"
+            >
+              <View style={styles.deleteTextCol}>
+                <Text style={styles.deleteTitle}>Delete account</Text>
+                <Text style={[styles.deleteSub, { color: theme.textSecondary }]}>
+                  Permanently remove your account, vehicles, and history
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={18} color="#EF4444" />
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
+
+      <DeleteAccountModal
+        visible={deleteModalVisible}
+        onClose={() => setDeleteModalVisible(false)}
+      />
     </SafeAreaView>
   );
 };
@@ -476,6 +512,32 @@ const styles = StyleSheet.create({
   saveBtnText: {
     fontFamily: 'Inter_18pt-Bold',
     fontSize: 15,
+  },
+  dangerSection: {
+    marginTop: 28,
+  },
+  deleteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 14,
+    paddingVertical: 15,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  deleteTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  deleteTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 14,
+    color: '#EF4444',
+  },
+  deleteSub: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 2,
   },
 });
 

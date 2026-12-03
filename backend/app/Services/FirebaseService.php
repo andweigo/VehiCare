@@ -332,6 +332,94 @@ class FirebaseService
     }
 
     /**
+     * Delete a user account from Firebase Authentication.
+     * Gracefully skips if Firebase Admin credentials are not configured.
+     */
+    public function deleteUser(User $user): array
+    {
+        $token = $this->getAccessToken();
+        if (! $token) {
+            Log::warning('[FirebaseService] OAuth2 token unavailable; skipping Firebase account deletion.', [
+                'user_id' => $user->id,
+            ]);
+
+            return [
+                'success' => true,
+                'firebase_skipped' => true,
+                'message' => 'Firebase Admin OAuth unavailable; Firebase deletion skipped.',
+            ];
+        }
+
+        $firebaseUid = $user->firebase_uid;
+
+        if (empty($firebaseUid) && ! empty($user->email)) {
+            $existingAccount = $this->lookupUserByEmail($user->email, $token);
+            if ($existingAccount && ! empty($existingAccount['localId'])) {
+                $firebaseUid = $existingAccount['localId'];
+            }
+        }
+
+        if (empty($firebaseUid)) {
+            return [
+                'success' => true,
+                'firebase_skipped' => true,
+                'message' => 'No Firebase account linked to this user.',
+            ];
+        }
+
+        $projectId = $this->getProjectId();
+
+        try {
+            $response = Http::withToken($token)
+                ->timeout(10)
+                ->post("https://identitytoolkit.googleapis.com/v1/projects/{$projectId}/accounts:delete", [
+                    'localId' => $firebaseUid,
+                ]);
+
+            if ($response->ok()) {
+                Log::info('[FirebaseService] Successfully deleted Firebase user account', [
+                    'user_id' => $user->id,
+                    'firebase_uid' => $firebaseUid,
+                ]);
+
+                return [
+                    'success' => true,
+                    'firebase_uid' => $firebaseUid,
+                ];
+            }
+
+            $errorData = $response->json();
+            $fbErrorMsg = (string) ($errorData['error']['message'] ?? 'Unknown Firebase error');
+
+            if (str_contains(strtoupper($fbErrorMsg), 'USER_NOT_FOUND')) {
+                return [
+                    'success' => true,
+                    'firebase_uid' => $firebaseUid,
+                    'message' => 'Firebase user was already deleted.',
+                ];
+            }
+
+            Log::error('[FirebaseService] Firebase Admin accounts:delete failed', [
+                'user_id' => $user->id,
+                'status' => $response->status(),
+                'error' => $fbErrorMsg,
+            ]);
+
+            return [
+                'success' => false,
+                'message' => 'Unable to delete Firebase credentials: ' . $fbErrorMsg,
+            ];
+        } catch (\Throwable $e) {
+            Log::error('[FirebaseService] Exception while calling Firebase accounts:delete: ' . $e->getMessage());
+
+            return [
+                'success' => false,
+                'message' => 'Exception while deleting Firebase credentials.',
+            ];
+        }
+    }
+
+    /**
      * Lookup a user in Firebase Authentication by email.
      */
     public function lookupUserByEmail(string $email, ?string $token = null): ?array

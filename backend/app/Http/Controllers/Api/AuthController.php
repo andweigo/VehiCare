@@ -7,10 +7,12 @@ use App\Models\User;
 use App\Services\FirebaseService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -557,5 +559,241 @@ class AuthController extends Controller
             'status' => 'success',
             'message' => 'Logged out successfully.',
         ]);
+    }
+
+    /**
+     * Permanently delete the authenticated user's account and personal data.
+     */
+    public function destroyAccount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        if (
+            $user->isAdmin()
+            || strtolower((string) $user->email) === strtolower(User::protectedAdminEmail())
+        ) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Administrator accounts cannot be deleted from the mobile app.',
+            ], 403);
+        }
+
+        $isGoogleAccount = strtolower((string) ($user->auth_provider ?? 'email')) === 'google';
+
+        $rules = [
+            'confirmation' => ['required', 'string'],
+            'password' => $isGoogleAccount ? ['nullable', 'string'] : ['required', 'string'],
+        ];
+
+        $validated = $request->validate($rules, [
+            'confirmation.required' => 'Please type DELETE to confirm permanent account deletion.',
+            'password.required' => 'Please enter your current password to confirm account deletion.',
+        ]);
+
+        if (strtoupper(trim((string) $validated['confirmation'])) !== 'DELETE') {
+            throw ValidationException::withMessages([
+                'confirmation' => ['Please type DELETE to confirm permanent account deletion.'],
+            ]);
+        }
+
+        if (! $isGoogleAccount) {
+            if (! Hash::check((string) ($validated['password'] ?? ''), (string) $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => ['The password you entered is incorrect.'],
+                ]);
+            }
+        } elseif (! empty($validated['password'])) {
+            if (! Hash::check((string) $validated['password'], (string) $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => ['The password you entered is incorrect.'],
+                ]);
+            }
+        }
+
+        $userSnapshot = $user->replicate();
+        $userSnapshot->id = $user->id;
+        $userId = $user->id;
+        $userEmail = (string) $user->email;
+        $lowerEmail = strtolower($userEmail);
+
+        // Collect uploaded diagnostic media paths before deleting database records.
+        $publicFilesToDelete = [];
+
+        if (Schema::hasTable('diagnostics')) {
+            $diagnosticRows = DB::table('diagnostics')
+                ->where('user_id', $userId)
+                ->get(['id', 'image_path']);
+
+            $diagnosticIds = [];
+            foreach ($diagnosticRows as $row) {
+                $diagnosticIds[] = $row->id;
+                $resolved = $this->resolvePublicDiskPath($row->image_path ?? null);
+                if ($resolved !== null) {
+                    $publicFilesToDelete[] = $resolved;
+                }
+            }
+
+            if (! empty($diagnosticIds) && Schema::hasTable('diagnostic_media')) {
+                $mediaRows = DB::table('diagnostic_media')
+                    ->whereIn('diagnostic_id', $diagnosticIds)
+                    ->get(['storage_path', 'url']);
+
+                foreach ($mediaRows as $media) {
+                    $resolvedPath = $this->resolvePublicDiskPath($media->storage_path ?? null);
+                    if ($resolvedPath !== null) {
+                        $publicFilesToDelete[] = $resolvedPath;
+                    }
+                    $resolvedUrl = $this->resolvePublicDiskPath($media->url ?? null);
+                    if ($resolvedUrl !== null) {
+                        $publicFilesToDelete[] = $resolvedUrl;
+                    }
+                }
+            }
+        }
+
+        $avatarDiskPath = $this->resolvePublicDiskPath($user->avatar ?? null);
+        if ($avatarDiskPath !== null) {
+            $publicFilesToDelete[] = $avatarDiskPath;
+        }
+
+        DB::transaction(function () use ($userId, $userEmail, $lowerEmail) {
+            $lockedUser = User::lockForUpdate()->find($userId);
+            if (! $lockedUser) {
+                return;
+            }
+
+            // Clear active vehicle pointer first to avoid circular foreign-key checks.
+            if (Schema::hasColumn('users', 'active_vehicle_id') && $lockedUser->active_vehicle_id !== null) {
+                $lockedUser->active_vehicle_id = null;
+                $lockedUser->save();
+            }
+
+            // Revoke all Sanctum API tokens immediately.
+            $lockedUser->tokens()->delete();
+
+            // Delete records in tables with restrictOnDelete, nullOnDelete, or polymorphic/email links.
+            $userIdTables = [
+                'manual_premium_grants',
+                'announcement_recipients',
+                'announcement_deliveries',
+                'diagnostics',
+                'ai_usage_logs',
+                'feedback_submissions',
+                'user_notification_preferences',
+                'chat_sessions',
+                'maintenance_records',
+                'repair_records',
+                'vehicle_correction_requests',
+                'service_referrals',
+                'payments',
+                'user_consents',
+                'vehicles',
+                'sessions',
+            ];
+
+            foreach ($userIdTables as $table) {
+                if (Schema::hasTable($table) && Schema::hasColumn($table, 'user_id')) {
+                    DB::table($table)->where('user_id', $userId)->delete();
+                }
+            }
+
+            if (Schema::hasTable('notifications')) {
+                DB::table('notifications')
+                    ->where('notifiable_type', User::class)
+                    ->where('notifiable_id', $userId)
+                    ->delete();
+            }
+
+            if (Schema::hasTable('otp_codes')) {
+                DB::table('otp_codes')
+                    ->whereIn('email', array_values(array_unique([$userEmail, $lowerEmail])))
+                    ->delete();
+            }
+
+            if (Schema::hasTable('password_reset_tokens')) {
+                DB::table('password_reset_tokens')
+                    ->whereIn('email', array_values(array_unique([$userEmail, $lowerEmail])))
+                    ->delete();
+            }
+
+            $lockedUser->delete();
+        }, 3);
+
+        // Best-effort cleanup of stored files on public disk.
+        foreach (array_values(array_unique($publicFilesToDelete)) as $diskPath) {
+            try {
+                if (Storage::disk('public')->exists($diskPath)) {
+                    Storage::disk('public')->delete($diskPath);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('[AuthController] Failed to delete user media file during account deletion', [
+                    'user_id' => $userId,
+                    'path' => $diskPath,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // Best-effort Firebase Authentication cleanup.
+        try {
+            app(FirebaseService::class)->deleteUser($userSnapshot);
+        } catch (\Throwable $e) {
+            Log::warning('[AuthController] Firebase user cleanup error during account deletion', [
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        Log::info('[AuthController] User account permanently deleted via self-service request', [
+            'user_id' => $userId,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Your account and associated personal data have been permanently deleted.',
+        ]);
+    }
+
+    /**
+     * Normalize a stored relative path or /storage/ URL to a public disk path.
+     */
+    private function resolvePublicDiskPath(?string $pathOrUrl): ?string
+    {
+        if ($pathOrUrl === null) {
+            return null;
+        }
+
+        $trimmed = trim($pathOrUrl);
+        if ($trimmed === '' || str_starts_with($trimmed, 'avatar:') || str_starts_with($trimmed, 'data:')) {
+            return null;
+        }
+
+        $path = $trimmed;
+        if (preg_match('#^https?://#i', $trimmed)) {
+            $parsedPath = parse_url($trimmed, PHP_URL_PATH);
+            if (! is_string($parsedPath) || ! str_contains($parsedPath, '/storage/')) {
+                return null;
+            }
+            $path = substr($parsedPath, strpos($parsedPath, '/storage/') + strlen('/storage/'));
+        } else {
+            $path = ltrim($path, '/');
+            if (str_starts_with($path, 'storage/')) {
+                $path = substr($path, strlen('storage/'));
+            }
+        }
+
+        $path = ltrim($path, '/');
+        if ($path === '' || str_contains($path, '..')) {
+            return null;
+        }
+
+        return $path;
     }
 }

@@ -10,9 +10,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import DeleteAccountModal from '../components/DeleteAccountModal';
 import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
+import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
@@ -29,7 +31,11 @@ const SettingsScreen = ({ navigation }) => {
   const { theme, themeName } = useTheme();
   const isDark = themeName === 'dark';
   const { openSidebar } = useSidebar();
+  const { user, isAuthenticated } = useAuth();
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+
+  const canDeleteAccount = Boolean(isAuthenticated && user && user.role !== 'admin');
 
   useEffect(() => {
     let mounted = true;
@@ -210,6 +216,33 @@ const SettingsScreen = ({ navigation }) => {
           })}
         </View>
 
+        {/* Data Privacy — Permanent Account Deletion */}
+        {canDeleteAccount && (
+          <View
+            style={[
+              styles.hairlineSection,
+              { borderTopColor: theme.border, borderBottomColor: theme.border },
+            ]}
+          >
+            <TouchableOpacity
+              activeOpacity={0.74}
+              onPress={() => setDeleteModalVisible(true)}
+              style={styles.deleteRow}
+              testID="settings-delete-account-button"
+            >
+              <View style={styles.switchTextCol}>
+                <Text style={[styles.rowTitle, styles.deleteTitle]}>
+                  Delete account
+                </Text>
+                <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                  Permanently erase your account and all personal data
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={18} color="#EF4444" />
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Minimal Revy Brand Footer */}
         <View style={styles.brandFooter}>
           <RevMascot pose="wave" size={46} />
@@ -219,6 +252,11 @@ const SettingsScreen = ({ navigation }) => {
           </Text>
         </View>
       </ScrollView>
+
+      <DeleteAccountModal
+        visible={deleteModalVisible}
+        onClose={() => setDeleteModalVisible(false)}
+      />
     </SafeAreaView>
   );
 };
@@ -276,6 +314,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  deleteRow: {
+    paddingVertical: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 14,
+  },
+  deleteTitle: {
+    color: '#EF4444',
   },
   rightMeta: {
     fontFamily: 'Inter_18pt-Regular',
