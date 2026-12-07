@@ -341,8 +341,6 @@ const styles = StyleSheet.create({
   errorStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderLeftWidth: 2,
-    borderLeftColor: '#EF4444',
     borderRadius: 10,
     paddingVertical: 11,
     paddingHorizontal: 12,

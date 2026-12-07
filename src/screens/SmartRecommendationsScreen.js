@@ -107,6 +107,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     setExpandedCardIds(new Set());
     setSelectedDiagnosisModal(null);
     setVisibleRecCount(10);
+    setVisibleCompletedCount(COMPLETED_PAGE_SIZE);
   }, [activeVehicleId]);
 
   const handleOpenDiagnosisModal = useCallback(item => {
@@ -222,6 +223,8 @@ const SmartRecommendationsScreen = ({ navigation }) => {
 
   const REC_LAZY_STEP = 10;
   const [visibleRecCount, setVisibleRecCount] = useState(REC_LAZY_STEP);
+  const COMPLETED_PAGE_SIZE = 5;
+  const [visibleCompletedCount, setVisibleCompletedCount] = useState(COMPLETED_PAGE_SIZE);
   const mainScrollViewRef = useRef(null);
 
   /*
@@ -294,20 +297,23 @@ const SmartRecommendationsScreen = ({ navigation }) => {
   );
 
   const completeRecommendation = useCallback(
-    item => {
-      if (!item) return;
+    async item => {
+      if (!item) return false;
+      let completed = true;
       if (typeof markAsDoneHook === 'function') {
-        markAsDoneHook(item);
+        completed = await markAsDoneHook(item);
       } else {
         const id = item?.id || item;
         setLocalCompletedIds(prev => (prev.includes(id) ? prev : [...prev, id]));
       }
+      if (!completed) return false;
       setInspectToast({
         visible: true,
         type: 'success',
         title: 'Marked as Inspected',
         message: `"${item.what_to_do || item.title || 'Recommendation'}" has been marked as inspected.`,
       });
+      return true;
     },
     [markAsDoneHook],
   );
@@ -352,6 +358,16 @@ const SmartRecommendationsScreen = ({ navigation }) => {
   const progressPercentage = recommendations.length
     ? Math.round((completedCount / recommendations.length) * 100)
     : 0;
+
+  const completedRecommendations = useMemo(
+    () => recommendations.filter(recommendation => isRecommendationCompleted(recommendation)),
+    [recommendations, isRecommendationCompleted],
+  );
+  const paginatedCompleted = useMemo(
+    () => completedRecommendations.slice(0, visibleCompletedCount),
+    [completedRecommendations, visibleCompletedCount],
+  );
+  const hasMoreCompleted = completedRecommendations.length > visibleCompletedCount;
 
   const progressWidth = useRef(new Animated.Value(0)).current;
 
@@ -523,6 +539,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
               onPress={() => undoRecommendation(item)}
             >
               <Text
+                includeFontPadding={false}
                 style={[
                   styles.studioInspectPillText,
                   { color: STUDIO_INK_DARK },
@@ -536,15 +553,16 @@ const SmartRecommendationsScreen = ({ navigation }) => {
               label="Mark inspected"
               undoLabel="Undo"
               doneLabel="Inspected"
+              showIcon={false}
               size="sm"
               radius={18}
               undoWindow={3500}
-              fuse="outline"
+              fuse="bottom"
               fuseThickness={1.8}
               color={theme.text}
               background={theme.subtleFill}
               fuseColor={isDark ? STUDIO_LIME : '#16A34A'}
-              commitOn="press"
+              commitOn="fuseEnd"
               settle="stay"
               onPhaseChange={nextPhase => {
                 const key = String(item.id);
@@ -556,7 +574,6 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                 });
               }}
               onCommit={() => completeRecommendation(item)}
-              onUndo={() => undoRecommendation(item)}
             />
           )}
         </View>
@@ -783,6 +800,90 @@ const SmartRecommendationsScreen = ({ navigation }) => {
             </View>
           )}
         </View>
+
+        {completedRecommendations.length > 0 ? (
+          <View style={styles.studioRecSection}>
+            <View style={styles.studioSectionHead}>
+              <Text style={[styles.studioProgressLabel, { color: theme.text }]}>
+                Completed recommendations
+              </Text>
+              <Text style={[styles.studioProgressCount, { color: theme.textSecondary }]}>
+                {completedRecommendations.length}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.studioRecList,
+                { borderTopColor: theme.border, borderBottomColor: theme.border },
+              ]}
+            >
+              {paginatedCompleted.map((item, index) => (
+                <View
+                  key={String(item.id || item.title || index)}
+                  style={[
+                    styles.studioRecRow,
+                    index < paginatedCompleted.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.studioRecTitle, { color: theme.text }]}>
+                    {item.what_to_do || item.title || 'Maintenance recommendation'}
+                  </Text>
+                  <View style={styles.studioRecActions}>
+                    <Text style={[styles.studioRecDue, { color: theme.textSecondary }]}>
+                      Marked as inspected
+                    </Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Undo ${item.what_to_do || item.title || 'completed recommendation'}`}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.76}
+                      onPress={() => undoRecommendation(item)}
+                    >
+                      <Text style={[styles.studioGuideActionText, { color: BRAND }]}>Undo</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {completedRecommendations.length > COMPLETED_PAGE_SIZE ? (
+              <View style={styles.completedPaginationFooter}>
+                <Text style={[styles.paginationSummary, { color: theme.textSecondary }]}>
+                  Showing {paginatedCompleted.length} of {completedRecommendations.length}
+                </Text>
+                <TouchableOpacity
+                  style={[
+                    styles.pageNavButton,
+                    { backgroundColor: theme.subtleFill, paddingHorizontal: 18 },
+                  ]}
+                  activeOpacity={0.8}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={() =>
+                    setVisibleCompletedCount(prev =>
+                      hasMoreCompleted
+                        ? Math.min(completedRecommendations.length, prev + COMPLETED_PAGE_SIZE)
+                        : COMPLETED_PAGE_SIZE,
+                    )
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.pageNavButtonText,
+                      { color: hasMoreCompleted ? theme.text : theme.textSecondary },
+                    ]}
+                  >
+                    {hasMoreCompleted
+                      ? `Load more (${completedRecommendations.length - paginatedCompleted.length} left)`
+                      : 'Show less'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* FOOTER NOTE */}
         <View style={styles.footerNoteRow}>
@@ -1529,7 +1630,18 @@ const styles = StyleSheet.create({
   studioScrollContent: {
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 112,
+    paddingBottom: 136,
+  },
+  studioSectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  completedPaginationFooter: {
+    marginTop: 14,
+    alignItems: 'center',
+    gap: 10,
   },
   studioProgressBlock: {
     marginTop: 6,

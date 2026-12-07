@@ -327,8 +327,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_18pt-Regular',
   },
   warningStrip: {
-    borderLeftWidth: 2,
-    borderLeftColor: BRAND,
     borderRadius: 10,
     paddingVertical: 11,
     paddingHorizontal: 13,
@@ -362,8 +360,6 @@ const styles = StyleSheet.create({
   bottomNotice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderLeftWidth: 2,
-    borderLeftColor: BRAND,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 14,

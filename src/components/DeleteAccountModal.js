@@ -257,10 +257,11 @@ const DeleteAccountModal = ({ visible, onClose, onDeleted }) => {
 
 const styles = StyleSheet.create({
   scrollArea: {
-    maxHeight: 370,
+    flexShrink: 1,
+    maxHeight: 340,
   },
   scrollContent: {
-    paddingBottom: 4,
+    paddingBottom: 8,
   },
   introText: {
     fontFamily: 'Inter_18pt-Regular',

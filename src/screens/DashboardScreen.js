@@ -88,7 +88,7 @@ const DashboardScreen = ({ navigation }) => {
   const { theme } = useTheme();
   const isDark = theme.name === 'dark';
   const { openSidebar } = useSidebar();
-  const { isAuthenticated, loginGoogle, refreshUser } = useAuth();
+  const { user, isAuthenticated, loginGoogle, refreshUser } = useAuth();
   const {
     activeVehicle,
     pendingVehicle,

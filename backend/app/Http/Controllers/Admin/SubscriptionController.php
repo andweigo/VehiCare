@@ -106,6 +106,26 @@ class SubscriptionController extends Controller
         return back()->with('status', "Simulated refund of ₱" . number_format((float) $payment->amount, 2) . " for {$payment->reference_number} COMPLETED.");
     }
 
+    public function approveCancellation(Request $request, $id)
+    {
+        $payment = Payment::findOrFail($id);
+        $this->subscriptionService->resolveCancellation($payment, $request->user(), true, $request->input('admin_note'));
+
+        return back()->with('status', "Cancellation for {$payment->reference_number} APPROVED. Refund is now PROCESSING.");
+    }
+
+    public function declineCancellation(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'admin_note' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $payment = Payment::findOrFail($id);
+        $this->subscriptionService->resolveCancellation($payment, $request->user(), false, $validated['admin_note']);
+
+        return back()->with('status', "Cancellation for {$payment->reference_number} DECLINED. No refund will be issued.");
+    }
+
     public function update(Request $request, $id)
     {
         $user = User::where('role', User::ROLE_USER)->findOrFail($id);

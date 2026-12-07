@@ -122,6 +122,9 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api-global'])->group(func
     Route::post('/subscription/subscribe', [SubscriptionController::class, 'subscribe'])->middleware('throttle:api-write');
     Route::get('/subscription/status', [SubscriptionController::class, 'status']);
     Route::get('/subscription/payments', [SubscriptionController::class, 'payments']);
+    Route::post('/subscription/payments/{id}/cancel', [SubscriptionController::class, 'requestCancellation'])
+        ->whereNumber('id')
+        ->middleware('throttle:api-write');
 
     // AI Actions & Diagnostics History
     Route::post('/ai/actions/execute', [AIAssistantActionController::class, 'execute'])->middleware('throttle:api-ai');

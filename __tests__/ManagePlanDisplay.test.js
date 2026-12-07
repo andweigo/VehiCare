@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import CustomModal from '../src/components/CustomModal';
 import ManagePlanScreen from '../src/screens/ManagePlanScreen';
@@ -53,6 +53,9 @@ jest.mock('../src/api/subscriptionApi', () => ({
   subscribePlan: jest.fn().mockResolvedValue({
     status: 'success',
     payment: { id: 101, reference_number: 'VC-20261021-9999' },
+  }),
+  requestPaymentCancellation: jest.fn().mockResolvedValue({
+    status: 'success',
   }),
 }));
 
@@ -215,6 +218,103 @@ describe('CustomModal and ManagePlanScreen Display Tests', () => {
 
       expect(allTexts).toContain('Verification Pending');
       expect(allTexts).not.toContain('Refund in Progress');
+      const status = root.findByProps({ testID: 'pending-verification-status' });
+      const statusStyle = StyleSheet.flatten(status.props.style);
+      expect(statusStyle.borderBottomWidth).toBeGreaterThan(0);
+      expect(statusStyle.borderLeftWidth).toBeUndefined();
+      expect(statusStyle.backgroundColor).toBeUndefined();
+    });
+
+    it('sends a reason when the user requests cancellation of a pending payment', async () => {
+      const { getSubscriptionStatus, requestPaymentCancellation } = require('../src/api/subscriptionApi');
+      getSubscriptionStatus.mockResolvedValueOnce({
+        status: 'success',
+        restriction_state: 'pending_verification',
+        can_submit_payment: false,
+        active_payment: {
+          id: 89,
+          status: 'pending',
+          reference_number: 'VC-TEST-89',
+          amount: 149,
+          billing_cycle: 'monthly',
+        },
+      });
+
+      let tree;
+      await act(async () => {
+        tree = renderer.create(<ManagePlanScreen navigation={{ navigate: jest.fn() }} />);
+      });
+
+      const root = tree.root;
+      const cancelButton = root.findAllByType(TouchableOpacity).find(button =>
+        button.findAllByType(Text).some(node => node.props.children === 'Cancel payment'),
+      );
+      expect(cancelButton).toBeDefined();
+      expect(cancelButton.props.style).toBeDefined();
+      expect(cancelButton.parent.props.style).toEqual(
+        expect.objectContaining({ justifyContent: 'space-between' }),
+      );
+      expect(cancelButton.findAll(node => node.props?.name === 'cancel')).toHaveLength(0);
+
+      act(() => {
+        cancelButton.props.onPress();
+      });
+
+      expect(root.findAllByType(Text).some(
+        node => node.props.children === 'Tell us why you are cancelling',
+      )).toBe(true);
+
+      const reasonInput = root.findAllByType(TextInput).find(
+        node => node.props.placeholder === 'Reason for cancellation',
+      );
+      act(() => {
+        reasonInput.props.onChangeText('I submitted the wrong payment details.');
+      });
+
+      const sendButton = root.findAllByType(TouchableOpacity).find(button =>
+        button.findAllByType(Text).some(node => node.props.children === 'Send request'),
+      );
+      await act(async () => {
+        await sendButton.props.onPress();
+      });
+
+      expect(requestPaymentCancellation).toHaveBeenCalledWith(
+        89,
+        'I submitted the wrong payment details.',
+      );
+    });
+
+    it('opens the cancellation request for an active subscription', async () => {
+      const { getPaymentHistory } = require('../src/api/subscriptionApi');
+      getPaymentHistory.mockResolvedValueOnce({
+        status: 'success',
+        payments: [{
+          id: 90,
+          status: 'approved',
+          reference_number: 'VC-TEST-90',
+          amount: 149,
+          billing_cycle: 'monthly',
+        }],
+      });
+
+      let tree;
+      await act(async () => {
+        tree = renderer.create(<ManagePlanScreen navigation={{ navigate: jest.fn() }} />);
+      });
+
+      const root = tree.root;
+      const cancelButton = root.findAllByType(TouchableOpacity).find(button =>
+        button.findAllByType(Text).some(node => node.props.children === 'Cancel subscription'),
+      );
+      expect(cancelButton).toBeDefined();
+
+      act(() => {
+        cancelButton.props.onPress();
+      });
+
+      expect(root.findAllByType(Text).some(
+        node => node.props.children === 'CANCEL SUBSCRIPTION',
+      )).toBe(true);
     });
   });
 });

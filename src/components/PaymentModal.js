@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
+  KeyboardAvoidingView,
   Modal,
   NativeModules,
   Platform,
@@ -12,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import useCustomModal from '../hooks/useCustomModal';
 import {
@@ -25,6 +27,7 @@ import CustomModal from './CustomModal';
 import SlideCommit from './SlideCommit';
 
 const QR_IMAGE = require('../assets/qr.jpg');
+const DEFAULT_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
 const PaymentModal = ({
   visible,
@@ -38,6 +41,7 @@ const PaymentModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const insets = useContext(SafeAreaInsetsContext) || DEFAULT_INSETS;
   const { modalState, showModal } = useCustomModal();
 
   const [paymentMethod, setPaymentMethod] = useState('card');
@@ -152,6 +156,11 @@ const PaymentModal = ({
             onPress={() => !isSubmitting && onClose && onClose()}
           />
 
+          <KeyboardAvoidingView
+            style={styles.keyboardAvoidingView}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            pointerEvents="box-none"
+          >
           <View
             style={[
               styles.sheet,
@@ -191,6 +200,7 @@ const PaymentModal = ({
             </View>
 
             <ScrollView
+              style={styles.scrollView}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollBody}
               keyboardShouldPersistTaps="handled"
@@ -459,8 +469,18 @@ const PaymentModal = ({
                   </Text>
                 </View>
               </View>
+            </ScrollView>
 
-              {/* Slide to Pay Commit Control */}
+            {/* Pinned bottom Slide to Pay footer — never clipped off bottom */}
+            <View
+              style={[
+                styles.footerAction,
+                {
+                  borderTopColor: theme.border,
+                  paddingBottom: Math.max(insets?.bottom || 0, 16) + 8,
+                },
+              ]}
+            >
               <SlideCommit
                 key={`${visible ? 'open' : 'closed'}-${paymentMethod}-${selectedCycle}`}
                 label={
@@ -478,14 +498,15 @@ const PaymentModal = ({
                 height={56}
                 radius={28}
                 disabled={isSubmitting}
-                style={{ width: '100%', marginTop: 4 }}
+                style={{ width: '100%' }}
               />
 
               <Text style={[styles.demoNoteText, { color: theme.textSecondary }]}>
                 Demo checkout · No real charge will be made
               </Text>
-            </ScrollView>
+            </View>
           </View>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
       <CustomModal {...modalState} />
@@ -498,6 +519,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  keyboardAvoidingView: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
   },
@@ -505,10 +530,14 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: StyleSheet.hairlineWidth,
-    maxHeight: '90%',
+    maxHeight: '88%',
     paddingTop: 10,
     paddingHorizontal: 20,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 14,
+    paddingBottom: 0,
+  },
+  footerAction: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
   },
   grabber: {
     width: 38,
@@ -548,6 +577,9 @@ const styles = StyleSheet.create({
   scrollBody: {
     paddingTop: 16,
     paddingBottom: 24,
+  },
+  scrollView: {
+    flexShrink: 1,
   },
   planBlock: {
     paddingBottom: 16,
@@ -704,8 +736,6 @@ const styles = StyleSheet.create({
   noticeStrip: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderLeftWidth: 2,
-    borderLeftColor: BRAND,
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 12,

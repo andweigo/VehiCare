@@ -132,32 +132,25 @@ const getUrgencyConfig = urgency => {
 const formatDate = timestamp => {
   if (!timestamp) return '';
   const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return '';
+  const ms = date.getTime();
+  if (Number.isNaN(ms)) return '';
 
-  const now = new Date();
-  const isToday = date.toDateString() === now.toDateString();
-  const yesterday = new Date();
-  yesterday.setDate(now.getDate() - 1);
-  const isYesterday = date.toDateString() === yesterday.toDateString();
+  const diff = Date.now() - ms;
+  if (diff < 60000) return 'Just now';
 
-  if (isToday) {
-    return `Today, ${date.toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-    })}`;
-  }
-  if (isYesterday) {
-    return `Yesterday, ${date.toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-    })}`;
-  }
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 60) return `${minutes}m ago`;
 
-  return date.toLocaleDateString([], {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks}w ago`;
+
+  return `${Math.max(1, Math.floor(days / 30))}mo ago`;
 };
 
 const getDateGroup = timestamp => {
@@ -1748,8 +1741,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   safetyStrip: {
-    borderLeftWidth: 2,
-    borderLeftColor: '#EF4444',
     borderRadius: 10,
     paddingVertical: 11,
     paddingHorizontal: 13,

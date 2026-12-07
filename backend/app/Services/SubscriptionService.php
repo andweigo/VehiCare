@@ -159,6 +159,11 @@ class SubscriptionService
                     'payment' => ["Cannot approve payment with status '{$payment->status}'."],
                 ]);
             }
+            if ($payment->hasCancellationRequested()) {
+                throw ValidationException::withMessages([
+                    'payment' => ['The user requested to cancel this payment. Resolve the cancellation request first.'],
+                ]);
+            }
 
             $now = Carbon::now();
             $cycle = $payment->billing_cycle;
@@ -252,6 +257,11 @@ class SubscriptionService
             if (! $payment->isPending()) {
                 throw ValidationException::withMessages([
                     'payment' => ["Cannot reject payment with status '{$payment->status}'."],
+                ]);
+            }
+            if ($payment->hasCancellationRequested()) {
+                throw ValidationException::withMessages([
+                    'payment' => ['The user requested to cancel this payment. Resolve the cancellation request first.'],
                 ]);
             }
 
@@ -513,6 +523,175 @@ class SubscriptionService
             ['user_id' => $user->id],
         );
         $this->recordAdminAction($admin, 'premium_revoked', 'subscription', $user->id);
+    }
+
+    /**
+     * A user asks to cancel either a pending payment or an active paid subscription.
+     * The request (with the user's reason) goes to the admin, who decides on the refund.
+     */
+    public function requestCancellation(User $user, int $paymentId, string $reason): Payment
+    {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 500) {
+            throw ValidationException::withMessages([
+                'reason' => ['Please give a reason between 5 and 500 characters.'],
+            ]);
+        }
+
+        $payment = DB::transaction(function () use ($user, $paymentId, $reason) {
+            $payment = Payment::whereKey($paymentId)
+                ->where('user_id', $user->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $payment) {
+                throw ValidationException::withMessages([
+                    'payment' => ['Payment not found.'],
+                ]);
+            }
+
+            if ($payment->cancellation_status === Payment::CANCEL_REQUESTED) {
+                throw ValidationException::withMessages([
+                    'payment' => ['A cancellation request for this payment is already awaiting admin review.'],
+                ]);
+            }
+
+            if ($payment->cancellation_status !== null) {
+                throw ValidationException::withMessages([
+                    'payment' => ['A cancellation request for this payment has already been reviewed.'],
+                ]);
+            }
+
+            $cancellable = $payment->isPending()
+                || ($payment->isApproved()
+                    && $payment->subscription_revoked_at === null
+                    && $payment->refund_status === Payment::REFUND_NOT_APPLICABLE);
+
+            if (! $cancellable) {
+                throw ValidationException::withMessages([
+                    'payment' => ['This payment can no longer be cancelled.'],
+                ]);
+            }
+
+            $payment->update([
+                'cancellation_status' => Payment::CANCEL_REQUESTED,
+                'cancellation_reason' => $reason,
+                'cancellation_requested_at' => Carbon::now(),
+                'cancellation_resolved_at' => null,
+                'cancellation_admin_note' => null,
+                'cancellation_resolved_by' => null,
+            ]);
+
+            return $payment->fresh();
+        });
+
+        $this->broadcastPaymentState($payment);
+
+        $kind = $payment->isPending() ? 'payment' : 'subscription';
+        ($this->adminNotifications ?? app(AdminNotificationService::class))->notify(
+            "cancellation-requested:{$payment->id}",
+            'Cancellation & refund request',
+            "{$user->name} asked to cancel their {$kind} ({$payment->reference_number}): {$reason}",
+            ['payment_id' => $payment->id, 'user_id' => $user->id],
+        );
+
+        return $payment;
+    }
+
+    /**
+     * Admin approves (refund goes to processing) or declines a cancellation request.
+     */
+    public function resolveCancellation(Payment $payment, User $admin, bool $approve, ?string $note = null): Payment
+    {
+        $note = $note !== null ? trim($note) : null;
+
+        if (! $approve && ($note === null || mb_strlen($note) < 3)) {
+            throw ValidationException::withMessages([
+                'admin_note' => ['Please explain why the refund is declined.'],
+            ]);
+        }
+
+        $resolved = DB::transaction(function () use ($payment, $admin, $approve, $note) {
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if (! $payment->hasCancellationRequested()) {
+                throw ValidationException::withMessages([
+                    'payment' => ['There is no pending cancellation request for this payment.'],
+                ]);
+            }
+
+            $now = Carbon::now();
+
+            if (! $approve) {
+                $payment->update([
+                    'cancellation_status' => Payment::CANCEL_DECLINED,
+                    'cancellation_resolved_at' => $now,
+                    'cancellation_admin_note' => $note,
+                    'cancellation_resolved_by' => $admin->id,
+                ]);
+
+                return $payment->fresh();
+            }
+
+            $wasApproved = $payment->isApproved();
+
+            if ($wasApproved) {
+                $user = User::whereKey($payment->user_id)->lockForUpdate()->firstOrFail();
+                if ($user->subscription_source === 'payment' && $user->subscription_plan === User::SUBSCRIPTION_PREMIUM) {
+                    $user->update([
+                        'subscription_plan' => User::SUBSCRIPTION_FREE,
+                        'subscription_status' => User::SUBSCRIPTION_STATUS_NONE,
+                        'subscription_cycle' => null,
+                        'subscription_source' => 'none',
+                        'subscription_started_at' => null,
+                        'subscription_expires_at' => null,
+                        'vehicle_limit' => User::VEHICLE_LIMIT_FREE,
+                    ]);
+                }
+                $payment->subscription_revoked_at = $now;
+                $payment->subscription_revoked_by = $admin->id;
+                $payment->subscription_revocation_reason = 'Cancelled by user: ' . $payment->cancellation_reason;
+            }
+
+            $payment->fill([
+                'status' => Payment::STATUS_REJECTED,
+                'rejection_reason' => 'Cancelled by user: ' . $payment->cancellation_reason,
+                'refund_status' => Payment::REFUND_PROCESSING,
+                'refund_amount' => $payment->amount,
+                'verified_at' => $now,
+                'admin_id' => $admin->id,
+                'cancellation_status' => Payment::CANCEL_APPROVED,
+                'cancellation_resolved_at' => $now,
+                'cancellation_admin_note' => $note,
+                'cancellation_resolved_by' => $admin->id,
+            ])->save();
+
+            $payment->user->notify(new PaymentRejectedNotification($payment));
+
+            return $payment->fresh();
+        });
+
+        $this->broadcastPaymentState($resolved);
+
+        $this->recordAdminAction(
+            $admin,
+            $approve ? 'cancellation_approved' : 'cancellation_declined',
+            'payment',
+            $resolved->id,
+            ['user_id' => $resolved->user_id],
+        );
+
+        return $resolved;
+    }
+
+    private function broadcastPaymentState(Payment $payment): void
+    {
+        try {
+            $state = $this->getSubscriptionState($payment->user);
+            event(new PaymentStatusUpdated($payment, $state));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Broadcast PaymentStatusUpdated skipped: ' . $e->getMessage());
+        }
     }
 
     private function recordAdminAction(User $admin, string $action, string $subjectType, int|string $subjectId, array $metadata = []): void

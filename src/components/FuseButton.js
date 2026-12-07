@@ -29,7 +29,9 @@ export default function FuseButton({
   undoLabel = 'Undo',
   doneLabel = 'Done',
   icon,
+  showIcon = true,
   color = '#f5f5f5',
+  undoColor = '#FF5D2E',
   background = '#27272a',
   fuseColor = '#f5a524',
   size = 'md',
@@ -83,6 +85,7 @@ export default function FuseButton({
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     const listenerId = fuseProgress.addListener(({ value }) => {
       progressValueRef.current = value;
     });
@@ -163,10 +166,32 @@ export default function FuseButton({
         } = latestRef.current;
 
         handleFuseEnd?.();
+        let commitResult;
         if (mode === 'fuseEnd') {
-          handleCommit?.('fuseEnd');
+          commitResult = handleCommit?.('fuseEnd');
         }
         transitionPhase(settleMode === 'stay' ? 'settled' : 'idle');
+        if (commitResult && typeof commitResult.then === 'function') {
+          Promise.resolve(commitResult).then(
+            succeeded => {
+              if (
+                succeeded === false &&
+                mountedRef.current &&
+                phaseRef.current === 'settled'
+              ) {
+                transitionPhase('idle');
+              }
+            },
+            error => {
+              console.warn('FuseButton commit failed:', error?.message || error);
+              if (mountedRef.current && phaseRef.current === 'settled') {
+                transitionPhase('idle');
+              }
+            },
+          );
+        } else if (commitResult === false && phaseRef.current === 'settled') {
+          transitionPhase('idle');
+        }
       });
     },
     [fuseProgress, transitionPhase],
@@ -271,11 +296,13 @@ export default function FuseButton({
   });
 
   const actionIconNode =
-    icon !== undefined ? (
+    !showIcon ? null : icon !== undefined ? (
       icon
     ) : (
       <Icon name="check-circle-outline" size={preset.icon} color={color} />
     );
+
+  const lineHeight = Math.round(preset.font * 1.25);
 
   return (
     <Animated.View
@@ -308,13 +335,13 @@ export default function FuseButton({
         accessibilityLabel={
           phase === 'armed' ? undoLabel : phase === 'settled' ? doneLabel : label
         }
-        style={[styles.pressable, { paddingHorizontal: preset.px }]}
+        style={[styles.pressable, { height: preset.height, paddingHorizontal: preset.px }]}
       >
         {/* Invisible sizer ensures pill width accommodates the longest face */}
-        <View style={styles.sizerWrap} pointerEvents="none">
-          <View style={styles.sizerRow}>
-            <View style={{ width: preset.icon, height: preset.icon }} />
-            <Text style={[styles.labelText, { fontSize: preset.font }]} numberOfLines={1}>
+        <View style={[styles.sizerWrap, { height: preset.height }]} pointerEvents="none">
+          <View style={[styles.sizerRow, { gap: showIcon ? preset.icon + 2 : 0 }]}>
+            {showIcon ? <View style={{ width: preset.icon, height: preset.icon }} /> : null}
+            <Text style={[styles.labelText, { fontSize: preset.font, lineHeight }]} numberOfLines={1}>
               {label}
             </Text>
           </View>
@@ -323,11 +350,17 @@ export default function FuseButton({
         {/* IDLE FACE */}
         <Animated.View
           pointerEvents="none"
-          style={[styles.face, { opacity: idleOpacity }]}
+          style={[
+            styles.face,
+            { height: preset.height, paddingHorizontal: preset.px, opacity: idleOpacity },
+          ]}
         >
-          {actionIconNode}
+          {showIcon ? (
+            <View style={[styles.faceIcon, { left: preset.px }]}>{actionIconNode}</View>
+          ) : null}
           <Text
-            style={[styles.labelText, { color, fontSize: preset.font }]}
+            includeFontPadding={false}
+            style={[styles.labelText, styles.faceLabel, { color, fontSize: preset.font, lineHeight }]}
             numberOfLines={1}
           >
             {label}
@@ -337,13 +370,21 @@ export default function FuseButton({
         {/* ARMED / UNDO FACE */}
         <Animated.View
           pointerEvents="none"
-          style={[styles.face, { opacity: armedOpacity }]}
+          style={[
+            styles.face,
+            { height: preset.height, paddingHorizontal: preset.px, opacity: armedOpacity },
+          ]}
         >
-          <Animated.View style={{ transform: [{ rotate: undoSpin }] }}>
-            <Icon name="undo" size={preset.icon} color={fuseColor} />
-          </Animated.View>
+          {showIcon ? (
+            <View style={[styles.faceIcon, { left: preset.px }]}>
+              <Animated.View style={{ transform: [{ rotate: undoSpin }] }}>
+                <Icon name="undo" size={preset.icon} color={fuseColor} />
+              </Animated.View>
+            </View>
+          ) : null}
           <Text
-            style={[styles.labelText, { color, fontSize: preset.font }]}
+            includeFontPadding={false}
+            style={[styles.labelText, styles.faceLabel, { color: undoColor, fontSize: preset.font, lineHeight }]}
             numberOfLines={1}
           >
             {undoLabel}
@@ -353,11 +394,19 @@ export default function FuseButton({
         {/* SETTLED / DONE FACE */}
         <Animated.View
           pointerEvents="none"
-          style={[styles.face, { opacity: settledOpacity }]}
+          style={[
+            styles.face,
+            { height: preset.height, paddingHorizontal: preset.px, opacity: settledOpacity },
+          ]}
         >
-          <Icon name="check" size={preset.icon} color={fuseColor} />
+          {showIcon ? (
+            <View style={[styles.faceIcon, { left: preset.px }]}>
+              <Icon name="check" size={preset.icon} color={fuseColor} />
+            </View>
+          ) : null}
           <Text
-            style={[styles.labelText, { color, fontSize: preset.font }]}
+            includeFontPadding={false}
+            style={[styles.labelText, styles.faceLabel, { color, fontSize: preset.font, lineHeight }]}
             numberOfLines={1}
           >
             {doneLabel}
@@ -441,18 +490,21 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
     alignSelf: 'flex-start',
+    justifyContent: 'center',
   },
   pressable: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sizerWrap: {
     opacity: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sizerRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
   },
   face: {
@@ -460,8 +512,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
+  },
+  faceIcon: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+  },
+  faceLabel: {
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
   labelText: {
     fontFamily: 'Inter_18pt-SemiBold',

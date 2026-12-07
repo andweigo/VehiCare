@@ -39,7 +39,17 @@ class Payment extends Model
         'subscription_revoked_at',
         'subscription_revoked_by',
         'subscription_revocation_reason',
+        'cancellation_status',
+        'cancellation_reason',
+        'cancellation_requested_at',
+        'cancellation_resolved_at',
+        'cancellation_admin_note',
+        'cancellation_resolved_by',
     ];
+
+    public const CANCEL_REQUESTED = 'requested';
+    public const CANCEL_APPROVED = 'approved';
+    public const CANCEL_DECLINED = 'declined';
 
     protected function casts(): array
     {
@@ -50,7 +60,14 @@ class Payment extends Model
             'verified_at' => 'datetime',
             'refunded_at' => 'datetime',
             'subscription_revoked_at' => 'datetime',
+            'cancellation_requested_at' => 'datetime',
+            'cancellation_resolved_at' => 'datetime',
         ];
+    }
+
+    public function hasCancellationRequested(): bool
+    {
+        return $this->cancellation_status === self::CANCEL_REQUESTED;
     }
 
     public function user(): BelongsTo

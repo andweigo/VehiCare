@@ -176,6 +176,82 @@ class AdminSubscriptionManagementTest extends TestCase
         });
     }
 
+    public function test_user_cancellation_reason_is_sent_to_admin_and_approval_starts_refund(): void
+    {
+        Notification::fake();
+        Event::fake();
+
+        $admin = $this->makeAccount(User::ROLE_ADMIN);
+        $user = $this->makeAccount(User::ROLE_USER);
+        $payment = Payment::create([
+            'user_id' => $user->id,
+            'plan' => User::SUBSCRIPTION_PREMIUM,
+            'billing_cycle' => User::SUBSCRIPTION_CYCLE_MONTHLY,
+            'amount' => Payment::PRICE_MONTHLY,
+            'payment_method' => 'card',
+            'reference_number' => 'REF-CANCEL-' . uniqid(),
+            'status' => Payment::STATUS_PENDING,
+            'submitted_at' => now(),
+        ]);
+        $service = app(SubscriptionService::class);
+
+        $service->requestCancellation($user, $payment->id, 'I submitted the wrong payment details.');
+
+        Notification::assertSentTo($admin, AdminActivityNotification::class, function ($notification) {
+            $data = $notification->toArray(new \stdClass());
+            return $data['title'] === 'Cancellation & refund request';
+        });
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'cancellation_status' => Payment::CANCEL_REQUESTED,
+            'cancellation_reason' => 'I submitted the wrong payment details.',
+        ]);
+
+        $service->resolveCancellation($payment, $admin, true);
+
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'status' => Payment::STATUS_REJECTED,
+            'refund_status' => Payment::REFUND_PROCESSING,
+            'cancellation_status' => Payment::CANCEL_APPROVED,
+        ]);
+    }
+
+    public function test_declining_subscription_cancellation_keeps_paid_plan_active(): void
+    {
+        Notification::fake();
+        Event::fake();
+
+        $admin = $this->makeAccount(User::ROLE_ADMIN);
+        $user = $this->makeAccount(User::ROLE_USER);
+        $payment = Payment::create([
+            'user_id' => $user->id,
+            'plan' => User::SUBSCRIPTION_PREMIUM,
+            'billing_cycle' => User::SUBSCRIPTION_CYCLE_MONTHLY,
+            'amount' => Payment::PRICE_MONTHLY,
+            'payment_method' => 'card',
+            'reference_number' => 'REF-CANCEL-DECLINE-' . uniqid(),
+            'status' => Payment::STATUS_PENDING,
+            'submitted_at' => now(),
+        ]);
+        $service = app(SubscriptionService::class);
+
+        $service->approvePayment($payment, $admin);
+        $service->requestCancellation($user, $payment->id, 'I changed my mind about cancelling.');
+        $service->resolveCancellation($payment, $admin, false, 'The refund request was declined.');
+
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'status' => Payment::STATUS_APPROVED,
+            'refund_status' => Payment::REFUND_NOT_APPLICABLE,
+            'cancellation_status' => Payment::CANCEL_DECLINED,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'subscription_plan' => User::SUBSCRIPTION_PREMIUM,
+        ]);
+    }
+
     public function test_manual_premium_revocation_notifies_user(): void
     {
         Notification::fake();

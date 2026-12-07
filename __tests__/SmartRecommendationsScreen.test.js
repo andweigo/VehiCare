@@ -7,6 +7,17 @@ const mockActiveVehicle = {
   year: '2022',
 };
 
+const mockRecommendations = [
+  {
+    id: 'rec-chain-1',
+    title: 'Inspect chain tension',
+    what_to_do: 'Inspect chain tension',
+    category: 'Drive chain',
+    source: 'preventive',
+    description: 'Check the chain slack and lubrication.',
+  },
+];
+
 jest.mock('../src/theme/ThemeContext', () => ({
   useTheme: () => ({
     theme: {
@@ -41,6 +52,21 @@ jest.mock('../src/hooks/useVehicleHealth', () => () => ({
   loading: false,
 }));
 
+jest.mock('../src/hooks/useMaintenanceRecommendations', () => ({
+  __esModule: true,
+  default: () => ({
+    vehicleProfile: mockActiveVehicle,
+    allRecommendations: mockRecommendations,
+    smartRecommendations: mockRecommendations,
+    healthPercentage: 88,
+    healthStatus: 'Good',
+    loading: false,
+    completedRecommendationIds: new Set(),
+    diagnostics: [],
+    repairRecords: [],
+  }),
+}));
+
 jest.mock('../src/api/vehicleApi', () => ({
   getDiagnosticsHistory: jest.fn().mockResolvedValue([]),
   getHistory: jest.fn().mockResolvedValue({ data: [] }),
@@ -48,7 +74,9 @@ jest.mock('../src/api/vehicleApi', () => ({
 }));
 
 import React from 'react';
+import { StyleSheet, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
+import FuseButton from '../src/components/FuseButton';
 import SmartRecommendationsScreen from '../src/screens/SmartRecommendationsScreen';
 
 describe('SmartRecommendationsScreen', () => {
@@ -69,7 +97,7 @@ describe('SmartRecommendationsScreen', () => {
     jest.useRealTimers();
   });
 
-  it('renders cleanly without ReferenceError when recommendations is empty or loaded', () => {
+  it('renders cleanly with loaded recommendations', () => {
     act(() => {
       component = renderer.create(
         <SmartRecommendationsScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() }} />,
@@ -78,5 +106,47 @@ describe('SmartRecommendationsScreen', () => {
 
     expect(component).toBeDefined();
     expect(component.toJSON()).toBeTruthy();
+  });
+
+  it('keeps recommendations available for the full undo window and shows them below when completed', async () => {
+    act(() => {
+      component = renderer.create(
+        <SmartRecommendationsScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() }} />,
+      );
+    });
+
+    const markDoneButton = component.root.findByType(FuseButton);
+    expect(markDoneButton.props.commitOn).toBe('fuseEnd');
+    expect(markDoneButton.props.undoWindow).toBe(3500);
+    expect(markDoneButton.props.fuse).toBe('bottom');
+    expect(markDoneButton.props.showIcon).toBe(false);
+    expect(
+      markDoneButton.findAll(node =>
+        ['check-circle-outline', 'undo', 'check'].includes(node.props.name),
+      ),
+    ).toHaveLength(0);
+    const markInspectedLabels = markDoneButton.findAllByType(Text).filter(
+      node => node.props.children === 'Mark inspected',
+    );
+    expect(
+      markInspectedLabels.some(
+        node =>
+          node.props.includeFontPadding === false &&
+          StyleSheet.flatten(node.props.style).textAlign === 'center' &&
+          StyleSheet.flatten(node.props.style).textAlignVertical === 'center',
+      ),
+    ).toBe(true);
+
+    await act(async () => {
+      await markDoneButton.props.onCommit();
+    });
+
+    const textContent = component.root.findAllByType(Text).map(node =>
+      Array.isArray(node.props.children)
+        ? node.props.children.join('')
+        : String(node.props.children || ''),
+    );
+    expect(textContent).toContain('Completed recommendations');
+    expect(textContent).toContain('Inspect chain tension');
   });
 });

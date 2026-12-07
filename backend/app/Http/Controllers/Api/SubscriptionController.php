@@ -98,6 +98,32 @@ class SubscriptionController extends Controller
     }
 
     /**
+     * Ask admin to cancel a pending payment or an active subscription and review a refund.
+     */
+    public function requestCancellation(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        $payment = $this->subscriptionService->requestCancellation(
+            $request->user(),
+            $id,
+            $validated['reason']
+        );
+
+        $state = $this->subscriptionService->getSubscriptionState($request->user());
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Your cancellation request was sent to the admin for review.',
+            'payment' => $payment,
+            'restriction_state' => $state['restriction_state'],
+            'can_submit_payment' => $state['can_submit_payment'],
+        ]);
+    }
+
+    /**
      * Get payment history for authenticated user.
      */
     public function payments(Request $request): JsonResponse
@@ -115,6 +141,12 @@ class SubscriptionController extends Controller
                 'rejection_reason' => $p->rejection_reason,
                 'refund_status' => $p->refund_status,
                 'refund_amount' => $p->refund_amount ? (float) $p->refund_amount : null,
+                'cancellation_status' => $p->cancellation_status,
+                'cancellation_reason' => $p->cancellation_reason,
+                'cancellation_admin_note' => $p->cancellation_admin_note,
+                'cancellation_requested_at' => $p->cancellation_requested_at?->toIso8601String(),
+                'cancellation_resolved_at' => $p->cancellation_resolved_at?->toIso8601String(),
+                'subscription_revoked_at' => $p->subscription_revoked_at?->toIso8601String(),
                 'submitted_at' => $p->submitted_at?->toIso8601String(),
                 'verified_at' => $p->verified_at?->toIso8601String(),
                 'refunded_at' => $p->refunded_at?->toIso8601String(),

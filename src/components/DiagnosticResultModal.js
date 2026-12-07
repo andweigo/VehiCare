@@ -562,7 +562,6 @@ const DiagnosticResultModal = ({
                         styles.safetyStrip,
                         {
                           backgroundColor: 'rgba(239, 68, 68, 0.10)',
-                          borderLeftColor: '#EF4444',
                           marginTop: 12,
                         },
                       ]}

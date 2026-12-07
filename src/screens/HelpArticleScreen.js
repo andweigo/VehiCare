@@ -103,7 +103,6 @@ const HelpArticleScreen = ({ navigation, route }) => {
                   styles.calloutStrip,
                   {
                     backgroundColor: theme.surface,
-                    borderLeftColor: BRAND,
                   },
                 ]}
               >
@@ -122,7 +121,6 @@ const HelpArticleScreen = ({ navigation, route }) => {
                   styles.calloutStrip,
                   {
                     backgroundColor: 'rgba(239, 68, 68, 0.09)',
-                    borderLeftColor: '#EF4444',
                   },
                 ]}
               >

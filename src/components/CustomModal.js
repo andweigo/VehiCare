@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,9 +11,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+
+const DEFAULT_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
 const getTypeMeta = (type, customColor, isDark) => {
   switch (type) {
@@ -50,6 +53,7 @@ const CustomModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const insets = useContext(SafeAreaInsetsContext) || DEFAULT_INSETS;
   const typeMeta = getTypeMeta(type, iconColor, isDark);
 
   const handleConfirm = () => {
@@ -82,7 +86,7 @@ const CustomModal = ({
       <View style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={handleCancel} />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           style={styles.sheetWrap}
         >
           <View
@@ -91,6 +95,7 @@ const CustomModal = ({
               {
                 backgroundColor: isDark ? '#141419' : '#FFFFFF',
                 borderTopColor: theme.border,
+                paddingBottom: Math.max(insets?.bottom || 0, 16) + 12,
               },
             ]}
           >
@@ -213,10 +218,11 @@ const styles = StyleSheet.create({
   },
   sheetWrap: {
     width: '100%',
+    maxHeight: '88%',
   },
   sheet: {
     width: '100%',
-    maxHeight: '85%',
+    maxHeight: '100%',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -237,6 +243,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
     gap: 12,
+    flexShrink: 0,
   },
   headerTextCol: {
     flex: 1,
@@ -268,8 +275,10 @@ const styles = StyleSheet.create({
   childrenWrap: {
     width: '100%',
     marginTop: 4,
+    flexShrink: 1,
   },
   bodyScroll: {
+    flexShrink: 1,
     maxHeight: 280,
   },
   bodyScrollContent: {
@@ -285,7 +294,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 22,
+    marginTop: 18,
+    flexShrink: 0,
   },
   actionBtn: {
     flex: 1,

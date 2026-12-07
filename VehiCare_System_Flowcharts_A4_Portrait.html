@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VehiCare - User System Flowchart (A4 Portrait)</title>
+  <title>VehiCare - User System Flowcharts (7 Separated A4 Portrait Sheets)</title>
   <style>
     @page {
       size: A4 portrait;
@@ -53,7 +53,7 @@
       color: #000000;
       border: 1px solid #94a3b8;
       margin-bottom: 20px;
-      padding: 8mm 10mm;
+      padding: 7mm 9mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -61,7 +61,7 @@
       overflow: hidden;
     }
     .sheet-title {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: bold;
       border-bottom: 1.5px solid #000000;
       padding-bottom: 4px;
@@ -83,25 +83,32 @@
     .shape {
       fill: #ffffff;
       stroke: #000000;
-      stroke-width: 1.5;
+      stroke-width: 1.6;
+    }
+    .conn-shape {
+      fill: #f8fafc;
+      stroke-width: 1.7;
     }
     .line {
       fill: none;
       stroke: #000000;
-      stroke-width: 1.4;
+      stroke-width: 1.45;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
+    .dashed {
+      stroke-dasharray: 5,4;
+    }
     .txt {
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 10px;
+      font-size: 11px;
       fill: #000000;
       text-anchor: middle;
       dominant-baseline: central;
     }
     .txt-b {
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: bold;
       fill: #000000;
       text-anchor: middle;
@@ -109,9 +116,20 @@
     }
     .lbl {
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 9.5px;
+      font-size: 10px;
       font-weight: bold;
       fill: #000000;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 3.5px;
+      stroke-linejoin: round;
+    }
+    .sub-lbl {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 9px;
+      font-weight: bold;
+      fill: #334155;
+      text-anchor: middle;
     }
     @media print {
       body {
@@ -133,1081 +151,1371 @@
 <body>
 
   <div class="print-bar no-print">
-    <span>VehiCare – User Application System Flowchart (5 Portrait A4 Sheets)</span>
+    <span>VehiCare – User Application System Flowcharts (7 Separated Portrait A4 Sheets)</span>
     <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
   </div>
 
   <!-- =========================================================================
-       SHEET 1: WELCOME, AUTHENTICATION, GUEST SETUP & DASHBOARD SCREEN
+       Figure 4.1: System Flowchart – User Authentication, Onboarding & Main Dashboard
   ========================================================================== -->
   <div class="a4-page">
     <div class="sheet-title">
-      <span>Figure 4.1: System Flowchart – User Authentication and Main Dashboard</span>
-      <span>Part 1 of 5</span>
+      <span>Figure 4.1: System Flowchart – User Authentication, Onboarding &amp; Main Dashboard</span>
+      <span>Part 1 of 7</span>
     </div>
     <div class="svg-wrap">
       <svg viewBox="0 0 760 1000">
         <defs>
-          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#000000"/>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#000000"/>
           </marker>
         </defs>
-
         <!-- Start -->
-        <rect x="330" y="8" width="100" height="30" rx="15" class="shape"/>
-        <text x="380" y="23" class="txt-b">Start</text>
-        <line x1="380" y1="38" x2="380" y2="56" class="line" marker-end="url(#arr)"/>
-
-        <!-- Auth Loading Screen -->
-        <rect x="305" y="56" width="150" height="32" class="shape"/>
-        <text x="380" y="72" class="txt">Auth Loading Screen</text>
-        <line x1="380" y1="88" x2="380" y2="106" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is Logged In? -->
-        <polygon points="380,106 445,132 380,158 315,132" class="shape"/>
-        <text x="380" y="132" class="txt">Is Logged In?</text>
-
-        <!-- Logged In = Y -> Dashboard Screen -->
-        <polyline points="315,132 8,132 8,626 300,626" class="line" marker-end="url(#arr)"/>
-        <text x="298" y="125" class="lbl">Y</text>
-
-        <!-- Logged In = N -> Welcome Screen -->
-        <line x1="380" y1="158" x2="380" y2="178" class="line" marker-end="url(#arr)"/>
-        <text x="388" y="170" class="lbl">N</text>
-
-        <!-- Welcome Screen (Onboarding + Landing) -->
-        <rect x="305" y="178" width="150" height="34" class="shape"/>
-        <text x="380" y="190" class="txt-b">Welcome Screen</text>
-        <text x="380" y="202" class="txt">(Onboarding Slides)</text>
-        <line x1="380" y1="212" x2="380" y2="232" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Choose -->
-        <polygon points="380,232 445,258 380,284 315,258" class="shape"/>
-        <text x="380" y="258" class="txt">Choose</text>
-
-        <!-- ================= LEFT: LOGIN SCREEN (cx=175) ================= -->
-        <polyline points="315,258 175,258 175,280" class="line" marker-end="url(#arr)"/>
-        <rect x="115" y="280" width="120" height="32" class="shape"/>
-        <text x="175" y="296" class="txt-b">Login Screen</text>
-        <line x1="175" y1="312" x2="175" y2="328" class="line" marker-end="url(#arr)"/>
-
-        <!-- Input Credentials -->
-        <polygon points="117,328 247,328 233,364 103,364" class="shape"/>
-        <text x="175" y="341" class="txt">Input Credentials</text>
-        <text x="175" y="353" class="txt">or Google Sign-In</text>
-        <line x1="175" y1="364" x2="175" y2="382" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Forgot Password? -->
-        <polygon points="175,382 235,408 175,434 115,408" class="shape"/>
-        <text x="175" y="403" class="txt">Forgot</text>
-        <text x="175" y="415" class="txt">Password?</text>
-
-        <!-- Forgot Password = Y (Placed cleanly on Left, x=20..100) -->
-        <line x1="115" y1="408" x2="100" y2="408" class="line" marker-end="url(#arr)"/>
-        <text x="104" y="401" class="lbl">Y</text>
-        <rect x="18" y="388" width="82" height="40" class="shape"/>
-        <text x="59" y="402" class="txt">Forgot &amp; Reset</text>
-        <text x="59" y="414" class="txt">Password</text>
-        <polyline points="59,388 59,346 110,346" class="line" marker-end="url(#arr)"/>
-
-        <!-- Forgot Password = N -> Is Valid? -->
-        <line x1="175" y1="434" x2="175" y2="452" class="line" marker-end="url(#arr)"/>
-        <text x="183" y="445" class="lbl">N</text>
-
-        <polygon points="175,452 235,478 175,504 115,478" class="shape"/>
-        <text x="175" y="478" class="txt">Is Valid?</text>
-
-        <!-- Is Valid = N -> Loop back on Right at x=258 -->
-        <polyline points="235,478 258,478 258,346 240,346" class="line" marker-end="url(#arr)"/>
-        <text x="241" y="471" class="lbl">N</text>
-
-        <!-- Is Valid = Y -> Has Vehicle? -->
-        <line x1="175" y1="504" x2="175" y2="524" class="line" marker-end="url(#arr)"/>
-        <text x="183" y="516" class="lbl">Y</text>
-
-        <polygon points="175,524 235,550 175,576 115,550" class="shape"/>
-        <text x="175" y="545" class="txt">Has Saved</text>
-        <text x="175" y="557" class="txt">Vehicle?</text>
-
-        <!-- Has Vehicle = N -> Go to Vehicle Details Screen via x=280 -->
-        <polyline points="235,550 280,550 280,366 325,366" class="line" marker-end="url(#arr)"/>
-        <text x="242" y="543" class="lbl">N</text>
-
-        <!-- Has Vehicle = Y -> Go to Dashboard Screen -->
-        <polyline points="175,576 175,618 300,618" class="line" marker-end="url(#arr)"/>
-        <text x="183" y="590" class="lbl">Y</text>
-
-
-        <!-- ================= CENTER: CONTINUE AS GUEST (cx=395) ================= -->
-        <line x1="380" y1="284" x2="380" y2="293" class="line"/>
-        <polyline points="380,293 395,293 395,302" class="line" marker-end="url(#arr)"/>
-        <rect x="325" y="302" width="140" height="30" class="shape"/>
-        <text x="395" y="317" class="txt-b">Continue as Guest</text>
-        <line x1="395" y1="332" x2="395" y2="350" class="line" marker-end="url(#arr)"/>
-
-        <!-- Vehicle Details Screen -->
-        <rect x="325" y="350" width="140" height="32" class="shape"/>
-        <text x="395" y="366" class="txt-b">Vehicle Details Screen</text>
-        <line x1="395" y1="382" x2="395" y2="400" class="line" marker-end="url(#arr)"/>
-
-        <!-- Input Vehicle Profile -->
-        <polygon points="330,400 474,400 460,436 316,436" class="shape"/>
-        <text x="395" y="413" class="txt">Input Vehicle Profile</text>
-        <text x="395" y="425" class="txt">(Type, Brand, Model, Year)</text>
-        <line x1="395" y1="436" x2="395" y2="456" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is Vehicle Valid? -->
-        <polygon points="395,456 460,482 395,508 330,482" class="shape"/>
-        <text x="395" y="477" class="txt">Is Vehicle</text>
-        <text x="395" y="489" class="txt">Valid?</text>
-
-        <!-- Vehicle Valid = N (Loop at x=302, clear of x=280) -->
-        <polyline points="330,482 302,482 302,418 323,418" class="line" marker-end="url(#arr)"/>
-        <text x="312" y="475" class="lbl">N</text>
-
-        <!-- Vehicle Valid = Y -> Save Vehicle Profile -->
-        <line x1="395" y1="508" x2="395" y2="532" class="line" marker-end="url(#arr)"/>
-        <text x="403" y="522" class="lbl">Y</text>
-
-        <rect x="325" y="532" width="140" height="34" class="shape"/>
-        <text x="395" y="549" class="txt">Save Vehicle Profile</text>
-        <polyline points="395,566 395,590 380,590 380,610" class="line" marker-end="url(#arr)"/>
-
-
-        <!-- ================= RIGHT: REGISTER SCREEN (cx=615) ================= -->
-        <polyline points="445,258 615,258 615,280" class="line" marker-end="url(#arr)"/>
-        <rect x="550" y="280" width="130" height="32" class="shape"/>
-        <text x="615" y="296" class="txt-b">Register Screen</text>
-        <line x1="615" y1="312" x2="615" y2="330" class="line" marker-end="url(#arr)"/>
-
-        <!-- Input Credentials -->
-        <polygon points="552,330 692,330 678,366 538,366" class="shape"/>
-        <text x="615" y="343" class="txt">Input Credentials</text>
-        <text x="615" y="355" class="txt">or Google Sign-Up</text>
-        <line x1="615" y1="366" x2="615" y2="384" class="line" marker-end="url(#arr)"/>
-
-        <!-- OTP Verification Screen -->
-        <rect x="545" y="384" width="140" height="32" class="shape"/>
-        <text x="615" y="400" class="txt">OTP Verification Screen</text>
-        <line x1="615" y1="416" x2="615" y2="436" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is Valid OTP? -->
-        <polygon points="615,436 677,462 615,488 553,462" class="shape"/>
-        <text x="615" y="457" class="txt">Is Valid</text>
-        <text x="615" y="469" class="txt">OTP?</text>
-
-        <!-- Valid OTP = N -->
-        <polyline points="677,462 708,462 708,400 685,400" class="line" marker-end="url(#arr)"/>
-        <text x="684" y="455" class="lbl">N</text>
-
-        <!-- Valid OTP = Y -> Is Guest Registration? -->
-        <line x1="615" y1="488" x2="615" y2="510" class="line" marker-end="url(#arr)"/>
-        <text x="623" y="501" class="lbl">Y</text>
-
-        <polygon points="615,510 685,538 615,566 545,538" class="shape"/>
-        <text x="615" y="533" class="txt">Is Guest</text>
-        <text x="615" y="545" class="txt">Registration?</text>
-
-        <!-- Is Guest Registration = N (Goes left & up at x=495 to Vehicle Details Screen, zero crossing) -->
-        <polyline points="545,538 495,538 495,366 465,366" class="line" marker-end="url(#arr)"/>
-        <text x="528" y="531" class="lbl">N</text>
-
-        <!-- Is Guest Registration = Y (Goes down & left to Save Vehicle Profile, zero crossing) -->
-        <polyline points="615,566 615,582 435,582 435,566" class="line" marker-end="url(#arr)"/>
-        <text x="623" y="578" class="lbl">Y</text>
-
-
-        <!-- ================= DASHBOARD HUB ================= -->
-        <!-- Connector D entry -->
-        <polygon points="500,610 532,610 532,628 516,640 500,628" class="shape"/>
-        <text x="516" y="622" class="txt-b">D</text>
-        <line x1="500" y1="625" x2="460" y2="625" class="line" marker-end="url(#arr)"/>
-
-        <!-- Dashboard Screen -->
-        <rect x="300" y="610" width="160" height="32" class="shape"/>
-        <text x="380" y="626" class="txt-b">Dashboard Screen</text>
-        <line x1="380" y1="642" x2="380" y2="660" class="line" marker-end="url(#arr)"/>
-
-        <!-- Display Features -->
-        <polygon points="310,660 464,660 450,692 296,692" class="shape"/>
-        <text x="380" y="676" class="txt">Display Dashboard Features</text>
-        <line x1="380" y1="692" x2="380" y2="710" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Access Features? -->
-        <polygon points="380,710 445,736 380,762 315,736" class="shape"/>
-        <text x="380" y="731" class="txt">Access</text>
-        <text x="380" y="743" class="txt">Features?</text>
-
-        <polyline points="315,736 275,736 275,676 303,676" class="line" marker-end="url(#arr)"/>
-        <text x="295" y="729" class="lbl">N</text>
-
-        <line x1="380" y1="762" x2="380" y2="782" class="line" marker-end="url(#arr)"/>
-        <text x="388" y="774" class="lbl">Y</text>
-
-        <!-- Decision: Is Guest on Protected Feature? -->
-        <polygon points="380,782 458,810 380,838 302,810" class="shape"/>
-        <text x="380" y="805" class="txt">Is Guest on</text>
-        <text x="380" y="817" class="txt">Locked Feature?</text>
-
-        <!-- Guest on Locked Feature = Y -> Sign In Modal -> Register/Login -->
-        <line x1="458" y1="810" x2="505" y2="810" class="line" marker-end="url(#arr)"/>
-        <text x="468" y="803" class="lbl">Y</text>
-        <rect x="505" y="792" width="130" height="36" class="shape"/>
-        <text x="570" y="805" class="txt">Need Help Sign-In</text>
-        <text x="570" y="817" class="txt">Modal</text>
-        <polyline points="635,810 736,810 736,296 680,296" class="line" marker-end="url(#arr)"/>
-
-        <!-- Guest = N (or Public Feature) -> 6 Feature Branches -->
-        <line x1="380" y1="838" x2="380" y2="862" class="line"/>
-        <text x="388" y="852" class="lbl">N</text>
-        <line x1="65" y1="862" x2="695" y2="862" class="line"/>
-
-        <!-- Col 1: My Vehicles (x=65) -->
-        <polygon points="47,812 83,812 83,832 65,844 47,832" class="shape"/>
-        <text x="65" y="825" class="txt-b">5</text>
-        <line x1="65" y1="844" x2="65" y2="890" class="line" marker-end="url(#arr)"/>
-        <rect x="12" y="890" width="106" height="36" class="shape"/>
-        <text x="65" y="903" class="txt-b">My Vehicles</text>
-        <text x="65" y="915" class="txt">Screen</text>
-        <line x1="65" y1="926" x2="65" y2="950" class="line" marker-end="url(#arr)"/>
-        <polygon points="47,950 83,950 83,972 65,986 47,972" class="shape"/>
-        <text x="65" y="964" class="txt-b">5</text>
-
-        <!-- Col 2: Ask VehiCare (x=190) -->
-        <polygon points="172,812 208,812 208,832 190,844 172,832" class="shape"/>
-        <text x="190" y="825" class="txt-b">6</text>
-        <line x1="190" y1="844" x2="190" y2="890" class="line" marker-end="url(#arr)"/>
-        <rect x="137" y="890" width="106" height="36" class="shape"/>
-        <text x="190" y="903" class="txt-b">Ask VehiCare</text>
-        <text x="190" y="915" class="txt">(Diagnose)</text>
-        <line x1="190" y1="926" x2="190" y2="950" class="line" marker-end="url(#arr)"/>
-        <polygon points="172,950 208,950 208,972 190,986 172,972" class="shape"/>
-        <text x="190" y="964" class="txt-b">1</text>
-
-        <!-- Col 3: Maintenance (x=315) -->
-        <polygon points="297,812 333,812 333,832 315,844 297,832" class="shape"/>
-        <text x="315" y="825" class="txt-b">7</text>
-        <line x1="315" y1="844" x2="315" y2="890" class="line" marker-end="url(#arr)"/>
-        <rect x="262" y="890" width="106" height="36" class="shape"/>
-        <text x="315" y="903" class="txt-b">Maintenance</text>
-        <text x="315" y="915" class="txt">Screen</text>
-        <line x1="315" y1="926" x2="315" y2="950" class="line" marker-end="url(#arr)"/>
-        <polygon points="297,950 333,950 333,972 315,986 297,972" class="shape"/>
-        <text x="315" y="964" class="txt-b">2</text>
-
-        <!-- Col 4: Sidebar Menu (x=445) -->
-        <line x1="445" y1="862" x2="445" y2="890" class="line" marker-end="url(#arr)"/>
-        <rect x="392" y="890" width="106" height="36" class="shape"/>
-        <text x="445" y="903" class="txt-b">Sidebar</text>
-        <text x="445" y="915" class="txt">Menu</text>
-        <line x1="445" y1="926" x2="445" y2="950" class="line" marker-end="url(#arr)"/>
-        <polygon points="427,950 463,950 463,972 445,986 427,972" class="shape"/>
-        <text x="445" y="964" class="txt-b">3</text>
-
-        <!-- Col 5: Repair Shops (x=570) -->
-        <line x1="570" y1="862" x2="570" y2="890" class="line" marker-end="url(#arr)"/>
-        <rect x="517" y="890" width="106" height="36" class="shape"/>
-        <text x="570" y="903" class="txt-b">Repair Shops</text>
-        <text x="570" y="915" class="txt">Screen</text>
-        <line x1="570" y1="926" x2="570" y2="950" class="line" marker-end="url(#arr)"/>
-        <polygon points="552,950 588,950 588,972 570,986 552,972" class="shape"/>
-        <text x="570" y="964" class="txt-b">4</text>
-
-        <!-- Col 6: Smart Recommendations & Vehicle Health (x=695) -->
-        <line x1="695" y1="862" x2="695" y2="890" class="line" marker-end="url(#arr)"/>
-        <rect x="642" y="890" width="106" height="36" class="shape"/>
-        <text x="695" y="903" class="txt-b">Smart Recs &amp;</text>
-        <text x="695" y="915" class="txt">Vehicle Health</text>
-        <line x1="695" y1="926" x2="695" y2="950" class="line" marker-end="url(#arr)"/>
-        <polygon points="677,950 713,950 713,972 695,986 677,972" class="shape"/>
-        <text x="695" y="964" class="txt-b">8</text>
+        <rect x="331.0" y="8.0" width="108.0" height="32.0" rx="16.0" class="shape"/>
+        <text x="385.0" y="24.0" class="txt-b" font-size="12">Start</text>
+        <!-- AuthLoading -->
+        <rect x="298.0" y="59.0" width="174.0" height="34.0" class="shape"/>
+        <text x="385.0" y="76.0" class="txt-b">Auth Loading Screen</text>
+        <!-- SessionState -->
+        <polygon points="385.0,109.0 484.0,138.0 385.0,167.0 286.0,138.0" class="shape"/>
+        <text x="385.0" y="131.8" class="txt" font-size="10">Active Session or</text>
+        <text x="385.0" y="144.3" class="txt" font-size="10">Guest w/ Vehicle?</text>
+        <!-- Welcome -->
+        <rect x="287.0" y="187.0" width="196.0" height="38.0" class="shape"/>
+        <text x="385.0" y="199.3" class="txt-b" font-size="10.5">Welcome Screen</text>
+        <text x="385.0" y="212.8" class="txt" font-size="10.5">(Splash &amp; Onboarding Slides)</text>
+        <!-- ChooseAuth -->
+        <polygon points="385.0,246.0 469.0,272.0 385.0,298.0 301.0,272.0" class="shape"/>
+        <text x="385.0" y="265.8" class="txt" font-size="10.5">Choose Auth</text>
+        <text x="385.0" y="278.3" class="txt" font-size="10.5">Option</text>
+        <!-- In_A -->
+        <polygon points="525.0,220.0 555.0,220.0 555.0,239.8 540.0,252.0 525.0,239.8" class="shape conn-shape"/>
+        <text x="540.0" y="231.5" class="txt-b" font-size="12">A</text>
+        <!-- Login -->
+        <rect x="124.0" y="308.0" width="136.0" height="32.0" class="shape"/>
+        <text x="192.0" y="324.0" class="txt-b">Login Screen</text>
+        <!-- LoginInput -->
+        <polygon points="128.0,362.0 268.0,362.0 256.0,402.0 116.0,402.0" class="shape"/>
+        <text x="192.0" y="375.3" class="txt" font-size="10.5">Input Credentials</text>
+        <text x="192.0" y="388.8" class="txt" font-size="10.5">or Google Sign-In</text>
+        <!-- ForgotQ -->
+        <polygon points="192.0,420.0 261.0,446.0 192.0,472.0 123.0,446.0" class="shape"/>
+        <text x="192.0" y="439.8" class="txt" font-size="10">Forgot</text>
+        <text x="192.0" y="452.3" class="txt" font-size="10">Password?</text>
+        <!-- ForgotFlow -->
+        <rect x="24.0" y="420.0" width="84.0" height="52.0" class="shape"/>
+        <text x="66.0" y="433.5" class="txt" font-size="10">Forgot -&gt;</text>
+        <text x="66.0" y="446.0" class="txt" font-size="10">OTP -&gt; Reset</text>
+        <text x="66.0" y="458.5" class="txt" font-size="10">Password</text>
+        <!-- ValidLoginQ -->
+        <polygon points="192.0,498.0 262.0,526.0 192.0,554.0 122.0,526.0" class="shape"/>
+        <text x="192.0" y="519.8" class="txt" font-size="10">Valid &amp;</text>
+        <text x="192.0" y="532.3" class="txt" font-size="10">Verified?</text>
+        <!-- LoginOTP -->
+        <rect x="24.0" y="503.0" width="84.0" height="46.0" class="shape"/>
+        <text x="66.0" y="513.5" class="txt-b" font-size="10">OTP</text>
+        <text x="66.0" y="526.0" class="txt" font-size="10">Verification</text>
+        <text x="66.0" y="538.5" class="txt" font-size="10">Screen</text>
+        <!-- ContinueGuest -->
+        <rect x="310.0" y="308.0" width="150.0" height="32.0" class="shape"/>
+        <text x="385.0" y="324.0" class="txt-b">Continue as Guest</text>
+        <!-- VehicleDetails -->
+        <rect x="302.0" y="362.0" width="166.0" height="40.0" class="shape"/>
+        <text x="385.0" y="375.3" class="txt-b" font-size="10.5">Vehicle Details Screen</text>
+        <text x="385.0" y="388.8" class="txt" font-size="10.5">(2-Step + AI Validation)</text>
+        <!-- VehicleInput -->
+        <polygon points="314.0,425.0 468.0,425.0 456.0,467.0 302.0,467.0" class="shape"/>
+        <text x="385.0" y="439.3" class="txt" font-size="10.5">Input Type, Brand,</text>
+        <text x="385.0" y="452.8" class="txt" font-size="10.5">Model, Year &amp; VIN</text>
+        <!-- VehicleValidQ -->
+        <polygon points="385.0,492.0 454.0,518.0 385.0,544.0 316.0,518.0" class="shape"/>
+        <text x="385.0" y="511.8" class="txt" font-size="10">Is Vehicle</text>
+        <text x="385.0" y="524.3" class="txt" font-size="10">Valid?</text>
+        <!-- SaveVehicle -->
+        <rect x="308.0" y="561.0" width="154.0" height="34.0" class="shape"/>
+        <text x="385.0" y="578.0" class="txt-b">Save Vehicle Profile</text>
+        <!-- VehicleLoading -->
+        <rect x="300.0" y="613.0" width="170.0" height="38.0" class="shape"/>
+        <text x="385.0" y="625.3" class="txt-b" font-size="10.5">Vehicle Loading Screen</text>
+        <text x="385.0" y="638.8" class="txt" font-size="10.5">(5-Step Profile Setup)</text>
+        <!-- Register -->
+        <rect x="513.0" y="305.0" width="170.0" height="38.0" class="shape"/>
+        <text x="598.0" y="317.3" class="txt-b" font-size="10.5">Register Screen</text>
+        <text x="598.0" y="330.8" class="txt" font-size="10.5">(Accept Terms &amp; Privacy)</text>
+        <!-- RegisterInput -->
+        <polygon points="528.0,366.0 680.0,366.0 668.0,406.0 516.0,406.0" class="shape"/>
+        <text x="598.0" y="379.3" class="txt" font-size="10.5">Input Credentials</text>
+        <text x="598.0" y="392.8" class="txt" font-size="10.5">or Google Sign-Up</text>
+        <!-- RegTypeQ -->
+        <polygon points="598.0,424.0 671.0,450.0 598.0,476.0 525.0,450.0" class="shape"/>
+        <text x="598.0" y="443.8" class="txt" font-size="10">Email or</text>
+        <text x="598.0" y="456.3" class="txt" font-size="10">Google?</text>
+        <!-- RegOTP -->
+        <rect x="520.0" y="497.0" width="156.0" height="34.0" class="shape"/>
+        <text x="598.0" y="514.0" class="txt-b" font-size="10.5">OTP Verification Screen</text>
+        <!-- OtpValidQ -->
+        <polygon points="598.0,550.0 667.0,574.0 598.0,598.0 529.0,574.0" class="shape"/>
+        <text x="598.0" y="567.8" class="txt" font-size="10">Is Valid</text>
+        <text x="598.0" y="580.3" class="txt" font-size="10">OTP?</text>
+        <!-- GuestVehQ -->
+        <polygon points="598.0,615.0 676.0,640.0 598.0,665.0 520.0,640.0" class="shape"/>
+        <text x="598.0" y="633.8" class="txt" font-size="10">Has Guest</text>
+        <text x="598.0" y="646.3" class="txt" font-size="10">Vehicle?</text>
+        <!-- Dashboard -->
+        <rect x="295.0" y="681.0" width="180.0" height="38.0" class="shape"/>
+        <text x="385.0" y="700.0" class="txt-b" font-size="12">Dashboard Screen</text>
+        <!-- In_D -->
+        <polygon points="524.0,726.0 556.0,726.0 556.0,748.3 540.0,762.0 524.0,748.3" class="shape conn-shape"/>
+        <text x="540.0" y="739.0" class="txt-b" font-size="12">D</text>
+        <!-- DashDisplay -->
+        <polygon points="272.0,741.0 510.0,741.0 498.0,779.0 260.0,779.0" class="shape"/>
+        <text x="385.0" y="753.3" class="txt" font-size="10.5">Display Health Dial, Active Vehicle,</text>
+        <text x="385.0" y="766.8" class="txt" font-size="10.5">Quick Actions &amp; Global Bottom Dock</text>
+        <!-- GuestLockQ -->
+        <polygon points="385.0,796.0 480.0,822.0 385.0,848.0 290.0,822.0" class="shape"/>
+        <text x="385.0" y="815.8" class="txt" font-size="10">Guest on Locked</text>
+        <text x="385.0" y="828.3" class="txt" font-size="10">Feature?</text>
+        <!-- NeedHelpModal -->
+        <rect x="517.0" y="800.0" width="170.0" height="44.0" class="shape"/>
+        <text x="602.0" y="815.3" class="txt-b" font-size="10">Need Help Sign-In Modal</text>
+        <text x="602.0" y="828.8" class="txt" font-size="10">(Google / Register / Login)</text>
+        <!-- Out_A -->
+        <polygon points="710.0,804.0 742.0,804.0 742.0,826.3 726.0,840.0 710.0,826.3" class="shape conn-shape"/>
+        <text x="726.0" y="817.0" class="txt-b" font-size="12">A</text>
+        <!-- ModGarage -->
+        <rect x="11.0" y="887.0" width="98.0" height="42.0" class="shape"/>
+        <text x="60.0" y="901.5" class="txt-b" font-size="10">My Vehicles</text>
+        <text x="60.0" y="914.5" class="txt" font-size="10">(Garage)</text>
+        <!-- Out_5 -->
+        <polygon points="44.0,949.0 76.0,949.0 76.0,970.1 60.0,983.0 44.0,970.1" class="shape conn-shape"/>
+        <text x="60.0" y="961.2" class="txt-b" font-size="12">5</text>
+        <!-- ModHealth -->
+        <rect x="119.0" y="887.0" width="98.0" height="42.0" class="shape"/>
+        <text x="168.0" y="901.5" class="txt-b" font-size="10">Vehicle</text>
+        <text x="168.0" y="914.5" class="txt" font-size="10">Health</text>
+        <!-- Out_6 -->
+        <polygon points="152.0,949.0 184.0,949.0 184.0,970.1 168.0,983.0 152.0,970.1" class="shape conn-shape"/>
+        <text x="168.0" y="961.2" class="txt-b" font-size="12">6</text>
+        <!-- ModSmart -->
+        <rect x="227.0" y="887.0" width="98.0" height="42.0" class="shape"/>
+        <text x="276.0" y="901.5" class="txt-b" font-size="10">Smart Tips</text>
+        <text x="276.0" y="914.5" class="txt" font-size="10">(Recs)</text>
+        <!-- Out_8 -->
+        <polygon points="260.0,949.0 292.0,949.0 292.0,970.1 276.0,983.0 260.0,970.1" class="shape conn-shape"/>
+        <text x="276.0" y="961.2" class="txt-b" font-size="12">8</text>
+        <!-- ModRevy -->
+        <rect x="336.0" y="887.0" width="98.0" height="42.0" class="shape"/>
+        <text x="385.0" y="901.5" class="txt-b" font-size="10">Ask VehiCare</text>
+        <text x="385.0" y="914.5" class="txt" font-size="10">(Revy AI)</text>
+        <!-- Out_1 -->
+        <polygon points="369.0,949.0 401.0,949.0 401.0,970.1 385.0,983.0 369.0,970.1" class="shape conn-shape"/>
+        <text x="385.0" y="961.2" class="txt-b" font-size="12">1</text>
+        <!-- ModMaint -->
+        <rect x="445.0" y="887.0" width="98.0" height="42.0" class="shape"/>
+        <text x="494.0" y="901.5" class="txt-b" font-size="10">Maintenance</text>
+        <text x="494.0" y="914.5" class="txt" font-size="10">&amp; Guides</text>
+        <!-- Out_2 -->
+        <polygon points="478.0,949.0 510.0,949.0 510.0,970.1 494.0,983.0 478.0,970.1" class="shape conn-shape"/>
+        <text x="494.0" y="961.2" class="txt-b" font-size="12">2</text>
+        <!-- ModShops -->
+        <rect x="553.0" y="887.0" width="98.0" height="42.0" class="shape"/>
+        <text x="602.0" y="901.5" class="txt-b" font-size="10">Repair</text>
+        <text x="602.0" y="914.5" class="txt" font-size="10">Shops</text>
+        <!-- Out_4 -->
+        <polygon points="586.0,949.0 618.0,949.0 618.0,970.1 602.0,983.0 586.0,970.1" class="shape conn-shape"/>
+        <text x="602.0" y="961.2" class="txt-b" font-size="12">4</text>
+        <!-- ModAccount -->
+        <rect x="657.0" y="887.0" width="98.0" height="42.0" class="shape"/>
+        <text x="706.0" y="901.5" class="txt-b" font-size="10">Sidebar, Alerts</text>
+        <text x="706.0" y="914.5" class="txt" font-size="10">&amp; Account</text>
+        <!-- Out_3 -->
+        <polygon points="690.0,949.0 722.0,949.0 722.0,970.1 706.0,983.0 690.0,970.1" class="shape conn-shape"/>
+        <text x="706.0" y="961.2" class="txt-b" font-size="12">3</text>
+        <polyline points="385.0,40.0 385.0,59.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,93.0 385.0,109.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,167.0 385.0,187.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,225.0 385.0,246.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="525.0,236.0 385.0,236.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="301.0,272.0 192.0,272.0 192.0,308.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="192.0,340.0 192.0,362.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="192.0,402.0 192.0,420.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="123.0,446.0 108.0,446.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="66.0,420.0 66.0,382.0 121.0,382.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="192.0,472.0 192.0,498.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="262.0,526.0 278.0,526.0 278.0,382.0 263.0,382.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="122.0,526.0 108.0,526.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,298.0 385.0,308.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,340.0 385.0,362.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,402.0 385.0,425.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,467.0 385.0,492.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="316.0,518.0 298.0,518.0 298.0,446.0 307.0,446.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,544.0 385.0,561.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,595.0 385.0,613.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="469.0,272.0 598.0,272.0 598.0,305.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="598.0,343.0 598.0,366.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="598.0,406.0 598.0,424.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="598.0,476.0 598.0,497.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="598.0,531.0 598.0,550.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="529.0,574.0 508.0,574.0 508.0,386.0 521.0,386.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="598.0,598.0 598.0,615.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="520.0,640.0 492.0,640.0 492.0,382.0 468.0,382.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,651.0 385.0,681.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="286.0,138.0 14.0,138.0 14.0,708.0 295.0,708.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="66.0,549.0 66.0,668.0 192.0,668.0" class="line"/>
+        <polyline points="192.0,554.0 192.0,690.0 295.0,690.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="598.0,665.0 598.0,686.0 475.0,686.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="671.0,450.0 724.0,450.0 724.0,700.0 475.0,700.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="540.0,726.0 540.0,712.0 475.0,712.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,719.0 385.0,741.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,779.0 385.0,796.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="480.0,822.0 517.0,822.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="687.0,822.0 710.0,822.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,848.0 385.0,868.0" class="line"/>
+        <polyline points="60.0,868.0 706.0,868.0" class="line"/>
+        <polyline points="60.0,868.0 60.0,887.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="60.0,929.0 60.0,949.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="168.0,868.0 168.0,887.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="168.0,929.0 168.0,949.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="276.0,868.0 276.0,887.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="276.0,929.0 276.0,949.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,868.0 385.0,887.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="385.0,929.0 385.0,949.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,868.0 494.0,887.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,929.0 494.0,949.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="602.0,868.0 602.0,887.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="602.0,929.0 602.0,949.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="706.0,868.0 706.0,887.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="706.0,929.0 706.0,949.0" class="line" marker-end="url(#arr)"/>
+        <text x="396.0" y="176.0" class="lbl" text-anchor="start">N</text>
+        <text x="250.0" y="263.0" class="lbl" text-anchor="middle">Login</text>
+        <text x="116.0" y="437.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="202.0" y="485.0" class="lbl" text-anchor="start">N</text>
+        <text x="273.0" y="515.0" class="lbl" text-anchor="end">Invalid</text>
+        <text x="122.0" y="498.0" class="lbl" text-anchor="middle">OTP</text>
+        <text x="308.0" y="509.0" class="lbl" text-anchor="middle">N</text>
+        <text x="395.0" y="552.0" class="lbl" text-anchor="start">Y</text>
+        <text x="520.0" y="263.0" class="lbl" text-anchor="middle">Register</text>
+        <text x="618.0" y="486.0" class="lbl" text-anchor="start">Email</text>
+        <text x="519.0" y="565.0" class="lbl" text-anchor="middle">N</text>
+        <text x="608.0" y="606.0" class="lbl" text-anchor="start">Y</text>
+        <text x="509.0" y="631.0" class="lbl" text-anchor="middle">N</text>
+        <text x="272.0" y="129.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="202.0" y="566.0" class="lbl" text-anchor="start">Valid</text>
+        <text x="610.0" y="676.0" class="lbl" text-anchor="start">Y (Claim)</text>
+        <text x="695.0" y="441.0" class="lbl" text-anchor="middle">Google</text>
+        <text x="496.0" y="813.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="396.0" y="856.0" class="lbl" text-anchor="start">N</text>
       </svg>
     </div>
   </div>
 
-
   <!-- =========================================================================
-       SHEET 2: MY VEHICLES GARAGE (5) & SMART RECOMMENDATIONS / HEALTH (8)
+       Figure 4.2: System Flowchart – Vehicle Management (My Garage)
   ========================================================================== -->
   <div class="a4-page">
     <div class="sheet-title">
-      <span>Figure 4.2: System Flowchart – Vehicle Management and Health Monitoring</span>
-      <span>Part 2 of 5</span>
+      <span>Figure 4.2: System Flowchart – Vehicle Management (My Garage)</span>
+      <span>Part 2 of 7</span>
     </div>
     <div class="svg-wrap">
       <svg viewBox="0 0 760 1000">
-        <!-- Vertical Divider -->
-        <line x1="380" y1="10" x2="380" y2="985" stroke="#94a3b8" stroke-width="1" stroke-dasharray="5,5"/>
-
-        <!-- ================= LEFT SIDE: CONNECTOR 5 (MY VEHICLES SCREEN) ================= -->
-        <polygon points="170,12 210,12 210,36 190,50 170,36" class="shape"/>
-        <text x="190" y="27" class="txt-b">5</text>
-        <line x1="190" y1="50" x2="190" y2="75" class="line" marker-end="url(#arr)"/>
-
-        <rect x="105" y="75" width="170" height="36" class="shape"/>
-        <text x="190" y="88" class="txt-b">My Vehicles Screen</text>
-        <text x="190" y="100" class="txt">(View Vehicle Garage)</text>
-        <line x1="190" y1="111" x2="190" y2="136" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="110,136 286,136 270,172 94,172" class="shape"/>
-        <text x="190" y="149" class="txt">Display Active &amp;</text>
-        <text x="190" y="161" class="txt">Archived Vehicles</text>
-        <line x1="190" y1="172" x2="190" y2="198" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Select Garage Action -->
-        <polygon points="190,198 268,230 190,262 112,230" class="shape"/>
-        <text x="190" y="225" class="txt">Select Garage</text>
-        <text x="190" y="237" class="txt">Action</text>
-
-        <!-- Left Sub-branch: Add Vehicle (x=85) -->
-        <polyline points="112,230 85,230 85,285" class="line" marker-end="url(#arr)"/>
-        <rect x="25" y="285" width="120" height="34" class="shape"/>
-        <text x="85" y="302" class="txt-b">Tap Add Vehicle</text>
-        <line x1="85" y1="319" x2="85" y2="345" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="85,345 152,375 85,405 18,375" class="shape"/>
-        <text x="85" y="370" class="txt">Within Plan</text>
-        <text x="85" y="382" class="txt">Limit?</text>
-
-        <!-- Limit Reached = N -> Limit Modal -> Manage Plan (9) -->
-        <line x1="85" y1="405" x2="85" y2="432" class="line" marker-end="url(#arr)"/>
-        <text x="93" y="420" class="lbl">N</text>
-        <rect x="25" y="432" width="120" height="34" class="shape"/>
-        <text x="85" y="449" class="txt">Show Limit Modal</text>
-        <line x1="85" y1="466" x2="85" y2="492" class="line" marker-end="url(#arr)"/>
-        <polygon points="67,492 103,492 103,514 85,528 67,514" class="shape"/>
-        <text x="85" y="506" class="txt-b">9</text>
-
-        <!-- Within Limit = Y -> Vehicle Details Screen -->
-        <polyline points="152,375 168,375 168,555 145,555" class="line" marker-end="url(#arr)"/>
-        <text x="155" y="368" class="lbl">Y</text>
-        <rect x="25" y="538" width="120" height="36" class="shape"/>
-        <text x="85" y="551" class="txt-b">Vehicle Details</text>
-        <text x="85" y="563" class="txt">Screen (Save)</text>
-        <polyline points="85,574 85,780 190,780" class="line"/>
-
-        <!-- Right Sub-branch: Select Existing Vehicle (x=285) -->
-        <polyline points="268,230 285,230 285,285" class="line" marker-end="url(#arr)"/>
-        <rect x="215" y="285" width="140" height="34" class="shape"/>
-        <text x="285" y="297" class="txt-b">Vehicle Profile</text>
-        <text x="285" y="309" class="txt">Modal</text>
-        <line x1="285" y1="319" x2="285" y2="345" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Vehicle Action -->
-        <polygon points="285,345 355,375 285,405 215,375" class="shape"/>
-        <text x="285" y="370" class="txt">Choose</text>
-        <text x="285" y="382" class="txt">Action</text>
-
-        <!-- Action 1: Set Active Vehicle -->
-        <line x1="285" y1="405" x2="285" y2="435" class="line" marker-end="url(#arr)"/>
-        <rect x="215" y="435" width="140" height="32" class="shape"/>
-        <text x="285" y="451" class="txt">Set Active Vehicle</text>
-
-        <!-- Action 2: Archive / Unarchive Vehicle -->
-        <polyline points="355,375 366,375 366,510 355,510" class="line" marker-end="url(#arr)"/>
-        <rect x="215" y="494" width="140" height="32" class="shape"/>
-        <text x="285" y="510" class="txt">Archive / Unarchive</text>
-
-        <!-- Action 3: Request Correction -->
-        <polyline points="215,375 198,375 198,575 215,575" class="line" marker-end="url(#arr)"/>
-        <rect x="215" y="556" width="140" height="38" class="shape"/>
-        <text x="285" y="570" class="txt-b">Vehicle Correction</text>
-        <text x="285" y="582" class="txt">Request Screen</text>
-        <line x1="285" y1="594" x2="285" y2="622" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="222,622 360,622 346,658 208,658" class="shape"/>
-        <text x="284" y="635" class="txt">Input Field Changes</text>
-        <text x="284" y="647" class="txt">&amp; Reason</text>
-        <line x1="285" y1="658" x2="285" y2="686" class="line" marker-end="url(#arr)"/>
-
-        <rect x="215" y="686" width="140" height="34" class="shape"/>
-        <text x="285" y="703" class="txt">Submit Request</text>
-
-        <!-- Merge Vehicle Actions to y=780 -->
-        <polyline points="215,451 182,451 182,780" class="line"/>
-        <polyline points="215,510 182,510 182,780" class="line"/>
-        <polyline points="285,720 285,780 182,780" class="line"/>
-        <line x1="190" y1="780" x2="190" y2="810" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Go Back to Dashboard? -->
-        <polygon points="190,810 262,840 190,870 118,840" class="shape"/>
-        <text x="190" y="840" class="txt">Go Back?</text>
-
-        <!-- Go Back = N -> Loop back to Display Active & Archived Vehicles -->
-        <polyline points="118,840 10,840 10,154 102,154" class="line" marker-end="url(#arr)"/>
-        <text x="98" y="833" class="lbl">N</text>
-
-        <!-- Go Back = Y -> Connector D -->
-        <line x1="190" y1="870" x2="190" y2="915" class="line" marker-end="url(#arr)"/>
-        <text x="198" y="892" class="lbl">Y</text>
-        <polygon points="170,915 210,915 210,939 190,953 170,939" class="shape"/>
-        <text x="190" y="930" class="txt-b">D</text>
-
-
-        <!-- ================= RIGHT SIDE: CONNECTOR 8 (SMART RECS & VEHICLE HEALTH) ================= -->
-        <polygon points="550,12 590,12 590,36 570,50 550,36" class="shape"/>
-        <text x="570" y="27" class="txt-b">8</text>
-        <line x1="570" y1="50" x2="570" y2="80" class="line" marker-end="url(#arr)"/>
-
-        <rect x="475" y="80" width="190" height="40" class="shape"/>
-        <text x="570" y="94" class="txt-b">Smart Recommendations</text>
-        <text x="570" y="106" class="txt">&amp; Vehicle Health Screen</text>
-        <line x1="570" y1="120" x2="570" y2="155" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="482,155 674,155 658,195 466,195" class="shape"/>
-        <text x="570" y="169" class="txt">Display Health Score &amp;</text>
-        <text x="570" y="181" class="txt">Smart Recommendations</text>
-        <line x1="570" y1="195" x2="570" y2="235" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Do the Recommendations? -->
-        <polygon points="570,235 655,270 570,305 485,270" class="shape"/>
-        <text x="570" y="264" class="txt">Do the</text>
-        <text x="570" y="276" class="txt">Recommendations?</text>
-
-        <!-- Do Recommendations = N -> Go to Exit Check -->
-        <polyline points="485,270 420,270 420,740 495,740" class="line" marker-end="url(#arr)"/>
-        <text x="465" y="263" class="lbl">N</text>
-
-        <!-- Do Recommendations = Y -> Maintenance Guide Screen -->
-        <line x1="570" y1="305" x2="570" y2="350" class="line" marker-end="url(#arr)"/>
-        <text x="578" y="328" class="lbl">Y</text>
-
-        <rect x="475" y="350" width="190" height="40" class="shape"/>
-        <text x="570" y="364" class="txt-b">Maintenance Guide Screen</text>
-        <text x="570" y="376" class="txt">(Show Step-by-Step Guide)</text>
-        <line x1="570" y1="390" x2="570" y2="435" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Mark as Done? -->
-        <polygon points="570,435 650,470 570,505 490,470" class="shape"/>
-        <text x="570" y="465" class="txt">Mark as</text>
-        <text x="570" y="477" class="txt">Done?</text>
-
-        <!-- Mark as Done = N -> Loop back to Display Smart Recommendations -->
-        <polyline points="650,470 715,470 715,175 666,175" class="line" marker-end="url(#arr)"/>
-        <text x="662" y="463" class="lbl">N</text>
-
-        <!-- Mark as Done = Y -> Smart Recommendations Completed -->
-        <line x1="570" y1="505" x2="570" y2="555" class="line" marker-end="url(#arr)"/>
-        <text x="578" y="530" class="lbl">Y</text>
-
-        <rect x="475" y="555" width="190" height="40" class="shape"/>
-        <text x="570" y="569" class="txt-b">Smart Recommendations</text>
-        <text x="570" y="581" class="txt">Completed (Update Health)</text>
-        <line x1="570" y1="595" x2="570" y2="710" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is User Done? -->
-        <polygon points="570,710 645,740 570,770 495,740" class="shape"/>
-        <text x="570" y="740" class="txt">Is Done?</text>
-
-        <!-- Is Done = N -> Loop back to Display Smart Recommendations -->
-        <polyline points="645,740 735,740 735,175 666,175" class="line" marker-end="url(#arr)"/>
-        <text x="655" y="733" class="lbl">N</text>
-
-        <!-- Is Done = Y -> Return to Dashboard (D) -->
-        <line x1="570" y1="770" x2="570" y2="915" class="line" marker-end="url(#arr)"/>
-        <text x="578" y="805" class="lbl">Y</text>
-        <polygon points="550,915 590,915 590,939 570,953 550,939" class="shape"/>
-        <text x="570" y="930" class="txt-b">D</text>
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#000000"/>
+          </marker>
+        </defs>
+        <!-- In_5 -->
+        <polygon points="364.0,10.0 396.0,10.0 396.0,32.3 380.0,46.0 364.0,32.3" class="shape conn-shape"/>
+        <text x="380.0" y="23.0" class="txt-b" font-size="12">5</text>
+        <!-- MyVehicles -->
+        <rect x="268.0" y="64.0" width="224.0" height="40.0" class="shape"/>
+        <text x="380.0" y="77.3" class="txt-b" font-size="11.5">My Vehicles Screen</text>
+        <text x="380.0" y="90.8" class="txt" font-size="11.5">(Active Vehicle Garage)</text>
+        <!-- DisplayVehicles -->
+        <polygon points="261.0,127.0 511.0,127.0 499.0,169.0 249.0,169.0" class="shape"/>
+        <text x="380.0" y="141.3" class="txt">Display Active Vehicle Hero</text>
+        <text x="380.0" y="154.8" class="txt">&amp; Saved Garage Vehicles</text>
+        <!-- SelectActionQ -->
+        <polygon points="380.0,192.0 474.0,220.0 380.0,248.0 286.0,220.0" class="shape"/>
+        <text x="380.0" y="213.8" class="txt" font-size="10.5">Select Garage</text>
+        <text x="380.0" y="226.3" class="txt" font-size="10.5">Action</text>
+        <!-- TapAdd -->
+        <rect x="142.0" y="265.0" width="152.0" height="34.0" class="shape"/>
+        <text x="218.0" y="282.0" class="txt-b">Tap &quot;+ Add Vehicle&quot;</text>
+        <!-- PlanLimitQ -->
+        <polygon points="218.0,319.0 313.0,350.0 218.0,381.0 123.0,350.0" class="shape"/>
+        <text x="218.0" y="343.8" class="txt" font-size="9.5">Within Plan Limit?</text>
+        <text x="218.0" y="356.3" class="txt" font-size="9.5">(Free: 1 | Prem: 5)</text>
+        <!-- LimitModal -->
+        <rect x="16.0" y="405.0" width="104.0" height="42.0" class="shape"/>
+        <text x="68.0" y="419.3" class="txt-b" font-size="10">Show Vehicle</text>
+        <text x="68.0" y="432.8" class="txt" font-size="10">Limit Modal</text>
+        <!-- UpgradeQ -->
+        <polygon points="68.0,473.0 119.0,498.0 68.0,523.0 17.0,498.0" class="shape"/>
+        <text x="68.0" y="491.8" class="txt" font-size="10">Upgrade</text>
+        <text x="68.0" y="504.3" class="txt" font-size="10">Plan?</text>
+        <!-- Out_9 -->
+        <polygon points="52.0,550.0 84.0,550.0 84.0,572.3 68.0,586.0 52.0,572.3" class="shape conn-shape"/>
+        <text x="68.0" y="563.0" class="txt-b" font-size="12">9</text>
+        <text x="68.0" y="597.0" class="sub-lbl">Manage Plan</text>
+        <!-- VehicleDetails -->
+        <rect x="157.0" y="405.0" width="170.0" height="42.0" class="shape"/>
+        <text x="242.0" y="419.3" class="txt-b" font-size="10.5">Vehicle Details Screen</text>
+        <text x="242.0" y="432.8" class="txt" font-size="10.5">(2-Step Setup Wizard)</text>
+        <!-- ListedQ -->
+        <polygon points="242.0,472.0 320.0,498.0 242.0,524.0 164.0,498.0" class="shape"/>
+        <text x="242.0" y="491.8" class="txt" font-size="10">Vehicle Listed</text>
+        <text x="242.0" y="504.3" class="txt" font-size="10">in Catalog?</text>
+        <!-- VehicleSpecs -->
+        <polygon points="197.0,551.0 343.0,551.0 331.0,593.0 185.0,593.0" class="shape"/>
+        <text x="264.0" y="565.3" class="txt" font-size="10">Select Type, Brand,</text>
+        <text x="264.0" y="578.8" class="txt" font-size="10">Model, Year &amp; VIN</text>
+        <!-- CustomVehicleModal -->
+        <rect x="31.0" y="620.0" width="138.0" height="44.0" class="shape"/>
+        <text x="100.0" y="635.3" class="txt-b" font-size="10">Custom Vehicle Modal</text>
+        <text x="100.0" y="648.8" class="txt" font-size="10">(Brand, Model, Year)</text>
+        <!-- AIValidate -->
+        <rect x="187.0" y="620.0" width="142.0" height="44.0" class="shape"/>
+        <text x="258.0" y="635.3" class="txt-b" font-size="10">AI Vehicle Validation</text>
+        <text x="258.0" y="648.8" class="txt" font-size="10">(Verify Year &amp; VIN)</text>
+        <!-- VehicleValidQ -->
+        <polygon points="242.0,692.0 311.0,718.0 242.0,744.0 173.0,718.0" class="shape"/>
+        <text x="242.0" y="711.8" class="txt" font-size="10">Is Vehicle</text>
+        <text x="242.0" y="724.3" class="txt" font-size="10">Valid?</text>
+        <!-- SaveVehicle -->
+        <rect x="162.0" y="773.0" width="160.0" height="38.0" class="shape"/>
+        <text x="242.0" y="785.3" class="txt-b" font-size="10.5">Save Vehicle Profile</text>
+        <text x="242.0" y="798.8" class="txt" font-size="10.5">(Return to Garage)</text>
+        <!-- ProfileModal -->
+        <rect x="462.0" y="263.0" width="184.0" height="38.0" class="shape"/>
+        <text x="554.0" y="275.3" class="txt-b" font-size="10.5">Vehicle Profile Modal</text>
+        <text x="554.0" y="288.8" class="txt" font-size="10.5">(Manage Active / Saved)</text>
+        <!-- ProfileActQ -->
+        <polygon points="554.0,324.0 644.0,352.0 554.0,380.0 464.0,352.0" class="shape"/>
+        <text x="554.0" y="345.8" class="txt" font-size="10.5">Choose Profile</text>
+        <text x="554.0" y="358.3" class="txt" font-size="10.5">Action</text>
+        <!-- UploadPhoto -->
+        <rect x="361.0" y="422.0" width="114.0" height="44.0" class="shape"/>
+        <text x="418.0" y="437.3" class="txt-b" font-size="10">Upload / Change</text>
+        <text x="418.0" y="450.8" class="txt" font-size="10">Vehicle Photo</text>
+        <!-- SavePhoto -->
+        <rect x="361.0" y="500.0" width="114.0" height="40.0" class="shape"/>
+        <text x="418.0" y="513.3" class="txt-b" font-size="10">Save Photo</text>
+        <text x="418.0" y="526.8" class="txt" font-size="10">to Profile</text>
+        <!-- SetActive -->
+        <rect x="491.0" y="422.0" width="114.0" height="44.0" class="shape"/>
+        <text x="548.0" y="437.3" class="txt-b" font-size="10">Set as Active</text>
+        <text x="548.0" y="450.8" class="txt" font-size="10">Vehicle</text>
+        <!-- PremiumQ -->
+        <polygon points="548.0,495.0 607.0,522.0 548.0,549.0 489.0,522.0" class="shape"/>
+        <text x="548.0" y="515.8" class="txt" font-size="10">Premium</text>
+        <text x="548.0" y="528.3" class="txt" font-size="10">Plan?</text>
+        <!-- UpgradeAlert -->
+        <rect x="380.0" y="577.0" width="112.0" height="42.0" class="shape"/>
+        <text x="436.0" y="591.3" class="txt-b" font-size="10">Show Premium</text>
+        <text x="436.0" y="604.8" class="txt" font-size="10">Upgrade Alert</text>
+        <!-- SwitchActive -->
+        <rect x="494.0" y="579.0" width="108.0" height="42.0" class="shape"/>
+        <text x="548.0" y="593.3" class="txt-b" font-size="10">Update Active</text>
+        <text x="548.0" y="606.8" class="txt" font-size="10">Vehicle Profile</text>
+        <!-- CorrectInfo -->
+        <rect x="616.0" y="422.0" width="120.0" height="44.0" class="shape"/>
+        <text x="676.0" y="437.3" class="txt-b" font-size="10">Tap &quot;Correct Info&quot;</text>
+        <text x="676.0" y="450.8" class="txt" font-size="10">&amp; Confirm Modal</text>
+        <!-- CorrectionScreen -->
+        <rect x="616.0" y="496.0" width="120.0" height="44.0" class="shape"/>
+        <text x="676.0" y="511.3" class="txt-b" font-size="10">Vehicle Correction</text>
+        <text x="676.0" y="524.8" class="txt" font-size="10">Request Screen</text>
+        <!-- ActiveReqQ -->
+        <polygon points="676.0,568.0 738.0,596.0 676.0,624.0 614.0,596.0" class="shape"/>
+        <text x="676.0" y="589.8" class="txt" font-size="9.5">Pending Req.</text>
+        <text x="676.0" y="602.3" class="txt" font-size="9.5">Exists?</text>
+        <!-- DupNotice -->
+        <rect x="510.0" y="657.0" width="104.0" height="42.0" class="shape"/>
+        <text x="562.0" y="671.3" class="txt-b" font-size="9.5">Show Active</text>
+        <text x="562.0" y="684.8" class="txt" font-size="9.5">Request Notice</text>
+        <!-- CorrInput -->
+        <polygon points="628.0,657.0 736.0,657.0 724.0,699.0 616.0,699.0" class="shape"/>
+        <text x="676.0" y="671.3" class="txt" font-size="10">Input Fields</text>
+        <text x="676.0" y="684.8" class="txt" font-size="10">&amp; Reason</text>
+        <!-- SubmitCorr -->
+        <rect x="616.0" y="735.0" width="120.0" height="42.0" class="shape"/>
+        <text x="676.0" y="749.3" class="txt-b" font-size="10">Submit Correction</text>
+        <text x="676.0" y="762.8" class="txt" font-size="10">Request (Admin)</text>
+        <!-- GoBackQ -->
+        <polygon points="380.0,870.0 464.0,896.0 380.0,922.0 296.0,896.0" class="shape"/>
+        <text x="380.0" y="889.8" class="txt" font-size="10.5">Go Back to</text>
+        <text x="380.0" y="902.3" class="txt" font-size="10.5">Dashboard?</text>
+        <!-- Out_D -->
+        <polygon points="364.0,944.0 396.0,944.0 396.0,966.3 380.0,980.0 364.0,966.3" class="shape conn-shape"/>
+        <text x="380.0" y="957.0" class="txt-b" font-size="12">D</text>
+        <text x="380.0" y="991.0" class="sub-lbl">Dashboard</text>
+        <polyline points="380.0,46.0 380.0,64.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,104.0 380.0,127.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,169.0 380.0,192.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="286.0,220.0 218.0,220.0 218.0,265.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,299.0 218.0,319.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="123.0,350.0 68.0,350.0 68.0,405.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="68.0,447.0 68.0,473.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="68.0,523.0 68.0,550.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="17.0,498.0 12.0,498.0 12.0,846.0 242.0,846.0" class="line"/>
+        <polyline points="218.0,381.0 218.0,392.0 242.0,392.0 242.0,405.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="242.0,447.0 242.0,472.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="242.0,524.0 242.0,538.0 264.0,538.0 264.0,551.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="164.0,498.0 148.0,498.0 148.0,608.0 100.0,608.0 100.0,620.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="264.0,593.0 264.0,620.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="169.0,642.0 187.0,642.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="258.0,664.0 258.0,678.0 242.0,678.0 242.0,692.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="311.0,718.0 346.0,718.0 346.0,426.0 327.0,426.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="242.0,744.0 242.0,773.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="474.0,220.0 554.0,220.0 554.0,263.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="554.0,301.0 554.0,324.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="464.0,352.0 418.0,352.0 418.0,422.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="418.0,466.0 418.0,500.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="554.0,380.0 554.0,400.0 548.0,400.0 548.0,422.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="548.0,466.0 548.0,495.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="489.0,522.0 482.0,522.0 482.0,562.0 436.0,562.0 436.0,577.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="548.0,549.0 548.0,579.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="644.0,352.0 676.0,352.0 676.0,422.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="676.0,466.0 676.0,496.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="676.0,540.0 676.0,568.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="614.0,596.0 610.0,596.0 610.0,638.0 562.0,638.0 562.0,657.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="676.0,624.0 676.0,657.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="676.0,699.0 676.0,735.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="242.0,811.0 242.0,846.0" class="line"/>
+        <polyline points="418.0,540.0 418.0,550.0 372.0,550.0 372.0,846.0" class="line"/>
+        <polyline points="436.0,619.0 436.0,846.0" class="line"/>
+        <polyline points="548.0,621.0 548.0,630.0 496.0,630.0 496.0,846.0" class="line"/>
+        <polyline points="562.0,699.0 562.0,846.0" class="line"/>
+        <polyline points="676.0,777.0 676.0,846.0" class="line"/>
+        <polyline points="242.0,846.0 676.0,846.0" class="line"/>
+        <polyline points="380.0,846.0 380.0,870.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="464.0,896.0 748.0,896.0 748.0,148.0 507.0,148.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,922.0 380.0,944.0" class="line" marker-end="url(#arr)"/>
+        <text x="254.0" y="211.0" class="lbl" text-anchor="middle">Add</text>
+        <text x="96.0" y="341.0" class="lbl" text-anchor="middle">N</text>
+        <text x="78.0" y="536.0" class="lbl" text-anchor="start">Y</text>
+        <text x="17.0" y="488.0" class="lbl" text-anchor="start">N</text>
+        <text x="208.0" y="391.0" class="lbl" text-anchor="end">Y</text>
+        <text x="254.0" y="531.0" class="lbl" text-anchor="start">Y</text>
+        <text x="156.0" y="489.0" class="lbl" text-anchor="middle">N</text>
+        <text x="328.0" y="709.0" class="lbl" text-anchor="middle">N</text>
+        <text x="252.0" y="756.0" class="lbl" text-anchor="start">Y</text>
+        <text x="512.0" y="211.0" class="lbl" text-anchor="middle">Select Vehicle</text>
+        <text x="478.0" y="513.0" class="lbl" text-anchor="middle">N</text>
+        <text x="558.0" y="562.0" class="lbl" text-anchor="start">Y</text>
+        <text x="608.0" y="587.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="686.0" y="638.0" class="lbl" text-anchor="start">N</text>
+        <text x="482.0" y="887.0" class="lbl" text-anchor="middle">N</text>
+        <text x="390.0" y="932.0" class="lbl" text-anchor="start">Y</text>
       </svg>
     </div>
   </div>
 
-
   <!-- =========================================================================
-       SHEET 3: ASK VEHICARE DIAGNOSTICS (1) & MAINTENANCE SCREEN (2)
+       Figure 4.3: System Flowchart – Vehicle Health Monitoring & Smart Recommendations
   ========================================================================== -->
   <div class="a4-page">
     <div class="sheet-title">
-      <span>Figure 4.3: System Flowchart – AI Vehicle Diagnostics and Maintenance Tracking</span>
-      <span>Part 3 of 5</span>
+      <span>Figure 4.3: System Flowchart – Vehicle Health Monitoring &amp; Smart Recommendations</span>
+      <span>Part 3 of 7</span>
     </div>
     <div class="svg-wrap">
       <svg viewBox="0 0 760 1000">
-        <!-- Vertical Divider -->
-        <line x1="455" y1="10" x2="455" y2="985" stroke="#94a3b8" stroke-width="1" stroke-dasharray="5,5"/>
-
-        <!-- ================= LEFT SIDE: CONNECTOR 1 (ASK VEHICARE SCREEN) ================= -->
-        <polygon points="210,12 250,12 250,36 230,50 210,36" class="shape"/>
-        <text x="230" y="27" class="txt-b">1</text>
-        <line x1="230" y1="50" x2="230" y2="72" class="line" marker-end="url(#arr)"/>
-
-        <rect x="145" y="72" width="170" height="34" class="shape"/>
-        <text x="230" y="89" class="txt-b">Display Ask VehiCare Screen</text>
-        <line x1="230" y1="106" x2="230" y2="128" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Within AI Usage Quota? -->
-        <polygon points="230,128 305,156 230,184 155,156" class="shape"/>
-        <text x="230" y="151" class="txt">Within AI</text>
-        <text x="230" y="163" class="txt">Limit?</text>
-
-        <!-- Limit Reached = N -> AI Limit Modal -> Manage Plan (9) -->
-        <line x1="305" y1="156" x2="328" y2="156" class="line" marker-end="url(#arr)"/>
-        <text x="310" y="149" class="lbl">N</text>
-        <rect x="328" y="139" width="84" height="34" class="shape"/>
-        <text x="370" y="151" class="txt">AI Limit</text>
-        <text x="370" y="163" class="txt">Modal</text>
-        <line x1="412" y1="156" x2="425" y2="156" class="line" marker-end="url(#arr)"/>
-        <polygon points="425,142 449,142 449,162 437,172 425,162" class="shape"/>
-        <text x="437" y="154" class="txt-b">9</text>
-
-        <!-- Within Limit = Y -> Choose Input Type -->
-        <line x1="230" y1="184" x2="230" y2="208" class="line" marker-end="url(#arr)"/>
-        <text x="238" y="198" class="lbl">Y</text>
-
-        <polygon points="230,208 300,236 230,264 160,236" class="shape"/>
-        <text x="230" y="231" class="txt">Choose</text>
-        <text x="230" y="243" class="txt">Input Type</text>
-
-        <!-- 4 Input Columns Bus at y=282 -->
-        <line x1="230" y1="264" x2="230" y2="282" class="line"/>
-        <line x1="62" y1="282" x2="398" y2="282" class="line"/>
-
-        <!-- Col 1: Image Input (x=62) -->
-        <line x1="62" y1="282" x2="62" y2="300" class="line" marker-end="url(#arr)"/>
-        <rect x="18" y="300" width="88" height="30" class="shape"/>
-        <text x="62" y="315" class="txt-b">Image Input</text>
-        <line x1="62" y1="330" x2="62" y2="350" class="line" marker-end="url(#arr)"/>
-        <polygon points="24,350 110,350 98,386 12,386" class="shape"/>
-        <text x="61" y="363" class="txt">Send Image</text>
-        <text x="61" y="375" class="txt">Problem</text>
-
-        <!-- Col 2: Text Input (x=174) -->
-        <line x1="174" y1="282" x2="174" y2="300" class="line" marker-end="url(#arr)"/>
-        <rect x="130" y="300" width="88" height="30" class="shape"/>
-        <text x="174" y="315" class="txt-b">Text Input</text>
-        <line x1="174" y1="330" x2="174" y2="350" class="line" marker-end="url(#arr)"/>
-        <polygon points="136,350 222,350 210,386 124,386" class="shape"/>
-        <text x="173" y="363" class="txt">Input Text</text>
-        <text x="173" y="375" class="txt">Problem</text>
-
-        <!-- Col 3: Sound Input (x=286) -->
-        <line x1="286" y1="282" x2="286" y2="300" class="line" marker-end="url(#arr)"/>
-        <rect x="242" y="300" width="88" height="30" class="shape"/>
-        <text x="286" y="315" class="txt-b">Sound Input</text>
-        <line x1="286" y1="330" x2="286" y2="350" class="line" marker-end="url(#arr)"/>
-        <polygon points="248,350 334,350 322,386 236,386" class="shape"/>
-        <text x="285" y="363" class="txt">Send Sound</text>
-        <text x="285" y="375" class="txt">Problem</text>
-
-        <!-- Col 4: Video Input (x=398) -->
-        <line x1="398" y1="282" x2="398" y2="300" class="line" marker-end="url(#arr)"/>
-        <rect x="354" y="300" width="88" height="30" class="shape"/>
-        <text x="398" y="315" class="txt-b">Video Input</text>
-        <line x1="398" y1="330" x2="398" y2="350" class="line" marker-end="url(#arr)"/>
-        <polygon points="360,350 446,350 434,386 348,386" class="shape"/>
-        <text x="397" y="363" class="txt">Send Video</text>
-        <text x="397" y="375" class="txt">Problem</text>
-
-        <!-- Merge 4 Inputs at y=406 -->
-        <line x1="62" y1="386" x2="62" y2="406" class="line"/>
-        <line x1="174" y1="386" x2="174" y2="406" class="line"/>
-        <line x1="286" y1="386" x2="286" y2="406" class="line"/>
-        <line x1="398" y1="386" x2="398" y2="406" class="line"/>
-        <line x1="62" y1="406" x2="398" y2="406" class="line"/>
-        <line x1="230" y1="406" x2="230" y2="426" class="line" marker-end="url(#arr)"/>
-
-        <!-- AI Check Input -->
-        <rect x="165" y="426" width="130" height="34" class="shape"/>
-        <text x="230" y="443" class="txt-b">AI Check Input</text>
-        <line x1="230" y1="460" x2="230" y2="482" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is Input Valid? -->
-        <polygon points="230,482 298,510 230,538 162,510" class="shape"/>
-        <text x="230" y="505" class="txt">Is Input</text>
-        <text x="230" y="517" class="txt">Valid?</text>
-
-        <!-- Is Input Valid = N -> AI Ask for Clarification -->
-        <line x1="162" y1="510" x2="128" y2="510" class="line" marker-end="url(#arr)"/>
-        <text x="145" y="503" class="lbl">N</text>
-        <rect x="22" y="492" width="106" height="36" class="shape"/>
-        <text x="75" y="505" class="txt">AI Asks for</text>
-        <text x="75" y="517" class="txt">Clarification</text>
-        <line x1="75" y1="528" x2="75" y2="554" class="line" marker-end="url(#arr)"/>
-        <polygon points="28,554 132,554 120,588 16,588" class="shape"/>
-        <text x="74" y="566" class="txt">User Input</text>
-        <text x="74" y="578" class="txt">Text</text>
-        <polyline points="16,571 8,571 8,443 165,443" class="line" marker-end="url(#arr)"/>
-
-        <!-- Is Input Valid = Y -> Show AI Diagnosis -->
-        <line x1="230" y1="538" x2="230" y2="564" class="line" marker-end="url(#arr)"/>
-        <text x="238" y="553" class="lbl">Y</text>
-
-        <polygon points="162,564 312,564 298,602 148,602" class="shape"/>
-        <text x="230" y="577" class="txt-b">Show AI Diagnosis</text>
-        <text x="230" y="589" class="txt">(Result Modal &amp; Save)</text>
-        <line x1="230" y1="602" x2="230" y2="628" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is Problem Severe? -->
-        <polygon points="230,628 302,658 230,688 158,658" class="shape"/>
-        <text x="230" y="653" class="txt">Is Problem</text>
-        <text x="230" y="665" class="txt">Severe?</text>
-
-        <!-- Severe = N -> Show DIY Actions -> Is User Done? -->
-        <polyline points="158,658 95,658 95,715" class="line" marker-end="url(#arr)"/>
-        <text x="135" y="651" class="lbl">N</text>
-        <rect x="25" y="715" width="140" height="36" class="shape"/>
-        <text x="95" y="728" class="txt">Show Recommended</text>
-        <text x="95" y="740" class="txt">DIY Steps</text>
-        <line x1="95" y1="751" x2="95" y2="785" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="95,785 162,815 95,845 28,815" class="shape"/>
-        <text x="95" y="810" class="txt">Ask More</text>
-        <text x="95" y="822" class="txt">Questions?</text>
-
-        <!-- Ask More = Y -> Loop back to Choose Input Type -->
-        <polyline points="28,815 4,815 4,236 160,236" class="line" marker-end="url(#arr)"/>
-        <text x="15" y="808" class="lbl">Y</text>
-
-        <!-- Ask More = N -> Return to Dashboard (D) -->
-        <line x1="95" y1="845" x2="95" y2="915" class="line" marker-end="url(#arr)"/>
-        <text x="103" y="865" class="lbl">N</text>
-        <polygon points="75,915 115,915 115,939 95,953 75,939" class="shape"/>
-        <text x="95" y="930" class="txt-b">D</text>
-
-        <!-- Severe = Y -> Suggest Professional Assistance -> Connector 4 -->
-        <line x1="230" y1="688" x2="230" y2="735" class="line" marker-end="url(#arr)"/>
-        <text x="238" y="708" class="lbl">Y</text>
-        <rect x="160" y="735" width="140" height="38" class="shape"/>
-        <text x="230" y="748" class="txt-b">Suggest Professional</text>
-        <text x="230" y="760" class="txt">Assistance</text>
-        <line x1="230" y1="773" x2="230" y2="915" class="line" marker-end="url(#arr)"/>
-        <polygon points="210,915 250,915 250,939 230,953 210,939" class="shape"/>
-        <text x="230" y="930" class="txt-b">4</text>
-
-
-        <!-- ================= RIGHT SIDE: CONNECTOR 2 (MAINTENANCE SCREEN) ================= -->
-        <polygon points="585,12 625,12 625,36 605,50 585,36" class="shape"/>
-        <text x="605" y="27" class="txt-b">2</text>
-        <line x1="605" y1="50" x2="605" y2="80" class="line" marker-end="url(#arr)"/>
-
-        <rect x="515" y="80" width="180" height="38" class="shape"/>
-        <text x="605" y="93" class="txt-b">Maintenance Screen</text>
-        <text x="605" y="105" class="txt">(Health, Due Soon, Overdue)</text>
-        <line x1="605" y1="118" x2="605" y2="150" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="520,150 704,150 688,188 504,188" class="shape"/>
-        <text x="604" y="163" class="txt">Display Maintenance</text>
-        <text x="604" y="175" class="txt">Categories &amp; Tasks</text>
-        <line x1="605" y1="188" x2="605" y2="225" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Select Category? -->
-        <polygon points="605,225 685,258 605,291 525,258" class="shape"/>
-        <text x="605" y="253" class="txt">Select</text>
-        <text x="605" y="265" class="txt">Category?</text>
-
-        <!-- Select Category = N -> Jump to Exit Decision -->
-        <polyline points="525,258 478,258 478,740 530,740" class="line" marker-end="url(#arr)"/>
-        <text x="505" y="251" class="lbl">N</text>
-
-        <!-- Select Category = Y -> Maintenance Category Screen -->
-        <line x1="605" y1="291" x2="605" y2="330" class="line" marker-end="url(#arr)"/>
-        <text x="613" y="312" class="lbl">Y</text>
-
-        <rect x="515" y="330" width="180" height="38" class="shape"/>
-        <text x="605" y="343" class="txt-b">Maintenance Category</text>
-        <text x="605" y="355" class="txt">Screen (To-Do &amp; History)</text>
-        <line x1="605" y1="368" x2="605" y2="405" class="line" marker-end="url(#arr)"/>
-
-        <rect x="515" y="405" width="180" height="38" class="shape"/>
-        <text x="605" y="418" class="txt-b">Maintenance Guide Screen</text>
-        <text x="605" y="430" class="txt">(Show Step-by-Step Guide)</text>
-        <line x1="605" y1="443" x2="605" y2="480" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Mark as Done? -->
-        <polygon points="605,480 680,512 605,544 530,512" class="shape"/>
-        <text x="605" y="507" class="txt">Mark as</text>
-        <text x="605" y="519" class="txt">Done?</text>
-
-        <!-- Mark as Done = N -> Loop back to Display Maintenance -->
-        <polyline points="680,512 725,512 725,169 696,169" class="line" marker-end="url(#arr)"/>
-        <text x="690" y="505" class="lbl">N</text>
-
-        <!-- Mark as Done = Y -> Maintenance Completed -->
-        <line x1="605" y1="544" x2="605" y2="590" class="line" marker-end="url(#arr)"/>
-        <text x="613" y="568" class="lbl">Y</text>
-
-        <rect x="515" y="590" width="180" height="40" class="shape"/>
-        <text x="605" y="604" class="txt-b">Maintenance Completed</text>
-        <text x="605" y="616" class="txt">(Log Record &amp; Update Score)</text>
-        <line x1="605" y1="630" x2="605" y2="708" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is User Done? -->
-        <polygon points="605,708 680,740 605,772 530,740" class="shape"/>
-        <text x="605" y="740" class="txt">Is Done?</text>
-
-        <!-- Is Done = N -> Loop back to Display Maintenance -->
-        <polyline points="680,740 745,740 745,169 696,169" class="line" marker-end="url(#arr)"/>
-        <text x="690" y="733" class="lbl">N</text>
-
-        <!-- Is Done = Y -> Return to Dashboard (D) -->
-        <line x1="605" y1="772" x2="605" y2="915" class="line" marker-end="url(#arr)"/>
-        <text x="613" y="805" class="lbl">Y</text>
-        <polygon points="585,915 625,915 625,939 605,953 585,939" class="shape"/>
-        <text x="605" y="930" class="txt-b">D</text>
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#000000"/>
+          </marker>
+        </defs>
+        <!-- In_6 -->
+        <polygon points="169.0,12.0 201.0,12.0 201.0,34.3 185.0,48.0 169.0,34.3" class="shape conn-shape"/>
+        <text x="185.0" y="25.0" class="txt-b" font-size="12">6</text>
+        <!-- VehicleHealth -->
+        <rect x="80.0" y="67.0" width="210.0" height="42.0" class="shape"/>
+        <text x="185.0" y="81.3" class="txt-b">Vehicle Health Screen</text>
+        <text x="185.0" y="94.8" class="txt">(Unified Health Engine)</text>
+        <!-- VHDisplay -->
+        <polygon points="75.0,137.0 307.0,137.0 295.0,183.0 63.0,183.0" class="shape"/>
+        <text x="185.0" y="153.3" class="txt" font-size="10.5">Display Radial Health Speedometer,</text>
+        <text x="185.0" y="166.8" class="txt" font-size="10.5">Score % &amp; Status Summary</text>
+        <!-- VHActionQ -->
+        <polygon points="185.0,213.0 275.0,242.0 185.0,271.0 95.0,242.0" class="shape"/>
+        <text x="185.0" y="235.8" class="txt" font-size="10.5">Select Health</text>
+        <text x="185.0" y="248.3" class="txt" font-size="10.5">Action</text>
+        <!-- SwitchVehicle -->
+        <rect x="14.0" y="315.0" width="92.0" height="42.0" class="shape"/>
+        <text x="60.0" y="329.3" class="txt-b" font-size="9.5">Tap &quot;Switch&quot;</text>
+        <text x="60.0" y="342.8" class="txt" font-size="9.5">Active Vehicle</text>
+        <!-- Out_5 -->
+        <polygon points="44.0,394.0 76.0,394.0 76.0,416.3 60.0,430.0 44.0,416.3" class="shape conn-shape"/>
+        <text x="60.0" y="407.0" class="txt-b" font-size="12">5</text>
+        <text x="60.0" y="441.0" class="sub-lbl">My Garage</text>
+        <!-- FactorQ -->
+        <polygon points="218.0,317.0 292.0,344.0 218.0,371.0 144.0,344.0" class="shape"/>
+        <text x="218.0" y="337.8" class="txt" font-size="10">Tap Health</text>
+        <text x="218.0" y="350.3" class="txt" font-size="10">Factor?</text>
+        <!-- MaintLogs -->
+        <rect x="100.0" y="414.0" width="108.0" height="40.0" class="shape"/>
+        <text x="154.0" y="427.3" class="txt-b" font-size="10">Maintenance</text>
+        <text x="154.0" y="440.8" class="txt" font-size="10">Logs</text>
+        <!-- Out_2 -->
+        <polygon points="138.0,486.0 170.0,486.0 170.0,508.3 154.0,522.0 138.0,508.3" class="shape conn-shape"/>
+        <text x="154.0" y="499.0" class="txt-b" font-size="12">2</text>
+        <text x="154.0" y="533.0" class="sub-lbl">Maintenance</text>
+        <!-- DiagHistory -->
+        <rect x="225.0" y="414.0" width="114.0" height="40.0" class="shape"/>
+        <text x="282.0" y="427.3" class="txt-b" font-size="10">Diagnostic</text>
+        <text x="282.0" y="440.8" class="txt" font-size="10">History</text>
+        <!-- Out_7 -->
+        <polygon points="266.0,486.0 298.0,486.0 298.0,508.3 282.0,522.0 266.0,508.3" class="shape conn-shape"/>
+        <text x="282.0" y="499.0" class="txt-b" font-size="12">7</text>
+        <text x="282.0" y="533.0" class="sub-lbl">History</text>
+        <!-- Milestones -->
+        <rect x="119.0" y="572.0" width="198.0" height="44.0" class="shape"/>
+        <text x="218.0" y="587.3" class="txt-b" font-size="10.5">View Completed Actions</text>
+        <text x="218.0" y="600.8" class="txt" font-size="10.5">(Health Impact Milestones)</text>
+        <!-- VHDoneQ -->
+        <polygon points="218.0,658.0 301.0,686.0 218.0,714.0 135.0,686.0" class="shape"/>
+        <text x="218.0" y="679.8" class="txt" font-size="10.5">Done Viewing</text>
+        <text x="218.0" y="692.3" class="txt" font-size="10.5">Health?</text>
+        <!-- Out_D1 -->
+        <polygon points="202.0,756.0 234.0,756.0 234.0,778.3 218.0,792.0 202.0,778.3" class="shape conn-shape"/>
+        <text x="218.0" y="769.0" class="txt-b" font-size="12">D</text>
+        <text x="218.0" y="803.0" class="sub-lbl">Dashboard</text>
+        <!-- In_8 -->
+        <polygon points="546.0,12.0 578.0,12.0 578.0,34.3 562.0,48.0 546.0,34.3" class="shape conn-shape"/>
+        <text x="562.0" y="25.0" class="txt-b" font-size="12">8</text>
+        <!-- SmartRecs -->
+        <rect x="450.0" y="67.0" width="224.0" height="42.0" class="shape"/>
+        <text x="562.0" y="81.3" class="txt-b">Smart Recommendations</text>
+        <text x="562.0" y="94.8" class="txt">Screen (Smart Tips)</text>
+        <!-- SRDisplay -->
+        <polygon points="449.0,142.0 687.0,142.0 675.0,190.0 437.0,190.0" class="shape"/>
+        <text x="562.0" y="159.3" class="txt" font-size="10">Display Inspection Progress &amp; Tabs</text>
+        <text x="562.0" y="172.8" class="txt" font-size="10">(All / Do Now / Coming Soon / Tips)</text>
+        <!-- SRSelectQ -->
+        <polygon points="562.0,221.0 656.0,250.0 562.0,279.0 468.0,250.0" class="shape"/>
+        <text x="562.0" y="243.8" class="txt" font-size="10">Select a</text>
+        <text x="562.0" y="256.3" class="txt" font-size="10">Recommendation?</text>
+        <!-- SRActionQ -->
+        <polygon points="562.0,316.0 649.0,344.0 562.0,372.0 475.0,344.0" class="shape"/>
+        <text x="562.0" y="337.8" class="txt" font-size="10.5">Choose Tip</text>
+        <text x="562.0" y="350.3" class="txt" font-size="10.5">Action</text>
+        <!-- OpenGuide -->
+        <rect x="380.0" y="422.0" width="136.0" height="44.0" class="shape"/>
+        <text x="448.0" y="437.3" class="txt-b" font-size="10.5">Tap &quot;Inspection</text>
+        <text x="448.0" y="450.8" class="txt" font-size="10.5">Guide -&gt;&quot;</text>
+        <!-- Out_M -->
+        <polygon points="432.0,508.0 464.0,508.0 464.0,530.3 448.0,544.0 432.0,530.3" class="shape conn-shape"/>
+        <text x="448.0" y="521.0" class="txt-b" font-size="12">M</text>
+        <text x="448.0" y="555.0" class="sub-lbl">Maint. Guide</text>
+        <!-- MarkInspected -->
+        <rect x="560.0" y="422.0" width="152.0" height="44.0" class="shape"/>
+        <text x="636.0" y="437.3" class="txt-b" font-size="10">Tap &quot;Mark Inspected&quot;</text>
+        <text x="636.0" y="450.8" class="txt" font-size="10">or &quot;Inspected&quot; (Undo)</text>
+        <!-- UpdateRec -->
+        <rect x="554.0" y="500.0" width="164.0" height="44.0" class="shape"/>
+        <text x="636.0" y="515.3" class="txt-b" font-size="10">Save Maintenance Status</text>
+        <text x="636.0" y="528.8" class="txt" font-size="10">(Complete / Pending)</text>
+        <!-- RecalcHealth -->
+        <rect x="552.0" y="578.0" width="168.0" height="44.0" class="shape"/>
+        <text x="636.0" y="593.3" class="txt-b" font-size="10">Recalculate &amp; Emit</text>
+        <text x="636.0" y="606.8" class="txt" font-size="10">Updated Health Score</text>
+        <!-- SRDoneQ -->
+        <polygon points="562.0,682.0 650.0,710.0 562.0,738.0 474.0,710.0" class="shape"/>
+        <text x="562.0" y="703.8" class="txt" font-size="10.5">Done with</text>
+        <text x="562.0" y="716.3" class="txt" font-size="10.5">Smart Tips?</text>
+        <!-- Out_D2 -->
+        <polygon points="546.0,778.0 578.0,778.0 578.0,800.3 562.0,814.0 546.0,800.3" class="shape conn-shape"/>
+        <text x="562.0" y="791.0" class="txt-b" font-size="12">D</text>
+        <text x="562.0" y="825.0" class="sub-lbl">Dashboard</text>
+        <polyline points="185.0,48.0 185.0,67.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="185.0,109.0 185.0,137.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="185.0,183.0 185.0,213.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="95.0,242.0 60.0,242.0 60.0,315.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="60.0,357.0 60.0,394.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="185.0,271.0 185.0,294.0 218.0,294.0 218.0,317.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="144.0,344.0 134.0,344.0 134.0,396.0 154.0,396.0 154.0,414.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="154.0,454.0 154.0,486.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="292.0,344.0 302.0,344.0 302.0,396.0 282.0,396.0 282.0,414.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="282.0,454.0 282.0,486.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,371.0 218.0,572.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,616.0 218.0,658.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="135.0,686.0 12.0,686.0 12.0,160.0 68.0,160.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,714.0 218.0,756.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="562.0,48.0 562.0,67.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="275.0,242.0 352.0,242.0 352.0,88.0 450.0,88.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="562.0,109.0 562.0,142.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="562.0,190.0 562.0,221.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="562.0,279.0 562.0,316.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="475.0,344.0 448.0,344.0 448.0,422.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="448.0,466.0 448.0,508.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="649.0,344.0 664.0,344.0 664.0,404.0 636.0,404.0 636.0,422.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="636.0,466.0 636.0,500.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="636.0,544.0 636.0,578.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="636.0,622.0 636.0,654.0 562.0,654.0 562.0,682.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="468.0,250.0 364.0,250.0 364.0,710.0 474.0,710.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="650.0,710.0 744.0,710.0 744.0,166.0 683.0,166.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="562.0,738.0 562.0,778.0" class="line" marker-end="url(#arr)"/>
+        <text x="227.0" y="476.0" class="lbl" text-anchor="start">N</text>
+        <text x="112.0" y="677.0" class="lbl" text-anchor="middle">N</text>
+        <text x="228.0" y="730.0" class="lbl" text-anchor="start">Y</text>
+        <text x="346.0" y="232.0" class="lbl" text-anchor="end">Smart Tips</text>
+        <text x="572.0" y="294.0" class="lbl" text-anchor="start">Y</text>
+        <text x="454.0" y="335.0" class="lbl" text-anchor="middle">Guide</text>
+        <text x="670.0" y="335.0" class="lbl" text-anchor="start">Toggle</text>
+        <text x="448.0" y="241.0" class="lbl" text-anchor="middle">N</text>
+        <text x="670.0" y="701.0" class="lbl" text-anchor="middle">N</text>
+        <text x="572.0" y="752.0" class="lbl" text-anchor="start">Y</text>
       </svg>
     </div>
   </div>
 
-
   <!-- =========================================================================
-       SHEET 4: NEARBY REPAIR SHOPS SCREEN (CONNECTOR 4)
+       Figure 4.4: System Flowchart – AI Vehicle Diagnostics (Ask VehiCare / Revy)
   ========================================================================== -->
   <div class="a4-page">
     <div class="sheet-title">
-      <span>Figure 4.4: System Flowchart – Nearby Repair Shop Locator and Assistance</span>
-      <span>Part 4 of 5</span>
+      <span>Figure 4.4: System Flowchart – AI Vehicle Diagnostics (Ask VehiCare / Revy)</span>
+      <span>Part 4 of 7</span>
     </div>
     <div class="svg-wrap">
       <svg viewBox="0 0 760 1000">
-        <!-- Connector 4 Entry -->
-        <polygon points="360,15 400,15 400,41 380,55 360,41" class="shape"/>
-        <text x="380" y="32" class="txt-b">4</text>
-        <line x1="380" y1="55" x2="380" y2="85" class="line" marker-end="url(#arr)"/>
-
-        <!-- Nearby Repair Shops Screen -->
-        <rect x="280" y="85" width="200" height="40" class="shape"/>
-        <text x="380" y="99" class="txt-b">Nearby Repair Shops Screen</text>
-        <text x="380" y="113" class="txt">(Display Option 1 &amp; Option 2)</text>
-        <line x1="380" y1="125" x2="380" y2="160" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Select Assistance Option -->
-        <polygon points="380,160 475,198 380,236 285,198" class="shape"/>
-        <text x="380" y="192" class="txt">Select Assistance</text>
-        <text x="380" y="204" class="txt">Option</text>
-
-        <!-- ================= LEFT: OPTION 2 (ALREADY KNOW A REPAIR SHOP) ================= -->
-        <polyline points="285,198 130,198 130,245" class="line" marker-end="url(#arr)"/>
-        <rect x="42" y="245" width="176" height="40" class="shape"/>
-        <text x="130" y="259" class="txt-b">Option 2: User Knows</text>
-        <text x="130" y="271" class="txt">a Repair Shop</text>
-        <line x1="130" y1="285" x2="130" y2="330" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="50,330 226,330 210,372 34,372" class="shape"/>
-        <text x="130" y="345" class="txt">Advise User to Seek</text>
-        <text x="130" y="357" class="txt">Professional Help There</text>
-        <polyline points="130,372 130,840 295,840" class="line" marker-end="url(#arr)"/>
-
-        <!-- ================= RIGHT: OPTION 1 (FIND NEARBY REPAIR SHOPS) ================= -->
-        <polyline points="475,198 555,198 555,245" class="line" marker-end="url(#arr)"/>
-        <rect x="465" y="245" width="180" height="40" class="shape"/>
-        <text x="555" y="259" class="txt-b">Option 1: Find Nearby</text>
-        <text x="555" y="271" class="txt">Repair Shops</text>
-        <line x1="555" y1="285" x2="555" y2="320" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Grant Location Permission? -->
-        <polygon points="555,320 650,358 555,396 460,358" class="shape"/>
-        <text x="555" y="352" class="txt">Grant Location</text>
-        <text x="555" y="364" class="txt">Permission?</text>
-
-        <!-- Grant Location = N -> Select City Manually -->
-        <polyline points="650,358 720,358 720,445 645,445" class="line" marker-end="url(#arr)"/>
-        <text x="660" y="351" class="lbl">N</text>
-
-        <!-- Grant Location = Y -> Acquire GPS -->
-        <line x1="555" y1="396" x2="555" y2="425" class="line" marker-end="url(#arr)"/>
-        <text x="563" y="412" class="lbl">Y</text>
-
-        <rect x="465" y="425" width="180" height="40" class="shape"/>
-        <text x="555" y="439" class="txt">Find Nearby Shops by</text>
-        <text x="555" y="451" class="txt">GPS or Selected City</text>
-        <line x1="555" y1="465" x2="555" y2="495" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="472,495 654,495 638,533 456,533" class="shape"/>
-        <text x="555" y="508" class="txt">Filter by Vehicle Type</text>
-        <text x="555" y="520" class="txt">(Car, Motorcycle, Bicycle)</text>
-        <line x1="555" y1="533" x2="555" y2="565" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is There Any Repair Shops Nearby? -->
-        <polygon points="555,565 650,603 555,641 460,603" class="shape"/>
-        <text x="555" y="597" class="txt">Are There Repair</text>
-        <text x="555" y="609" class="txt">Shops Nearby?</text>
-
-        <!-- Shops Nearby = N -> Tell User No Nearby Shops Found -->
-        <line x1="460" y1="603" x2="415" y2="603" class="line" marker-end="url(#arr)"/>
-        <text x="440" y="596" class="lbl">N</text>
-        <rect x="265" y="583" width="150" height="40" class="shape"/>
-        <text x="340" y="597" class="txt">Show No Nearby</text>
-        <text x="340" y="609" class="txt">Repair Shops Found</text>
-        <line x1="340" y1="583" x2="340" y2="535" class="line" marker-end="url(#arr)"/>
-
-        <rect x="265" y="495" width="150" height="40" class="shape"/>
-        <text x="340" y="509" class="txt">Suggest Visiting Known</text>
-        <text x="340" y="521" class="txt">Shop or Changing City</text>
-        <line x1="340" y1="495" x2="340" y2="460" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="340,400 405,430 340,460 275,430" class="shape"/>
-        <text x="340" y="430" class="txt">Agree?</text>
-
-        <!-- Agree = Y -> Go to Option 2 (User Knows a Repair Shop) -->
-        <polyline points="340,400 340,265 218,265" class="line" marker-end="url(#arr)"/>
-        <text x="348" y="390" class="lbl">Y</text>
-
-        <!-- Agree = N -> Return to Nearby Repair Shops Screen (x=245 is completely clear of Option 2 x=42..218) -->
-        <polyline points="275,430 245,430 245,105 280,105" class="line" marker-end="url(#arr)"/>
-        <text x="256" y="423" class="lbl">N</text>
-
-        <!-- Shops Nearby = Y -> Display Found Nearby Repair Shops -->
-        <line x1="555" y1="641" x2="555" y2="675" class="line" marker-end="url(#arr)"/>
-        <text x="563" y="658" class="lbl">Y</text>
-
-        <polygon points="472,675 654,675 638,715 456,715" class="shape"/>
-        <text x="555" y="689" class="txt-b">Display Found Repair Shops</text>
-        <text x="555" y="701" class="txt">(Map &amp; Shop Cards)</text>
-        <line x1="555" y1="715" x2="555" y2="742" class="line" marker-end="url(#arr)"/>
-
-        <rect x="465" y="742" width="180" height="36" class="shape"/>
-        <text x="555" y="755" class="txt">View Repair Shop</text>
-        <text x="555" y="767" class="txt">Details Modal</text>
-        <!-- Enters TOP of Is User Done? so it never overlaps the N branch on the right -->
-        <polyline points="555,778 555,792 380,792 380,805" class="line" marker-end="url(#arr)"/>
-
-        <!-- Decision: Is User Done? -->
-        <polygon points="380,805 465,840 380,875 295,840" class="shape"/>
-        <text x="380" y="835" class="txt">Is User</text>
-        <text x="380" y="847" class="txt">Done?</text>
-
-        <!-- Is User Done = N -> Loop back to Display Found Repair Shops -->
-        <polyline points="465,840 700,840 700,695 646,695" class="line" marker-end="url(#arr)"/>
-        <text x="480" y="833" class="lbl">N</text>
-
-        <!-- Is User Done = Y -> Return to Dashboard (D) -->
-        <line x1="380" y1="875" x2="380" y2="915" class="line" marker-end="url(#arr)"/>
-        <text x="388" y="895" class="lbl">Y</text>
-        <polygon points="360,915 400,915 400,939 380,953 360,939" class="shape"/>
-        <text x="380" y="930" class="txt-b">D</text>
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#000000"/>
+          </marker>
+        </defs>
+        <!-- In_1 -->
+        <polygon points="364.0,8.0 396.0,8.0 396.0,30.3 380.0,44.0 364.0,30.3" class="shape conn-shape"/>
+        <text x="380.0" y="21.0" class="txt-b" font-size="12">1</text>
+        <!-- AskScreen -->
+        <rect x="273.0" y="58.0" width="214.0" height="36.0" class="shape"/>
+        <text x="380.0" y="76.0" class="txt-b">Ask VehiCare Screen (Revy AI)</text>
+        <!-- QuotaQ -->
+        <polygon points="380.0,109.0 492.0,140.0 380.0,171.0 268.0,140.0" class="shape"/>
+        <text x="380.0" y="133.8" class="txt" font-size="9.5">Within AI Quota?</text>
+        <text x="380.0" y="146.3" class="txt" font-size="9.5">(G:5 | F:20/m | P:100/m)</text>
+        <!-- QuotaModal -->
+        <rect x="526.0" y="117.0" width="188.0" height="46.0" class="shape"/>
+        <text x="620.0" y="133.3" class="txt-b" font-size="9.5">Show AI Quota Modal</text>
+        <text x="620.0" y="146.8" class="txt" font-size="9.5">(Guest: Limit | Paid: Usage)</text>
+        <!-- Out_A -->
+        <polygon points="559.0,196.0 589.0,196.0 589.0,215.8 574.0,228.0 559.0,215.8" class="shape conn-shape"/>
+        <text x="574.0" y="207.5" class="txt-b" font-size="12">A</text>
+        <text x="574.0" y="239.0" class="sub-lbl">Guest Auth</text>
+        <!-- Out_9 -->
+        <polygon points="651.0,196.0 681.0,196.0 681.0,215.8 666.0,228.0 651.0,215.8" class="shape conn-shape"/>
+        <text x="666.0" y="207.5" class="txt-b" font-size="12">9</text>
+        <text x="666.0" y="239.0" class="sub-lbl">Manage Plan</text>
+        <!-- RevyPromptBar -->
+        <rect x="257.0" y="193.0" width="246.0" height="42.0" class="shape"/>
+        <text x="380.0" y="207.3" class="txt-b" font-size="10">Revy Prompt Bar (Select Depth:</text>
+        <text x="380.0" y="220.8" class="txt" font-size="10">Quick / Balanced / Deep or /Cmd)</text>
+        <!-- InText -->
+        <polygon points="63.0,271.0 197.0,271.0 187.0,311.0 53.0,311.0" class="shape"/>
+        <text x="125.0" y="284.3" class="txt" font-size="10">Text Input</text>
+        <text x="125.0" y="297.8" class="txt" font-size="10">(Symptoms / Q&amp;A)</text>
+        <!-- InPhoto -->
+        <polygon points="233.0,271.0 367.0,271.0 357.0,311.0 223.0,311.0" class="shape"/>
+        <text x="295.0" y="284.3" class="txt" font-size="10">Photo Input</text>
+        <text x="295.0" y="297.8" class="txt" font-size="10">(Cam / Gallery)</text>
+        <!-- InSound -->
+        <polygon points="403.0,271.0 537.0,271.0 527.0,311.0 393.0,311.0" class="shape"/>
+        <text x="465.0" y="284.3" class="txt" font-size="10">Sound Input</text>
+        <text x="465.0" y="297.8" class="txt" font-size="10">(Mic Recorder)</text>
+        <!-- InVideo -->
+        <polygon points="573.0,271.0 707.0,271.0 697.0,311.0 563.0,311.0" class="shape"/>
+        <text x="635.0" y="284.3" class="txt" font-size="10">Video Input</text>
+        <text x="635.0" y="297.8" class="txt" font-size="10">(Tier Limits)</text>
+        <!-- AIGate -->
+        <rect x="255.0" y="346.0" width="250.0" height="40.0" class="shape"/>
+        <text x="380.0" y="359.3" class="txt-b" font-size="10">AI Relevance Gate (EN/FIL/Taglish)</text>
+        <text x="380.0" y="372.8" class="txt" font-size="10">&amp; Vehicle Sound Validation Gate</text>
+        <!-- GateValidQ -->
+        <polygon points="380.0,407.0 473.0,434.0 380.0,461.0 287.0,434.0" class="shape"/>
+        <text x="380.0" y="427.8" class="txt" font-size="10">Relevant &amp;</text>
+        <text x="380.0" y="440.3" class="txt" font-size="10">Valid Media?</text>
+        <!-- RefuseMsg -->
+        <rect x="47.0" y="412.0" width="178.0" height="44.0" class="shape"/>
+        <text x="136.0" y="427.3" class="txt-b" font-size="10">Refuse Off-Topic / Invalid</text>
+        <text x="136.0" y="440.8" class="txt" font-size="10">Sound &amp; Offer Recovery</text>
+        <!-- IntentQ -->
+        <polygon points="380.0,480.0 480.0,508.0 380.0,536.0 280.0,508.0" class="shape"/>
+        <text x="380.0" y="501.8" class="txt" font-size="10.5">AI Intent &amp;</text>
+        <text x="380.0" y="514.3" class="txt" font-size="10.5">Context Branch</text>
+        <!-- VehMismatch -->
+        <rect x="27.0" y="582.0" width="134.0" height="48.0" class="shape"/>
+        <text x="94.0" y="599.3" class="txt-b" font-size="10">Vehicle Mismatch</text>
+        <text x="94.0" y="612.8" class="txt" font-size="10">/ Switch Prompt</text>
+        <!-- Out_5 -->
+        <polygon points="79.0,670.0 109.0,670.0 109.0,689.8 94.0,702.0 79.0,689.8" class="shape conn-shape"/>
+        <text x="94.0" y="681.5" class="txt-b" font-size="12">5</text>
+        <text x="94.0" y="713.0" class="sub-lbl">Switch Veh.</text>
+        <!-- ActionCard -->
+        <rect x="187.0" y="582.0" width="154.0" height="48.0" class="shape"/>
+        <text x="264.0" y="599.3" class="txt-b" font-size="10">AI Action Proposal</text>
+        <text x="264.0" y="612.8" class="txt" font-size="10">(Confirm / Cancel Card)</text>
+        <!-- ExecAction -->
+        <rect x="187.0" y="660.0" width="154.0" height="44.0" class="shape"/>
+        <text x="264.0" y="675.3" class="txt-b" font-size="10">Execute AI Action</text>
+        <text x="264.0" y="688.8" class="txt" font-size="10">(Vehicle / Maintenance)</text>
+        <!-- Out_2 -->
+        <polygon points="249.0,740.0 279.0,740.0 279.0,759.8 264.0,772.0 249.0,759.8" class="shape conn-shape"/>
+        <text x="264.0" y="751.5" class="txt-b" font-size="12">2</text>
+        <text x="264.0" y="783.0" class="sub-lbl">View Maint.</text>
+        <!-- ClarifyBox -->
+        <rect x="592.0" y="582.0" width="144.0" height="48.0" class="shape"/>
+        <text x="664.0" y="599.3" class="txt-b" font-size="10">AI Clarification Chips</text>
+        <text x="664.0" y="612.8" class="txt" font-size="10">or General Auto Q&amp;A</text>
+        <!-- ClarifyInput -->
+        <polygon points="602.0,662.0 736.0,662.0 726.0,706.0 592.0,706.0" class="shape"/>
+        <text x="664.0" y="677.3" class="txt" font-size="10">Tap Quick-Reply</text>
+        <text x="664.0" y="690.8" class="txt" font-size="10">or Input Answer</text>
+        <!-- SafetyEngine -->
+        <rect x="374.0" y="582.0" width="184.0" height="48.0" class="shape"/>
+        <text x="466.0" y="599.3" class="txt-b" font-size="10">Apply Safety Rules &amp;</text>
+        <text x="466.0" y="612.8" class="txt" font-size="10">Auto-Log Maint. Tasks</text>
+        <!-- DiagResultModal -->
+        <polygon points="372.0,660.0 570.0,660.0 560.0,708.0 362.0,708.0" class="shape"/>
+        <text x="466.0" y="677.3" class="txt" font-size="9.5">Show Summary &amp; Result Modal</text>
+        <text x="466.0" y="690.8" class="txt" font-size="9.5">(Confidence, Causes, Cost, Guide)</text>
+        <!-- SevereQ -->
+        <polygon points="466.0,735.0 550.0,762.0 466.0,789.0 382.0,762.0" class="shape"/>
+        <text x="466.0" y="755.8" class="txt" font-size="10">High / Critical</text>
+        <text x="466.0" y="768.3" class="txt" font-size="10">Severity?</text>
+        <!-- ProfHelp -->
+        <rect x="580.0" y="803.0" width="152.0" height="46.0" class="shape"/>
+        <text x="656.0" y="819.3" class="txt-b" font-size="10">Suggest Prof. Help</text>
+        <text x="656.0" y="832.8" class="txt" font-size="10">(Nearby / Trusted Shop)</text>
+        <!-- Out_4 -->
+        <polygon points="640.0,885.0 672.0,885.0 672.0,906.1 656.0,919.0 640.0,906.1" class="shape conn-shape"/>
+        <text x="656.0" y="897.2" class="txt-b" font-size="12">4</text>
+        <text x="656.0" y="930.0" class="sub-lbl">Repair Shops</text>
+        <!-- DIYSteps -->
+        <rect x="379.0" y="810.0" width="174.0" height="40.0" class="shape"/>
+        <text x="466.0" y="823.3" class="txt-b" font-size="10">Show Safe DIY Checks</text>
+        <text x="466.0" y="836.8" class="txt" font-size="10">&amp; Follow-Up Chips</text>
+        <!-- AskMoreQ -->
+        <polygon points="466.0,873.0 549.0,898.0 466.0,923.0 383.0,898.0" class="shape"/>
+        <text x="466.0" y="891.8" class="txt" font-size="10">Ask More or</text>
+        <text x="466.0" y="904.3" class="txt" font-size="10">New Chat?</text>
+        <!-- Out_D -->
+        <polygon points="450.0,950.0 482.0,950.0 482.0,969.8 466.0,982.0 450.0,969.8" class="shape conn-shape"/>
+        <text x="466.0" y="961.5" class="txt-b" font-size="12">D</text>
+        <polyline points="380.0,44.0 380.0,58.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,94.0 380.0,109.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="492.0,140.0 526.0,140.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="620.0,163.0 620.0,178.0" class="line"/>
+        <polyline points="574.0,178.0 666.0,178.0" class="line"/>
+        <polyline points="574.0,178.0 574.0,196.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="666.0,178.0 666.0,196.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,171.0 380.0,193.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,235.0 380.0,252.0" class="line"/>
+        <polyline points="125.0,252.0 635.0,252.0" class="line"/>
+        <polyline points="125.0,330.0 635.0,330.0" class="line"/>
+        <polyline points="125.0,252.0 125.0,271.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="125.0,311.0 125.0,330.0" class="line"/>
+        <polyline points="295.0,252.0 295.0,271.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="295.0,311.0 295.0,330.0" class="line"/>
+        <polyline points="465.0,252.0 465.0,271.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="465.0,311.0 465.0,330.0" class="line"/>
+        <polyline points="635.0,252.0 635.0,271.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="635.0,311.0 635.0,330.0" class="line"/>
+        <polyline points="380.0,330.0 380.0,346.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,386.0 380.0,407.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="287.0,434.0 225.0,434.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="47.0,434.0 16.0,434.0 16.0,214.0 257.0,214.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,461.0 380.0,480.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,536.0 380.0,552.0" class="line"/>
+        <polyline points="94.0,552.0 664.0,552.0" class="line"/>
+        <polyline points="94.0,552.0 94.0,582.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="94.0,630.0 94.0,670.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="264.0,552.0 264.0,582.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="264.0,630.0 264.0,660.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="264.0,704.0 264.0,740.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="664.0,552.0 664.0,582.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="664.0,630.0 664.0,662.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="733.0,684.0 748.0,684.0 748.0,366.0 505.0,366.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="466.0,552.0 466.0,582.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="466.0,630.0 466.0,660.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="466.0,708.0 466.0,735.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="550.0,762.0 656.0,762.0 656.0,803.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="656.0,849.0 656.0,885.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="466.0,789.0 466.0,810.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="466.0,850.0 466.0,873.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="383.0,898.0 16.0,898.0 16.0,434.0" class="line"/>
+        <polyline points="466.0,923.0 466.0,950.0" class="line" marker-end="url(#arr)"/>
+        <text x="508.0" y="131.0" class="lbl" text-anchor="middle">N</text>
+        <text x="390.0" y="180.0" class="lbl" text-anchor="start">Y</text>
+        <text x="256.0" y="425.0" class="lbl" text-anchor="middle">N</text>
+        <text x="390.0" y="470.0" class="lbl" text-anchor="start">Y</text>
+        <text x="94.0" y="544.0" class="lbl" text-anchor="middle">Mismatch</text>
+        <text x="264.0" y="544.0" class="lbl" text-anchor="middle">Action</text>
+        <text x="664.0" y="544.0" class="lbl" text-anchor="middle">Clarify / Q&amp;A</text>
+        <text x="466.0" y="544.0" class="lbl" text-anchor="middle">Diagnosis</text>
+        <text x="596.0" y="753.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="476.0" y="798.0" class="lbl" text-anchor="start">N</text>
+        <text x="352.0" y="889.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="476.0" y="934.0" class="lbl" text-anchor="start">N</text>
       </svg>
     </div>
   </div>
 
-
   <!-- =========================================================================
-       SHEET 5: SIDEBAR MENU, ACCOUNT, MANAGE PLAN, SETTINGS & LOGOUT (3 & 9)
+       Figure 4.5: System Flowchart – Maintenance Tracking & Interactive AI Step Guide
   ========================================================================== -->
   <div class="a4-page">
     <div class="sheet-title">
-      <span>Figure 4.5: System Flowchart – Account Management, Subscription, and System Settings</span>
-      <span>Part 5 of 5</span>
+      <span>Figure 4.5: System Flowchart – Maintenance Tracking &amp; Interactive AI Step Guide</span>
+      <span>Part 5 of 7</span>
     </div>
     <div class="svg-wrap">
       <svg viewBox="0 0 760 1000">
-        <!-- Connector 3 Entry -->
-        <polygon points="35,15 75,15 75,41 55,55 35,41" class="shape"/>
-        <text x="55" y="32" class="txt-b">3</text>
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#000000"/>
+          </marker>
+        </defs>
+        <!-- In_2 -->
+        <polygon points="170.0,10.0 202.0,10.0 202.0,32.3 186.0,46.0 170.0,32.3" class="shape conn-shape"/>
+        <text x="186.0" y="23.0" class="txt-b" font-size="12">2</text>
+        <!-- MaintScreen -->
+        <rect x="79.0" y="63.0" width="214.0" height="42.0" class="shape"/>
+        <text x="186.0" y="77.3" class="txt-b" font-size="10.5">Maintenance Screen</text>
+        <text x="186.0" y="90.8" class="txt" font-size="10.5">(Due Soon, Urgent, Completed)</text>
+        <!-- MaintDisplay -->
+        <polygon points="80.0,130.0 304.0,130.0 292.0,174.0 68.0,174.0" class="shape"/>
+        <text x="186.0" y="145.3" class="txt" font-size="10.5">Display Priority Follow-Up,</text>
+        <text x="186.0" y="158.8" class="txt" font-size="10.5">Categories &amp; Action Queue</text>
+        <!-- MaintActQ -->
+        <polygon points="186.0,199.0 278.0,228.0 186.0,257.0 94.0,228.0" class="shape"/>
+        <text x="186.0" y="221.8" class="txt" font-size="10">Select Maintenance</text>
+        <text x="186.0" y="234.3" class="txt" font-size="10">Action</text>
+        <!-- MaintShortcuts -->
+        <rect x="22.0" y="292.0" width="108.0" height="48.0" class="shape"/>
+        <text x="76.0" y="309.3" class="txt-b" font-size="9.5">Priority Ask Revy,</text>
+        <text x="76.0" y="322.8" class="txt" font-size="9.5">Logs or All Tips</text>
+        <!-- Out_1 -->
+        <polygon points="23.0,377.0 49.0,377.0 49.0,395.6 36.0,407.0 23.0,395.6" class="shape conn-shape"/>
+        <text x="36.0" y="387.8" class="txt-b" font-size="11">1</text>
+        <text x="36.0" y="418.0" class="sub-lbl">Revy</text>
+        <!-- Out_7 -->
+        <polygon points="63.0,377.0 89.0,377.0 89.0,395.6 76.0,407.0 63.0,395.6" class="shape conn-shape"/>
+        <text x="76.0" y="387.8" class="txt-b" font-size="11">7</text>
+        <text x="76.0" y="418.0" class="sub-lbl">Logs</text>
+        <!-- Out_8 -->
+        <polygon points="103.0,377.0 129.0,377.0 129.0,395.6 116.0,407.0 103.0,395.6" class="shape conn-shape"/>
+        <text x="116.0" y="387.8" class="txt-b" font-size="11">8</text>
+        <text x="116.0" y="418.0" class="sub-lbl">Tips</text>
+        <!-- MaintCategory -->
+        <rect x="149.0" y="298.0" width="166.0" height="48.0" class="shape"/>
+        <text x="232.0" y="315.3" class="txt-b" font-size="10">Maintenance Category</text>
+        <text x="232.0" y="328.8" class="txt" font-size="10">(Open &amp; Completed / Undo)</text>
+        <!-- CatActionQ -->
+        <polygon points="232.0,384.0 314.0,412.0 232.0,440.0 150.0,412.0" class="shape"/>
+        <text x="232.0" y="405.8" class="txt" font-size="10">Open Step Guide</text>
+        <text x="232.0" y="418.3" class="txt" font-size="10">or Mark Done?</text>
+        <!-- LogMaint -->
+        <rect x="145.0" y="479.0" width="174.0" height="46.0" class="shape"/>
+        <text x="232.0" y="495.3" class="txt-b" font-size="10">Log Completion / Undo</text>
+        <text x="232.0" y="508.8" class="txt" font-size="10">&amp; Update Vehicle Health</text>
+        <!-- MaintRecModal -->
+        <rect x="26.0" y="476.0" width="108.0" height="52.0" class="shape"/>
+        <text x="80.0" y="489.5" class="txt-b" font-size="9.5">Maintenance</text>
+        <text x="80.0" y="502.0" class="txt" font-size="9.5">Record Modal</text>
+        <text x="80.0" y="514.5" class="txt" font-size="9.5">(From AI Action)</text>
+        <!-- MaintDoneQ -->
+        <polygon points="232.0,567.0 313.0,594.0 232.0,621.0 151.0,594.0" class="shape"/>
+        <text x="232.0" y="587.8" class="txt" font-size="10.5">Done with</text>
+        <text x="232.0" y="600.3" class="txt" font-size="10.5">Maintenance?</text>
+        <!-- Out_D1 -->
+        <polygon points="216.0,664.0 248.0,664.0 248.0,686.3 232.0,700.0 216.0,686.3" class="shape conn-shape"/>
+        <text x="232.0" y="677.0" class="txt-b" font-size="12">D</text>
+        <text x="232.0" y="711.0" class="sub-lbl">Dashboard</text>
+        <!-- In_M -->
+        <polygon points="478.0,10.0 510.0,10.0 510.0,32.3 494.0,46.0 478.0,32.3" class="shape conn-shape"/>
+        <text x="494.0" y="23.0" class="txt-b" font-size="12">M</text>
+        <!-- MaintGuide -->
+        <rect x="394.0" y="66.0" width="200.0" height="44.0" class="shape"/>
+        <text x="494.0" y="81.3" class="txt-b" font-size="10.5">Maintenance Guide Screen</text>
+        <text x="494.0" y="94.8" class="txt" font-size="10.5">(Tools, Safety &amp; Step X of N)</text>
+        <!-- StepDisplay -->
+        <polygon points="400.0,139.0 598.0,139.0 588.0,185.0 390.0,185.0" class="shape"/>
+        <text x="494.0" y="155.3" class="txt" font-size="10">Display Step X Instructions,</text>
+        <text x="494.0" y="168.8" class="txt" font-size="10">Verify Check &amp; Caution</text>
+        <!-- StepClarQ -->
+        <polygon points="494.0,219.0 583.0,248.0 494.0,277.0 405.0,248.0" class="shape"/>
+        <text x="494.0" y="241.8" class="txt-b" font-size="10.5">Ask Revy About</text>
+        <text x="494.0" y="254.3" class="txt-b" font-size="10.5">Step X?</text>
+        <!-- StepQInput -->
+        <polygon points="616.0,226.0 742.0,226.0 732.0,270.0 606.0,270.0" class="shape"/>
+        <text x="674.0" y="241.3" class="txt" font-size="10">Input Question</text>
+        <text x="674.0" y="254.8" class="txt" font-size="10">on Step X</text>
+        <!-- StepRelQ -->
+        <polygon points="674.0,301.0 748.0,330.0 674.0,359.0 600.0,330.0" class="shape"/>
+        <text x="674.0" y="323.8" class="txt" font-size="9.5">Step-Relevant</text>
+        <text x="674.0" y="336.3" class="txt" font-size="9.5">&amp; Quota OK?</text>
+        <!-- SendStepCtx -->
+        <rect x="602.0" y="389.0" width="144.0" height="46.0" class="shape"/>
+        <text x="674.0" y="405.3" class="txt-b" font-size="10">Send step_context</text>
+        <text x="674.0" y="418.8" class="txt" font-size="10">to Revy AI Service</text>
+        <!-- ShowStepAns -->
+        <polygon points="612.0,468.0 746.0,468.0 736.0,512.0 602.0,512.0" class="shape"/>
+        <text x="674.0" y="483.3" class="txt" font-size="10">Display Inline AI</text>
+        <text x="674.0" y="496.8" class="txt" font-size="10">Answer for Step X</text>
+        <!-- CheckStep -->
+        <rect x="407.0" y="323.0" width="174.0" height="42.0" class="shape"/>
+        <text x="494.0" y="337.3" class="txt-b" font-size="10.5">Check &quot;Mark Step X</text>
+        <text x="494.0" y="350.8" class="txt" font-size="10.5">Complete&quot;</text>
+        <!-- MoreStepsQ -->
+        <polygon points="494.0,406.0 578.0,434.0 494.0,462.0 410.0,434.0" class="shape"/>
+        <text x="494.0" y="427.8" class="txt" font-size="10.5">More Steps</text>
+        <text x="494.0" y="440.3" class="txt" font-size="10.5">Remaining?</text>
+        <!-- FinalVerify -->
+        <rect x="406.0" y="506.0" width="176.0" height="40.0" class="shape"/>
+        <text x="494.0" y="526.0" class="txt-b" font-size="10.5">Final Verification Check</text>
+        <!-- ResolvedQ -->
+        <polygon points="494.0,586.0 589.0,616.0 494.0,646.0 399.0,616.0" class="shape"/>
+        <text x="494.0" y="609.8" class="txt-b" font-size="9.5">Is Component</text>
+        <text x="494.0" y="622.3" class="txt-b" font-size="9.5">Operating Normally?</text>
+        <!-- LogGuideDone -->
+        <rect x="402.0" y="687.0" width="184.0" height="46.0" class="shape"/>
+        <text x="494.0" y="703.3" class="txt-b" font-size="10">Log Maintenance Done</text>
+        <text x="494.0" y="716.8" class="txt" font-size="10">&amp; Update Vehicle Health</text>
+        <!-- VerifiedBanner -->
+        <rect x="402.0" y="770.0" width="184.0" height="40.0" class="shape"/>
+        <text x="494.0" y="783.3" class="txt-b" font-size="10.5">Show &quot;Verified &amp;</text>
+        <text x="494.0" y="796.8" class="txt" font-size="10.5">Completed!&quot;</text>
+        <!-- Out_D2 -->
+        <polygon points="478.0,854.0 510.0,854.0 510.0,876.3 494.0,890.0 478.0,876.3" class="shape conn-shape"/>
+        <text x="494.0" y="867.0" class="txt-b" font-size="12">D</text>
+        <text x="494.0" y="901.0" class="sub-lbl">Dashboard</text>
+        <!-- ShopRec -->
+        <rect x="600.0" y="684.0" width="148.0" height="52.0" class="shape"/>
+        <text x="674.0" y="697.5" class="txt-b" font-size="9.5">Recommend Shop</text>
+        <text x="674.0" y="710.0" class="txt" font-size="9.5">Inspection (+ Opt.</text>
+        <text x="674.0" y="722.5" class="txt" font-size="9.5">Log Open Issue)</text>
+        <!-- Out_4 -->
+        <polygon points="658.0,786.0 690.0,786.0 690.0,808.3 674.0,822.0 658.0,808.3" class="shape conn-shape"/>
+        <text x="674.0" y="799.0" class="txt-b" font-size="12">4</text>
+        <text x="674.0" y="833.0" class="sub-lbl">Repair Shops</text>
+        <polyline points="186.0,46.0 186.0,63.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="186.0,105.0 186.0,130.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="186.0,174.0 186.0,199.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="94.0,228.0 76.0,228.0 76.0,292.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="76.0,340.0 76.0,356.0" class="line"/>
+        <polyline points="36.0,356.0 116.0,356.0" class="line"/>
+        <polyline points="36.0,356.0 36.0,377.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="76.0,356.0 76.0,377.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="116.0,356.0 116.0,377.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="186.0,257.0 186.0,276.0 232.0,276.0 232.0,298.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="232.0,346.0 232.0,384.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="232.0,440.0 232.0,479.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="134.0,502.0 145.0,502.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="232.0,525.0 232.0,567.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="151.0,594.0 12.0,594.0 12.0,152.0 73.0,152.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="232.0,621.0 232.0,664.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,46.0 494.0,66.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="314.0,412.0 352.0,412.0 352.0,88.0 394.0,88.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,110.0 494.0,139.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,185.0 494.0,219.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="583.0,248.0 610.0,248.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="674.0,270.0 674.0,301.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="748.0,330.0 752.0,330.0 752.0,248.0 739.0,248.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="674.0,359.0 674.0,389.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="674.0,435.0 674.0,468.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,277.0 494.0,323.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="606.0,490.0 592.0,490.0 592.0,344.0 581.0,344.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,365.0 494.0,406.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="410.0,434.0 376.0,434.0 376.0,162.0 394.0,162.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,462.0 494.0,506.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,546.0 494.0,586.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,646.0 494.0,687.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,733.0 494.0,770.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="494.0,810.0 494.0,854.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="589.0,616.0 674.0,616.0 674.0,684.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="674.0,736.0 674.0,786.0" class="line" marker-end="url(#arr)"/>
+        <text x="90.0" y="219.0" class="lbl" text-anchor="end">Shortcut</text>
+        <text x="236.0" y="269.0" class="lbl" text-anchor="middle">Category / Task</text>
+        <text x="242.0" y="456.0" class="lbl" text-anchor="start">Mark Done</text>
+        <text x="126.0" y="585.0" class="lbl" text-anchor="middle">N</text>
+        <text x="242.0" y="638.0" class="lbl" text-anchor="start">Y</text>
+        <text x="348.0" y="402.0" class="lbl" text-anchor="end">Guide</text>
+        <text x="594.0" y="239.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="734.0" y="290.0" class="lbl" text-anchor="end">N</text>
+        <text x="684.0" y="372.0" class="lbl" text-anchor="start">Y</text>
+        <text x="504.0" y="296.0" class="lbl" text-anchor="start">N</text>
+        <text x="394.0" y="425.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="504.0" y="480.0" class="lbl" text-anchor="start">N</text>
+        <text x="504.0" y="662.0" class="lbl" text-anchor="start">Y (Resolved)</text>
+        <text x="630.0" y="607.0" class="lbl" text-anchor="middle">N (Persists)</text>
+      </svg>
+    </div>
+  </div>
 
-        <!-- Main Vertical Sidebar Spine at x=55 -->
-        <line x1="55" y1="55" x2="55" y2="915" class="line"/>
+  <!-- =========================================================================
+       Figure 4.6: System Flowchart – Accounts, Subscriptions, Settings & Account Deletion
+  ========================================================================== -->
+  <div class="a4-page">
+    <div class="sheet-title">
+      <span>Figure 4.6: System Flowchart – Accounts, Subscriptions, Settings &amp; Account Deletion</span>
+      <span>Part 6 of 7</span>
+    </div>
+    <div class="svg-wrap">
+      <svg viewBox="0 0 760 1000">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#000000"/>
+          </marker>
+        </defs>
+        <!-- In_3 -->
+        <polygon points="18.0,10.0 50.0,10.0 50.0,32.3 34.0,46.0 18.0,32.3" class="shape conn-shape"/>
+        <text x="34.0" y="23.0" class="txt-b" font-size="12">3</text>
+        <!-- SidebarHead -->
+        <rect x="66.0" y="59.0" width="152.0" height="42.0" class="shape"/>
+        <text x="142.0" y="73.3" class="txt-b" font-size="10">Sidebar Profile Row</text>
+        <text x="142.0" y="86.8" class="txt" font-size="10">(Avatar, Plan / Guest)</text>
+        <!-- SidebarShort -->
+        <rect x="245.0" y="59.0" width="142.0" height="42.0" class="shape"/>
+        <text x="316.0" y="73.3" class="txt-b" font-size="10">Sidebar Shortcuts</text>
+        <text x="316.0" y="86.8" class="txt" font-size="10">(Direct Module Jump)</text>
+        <!-- SC_5 -->
+        <polygon points="425.0,68.0 455.0,68.0 455.0,87.8 440.0,100.0 425.0,87.8" class="shape conn-shape"/>
+        <text x="440.0" y="79.5" class="txt-b" font-size="11">5</text>
+        <text x="440.0" y="111.0" class="sub-lbl">Garage</text>
+        <!-- SC_1 -->
+        <polygon points="487.0,68.0 517.0,68.0 517.0,87.8 502.0,100.0 487.0,87.8" class="shape conn-shape"/>
+        <text x="502.0" y="79.5" class="txt-b" font-size="11">1</text>
+        <text x="502.0" y="111.0" class="sub-lbl">Revy</text>
+        <!-- SC_2 -->
+        <polygon points="549.0,68.0 579.0,68.0 579.0,87.8 564.0,100.0 549.0,87.8" class="shape conn-shape"/>
+        <text x="564.0" y="79.5" class="txt-b" font-size="11">2</text>
+        <text x="564.0" y="111.0" class="sub-lbl">Maint.</text>
+        <!-- SC_8 -->
+        <polygon points="611.0,68.0 641.0,68.0 641.0,87.8 626.0,100.0 611.0,87.8" class="shape conn-shape"/>
+        <text x="626.0" y="79.5" class="txt-b" font-size="11">8</text>
+        <text x="626.0" y="111.0" class="sub-lbl">Tips</text>
+        <!-- SC_4 -->
+        <polygon points="673.0,68.0 703.0,68.0 703.0,87.8 688.0,100.0 673.0,87.8" class="shape conn-shape"/>
+        <text x="688.0" y="79.5" class="txt-b" font-size="11">4</text>
+        <text x="688.0" y="111.0" class="sub-lbl">Shops</text>
+        <!-- NotifScreen -->
+        <rect x="66.0" y="136.0" width="152.0" height="44.0" class="shape"/>
+        <text x="142.0" y="151.3" class="txt-b" font-size="10">Notifications Screen</text>
+        <text x="142.0" y="164.8" class="txt" font-size="10">(Alerts Bottom Dock)</text>
+        <!-- NotifDisp -->
+        <polygon points="255.0,136.0 439.0,136.0 429.0,180.0 245.0,180.0" class="shape"/>
+        <text x="342.0" y="151.3" class="txt" font-size="10">Filter Alerts, Real-Time</text>
+        <text x="342.0" y="164.8" class="txt" font-size="10">Updates &amp; Tap Deep-Link</text>
+        <!-- NotifPrefs -->
+        <rect x="473.0" y="136.0" width="214.0" height="44.0" class="shape"/>
+        <text x="580.0" y="151.3" class="txt-b" font-size="10">Notification Preferences</text>
+        <text x="580.0" y="164.8" class="txt" font-size="10">(Quiet Hours &amp; Critical Lock)</text>
+        <!-- In_7 -->
+        <polygon points="129.0,192.0 155.0,192.0 155.0,209.4 142.0,220.0 129.0,209.4" class="shape conn-shape"/>
+        <text x="142.0" y="202.1" class="txt-b" font-size="10.5">7</text>
+        <!-- HistScreen -->
+        <rect x="66.0" y="232.0" width="152.0" height="44.0" class="shape"/>
+        <text x="142.0" y="247.3" class="txt-b" font-size="10">History &amp; Activity</text>
+        <text x="142.0" y="260.8" class="txt" font-size="10">Screens</text>
+        <!-- HistDisp -->
+        <polygon points="254.0,232.0 428.0,232.0 418.0,276.0 244.0,276.0" class="shape"/>
+        <text x="336.0" y="247.3" class="txt" font-size="10">Search, Sort &amp; Filter</text>
+        <text x="336.0" y="260.8" class="txt" font-size="10">(Diag/Chat/Maint/Repair)</text>
+        <!-- ResumeChatQ -->
+        <polygon points="516.0,228.0 582.0,254.0 516.0,280.0 450.0,254.0" class="shape"/>
+        <text x="516.0" y="247.8" class="txt" font-size="9.5">Resume</text>
+        <text x="516.0" y="260.3" class="txt" font-size="9.5">Revy Chat?</text>
+        <!-- Out_1_Hist -->
+        <polygon points="651.0,198.0 677.0,198.0 677.0,215.4 664.0,226.0 651.0,215.4" class="shape conn-shape"/>
+        <text x="664.0" y="208.1" class="txt-b" font-size="10.5">1</text>
+        <!-- HistDetail -->
+        <rect x="601.0" y="234.0" width="122.0" height="40.0" class="shape"/>
+        <text x="662.0" y="247.3" class="txt-b" font-size="10">View History</text>
+        <text x="662.0" y="260.8" class="txt" font-size="10">Detail Sheet</text>
+        <!-- ProfScreen -->
+        <rect x="66.0" y="320.0" width="152.0" height="44.0" class="shape"/>
+        <text x="142.0" y="335.3" class="txt-b" font-size="10">Profile &amp; Personal</text>
+        <text x="142.0" y="348.8" class="txt" font-size="10">Info Screens</text>
+        <!-- ProfEdit -->
+        <polygon points="255.0,319.0 439.0,319.0 429.0,365.0 245.0,365.0" class="shape"/>
+        <text x="342.0" y="335.3" class="txt" font-size="10">Edit Name, PH Phone,</text>
+        <text x="342.0" y="348.8" class="txt" font-size="10">Avatar (8 Chars/Upload)</text>
+        <!-- ProfPrefs -->
+        <rect x="473.0" y="319.0" width="214.0" height="46.0" class="shape"/>
+        <text x="580.0" y="335.3" class="txt-b" font-size="9.5">Password/Google PW, Dark/Light</text>
+        <text x="580.0" y="348.8" class="txt" font-size="9.5">&amp; Language (EN / FIL / Taglish)</text>
+        <!-- In_9 -->
+        <polygon points="129.0,378.0 155.0,378.0 155.0,395.4 142.0,406.0 129.0,395.4" class="shape conn-shape"/>
+        <text x="142.0" y="388.1" class="txt-b" font-size="10.5">9</text>
+        <!-- PlanScreen -->
+        <rect x="66.0" y="418.0" width="152.0" height="44.0" class="shape"/>
+        <text x="142.0" y="433.3" class="txt-b" font-size="10">Manage Plan Screen</text>
+        <text x="142.0" y="446.8" class="txt" font-size="10">(Free / Prem Mo &amp; Yr)</text>
+        <!-- PayModal -->
+        <polygon points="254.0,417.0 428.0,417.0 418.0,463.0 244.0,463.0" class="shape"/>
+        <text x="336.0" y="433.3" class="txt" font-size="10">Payment Modal (Card</text>
+        <text x="336.0" y="446.8" class="txt" font-size="10">or GCash QR + Ref No.)</text>
+        <!-- PayState -->
+        <rect x="455.0" y="417.0" width="134.0" height="46.0" class="shape"/>
+        <text x="522.0" y="433.3" class="txt-b" font-size="9.5">Admin Review State</text>
+        <text x="522.0" y="446.8" class="txt" font-size="9.5">(Pending/Appr/Ref)</text>
+        <!-- ThermalRec -->
+        <rect x="607.0" y="417.0" width="118.0" height="46.0" class="shape"/>
+        <text x="666.0" y="433.3" class="txt-b" font-size="9.5">Thermal Receipt</text>
+        <text x="666.0" y="446.8" class="txt" font-size="9.5">(Save / Share)</text>
+        <!-- SetHelp -->
+        <rect x="66.0" y="507.0" width="152.0" height="46.0" class="shape"/>
+        <text x="142.0" y="523.3" class="txt-b" font-size="10">Settings &amp; Help</text>
+        <text x="142.0" y="536.8" class="txt" font-size="10">Support Screens</text>
+        <!-- SetOpts -->
+        <polygon points="255.0,507.0 439.0,507.0 429.0,553.0 245.0,553.0" class="shape"/>
+        <text x="342.0" y="523.3" class="txt" font-size="10">Local Toggles, About,</text>
+        <text x="342.0" y="536.8" class="txt" font-size="10">Terms &amp; Privacy Policy</text>
+        <!-- HelpTools -->
+        <rect x="473.0" y="507.0" width="214.0" height="46.0" class="shape"/>
+        <text x="580.0" y="523.3" class="txt-b" font-size="9.5">13 Help Articles, FAQs,</text>
+        <text x="580.0" y="536.8" class="txt" font-size="9.5">Feedback (Stars) &amp; Report Bug</text>
+        <!-- DeleteEntry -->
+        <rect x="66.0" y="612.0" width="152.0" height="48.0" class="shape"/>
+        <text x="142.0" y="629.3" class="txt-b" font-size="10">Tap &quot;Delete Account&quot;</text>
+        <text x="142.0" y="642.8" class="txt" font-size="10">(Settings / Pers. Info)</text>
+        <!-- DeleteModal -->
+        <rect x="244.0" y="612.0" width="144.0" height="48.0" class="shape"/>
+        <text x="316.0" y="629.3" class="txt-b" font-size="10">Delete Account Modal</text>
+        <text x="316.0" y="642.8" class="txt" font-size="10">(Erasure Warning)</text>
+        <!-- AuthProvQ -->
+        <polygon points="476.0,608.0 540.0,636.0 476.0,664.0 412.0,636.0" class="shape"/>
+        <text x="476.0" y="629.8" class="txt" font-size="10">Auth</text>
+        <text x="476.0" y="642.3" class="txt" font-size="10">Provider?</text>
+        <!-- DelGoogle -->
+        <polygon points="586.0,591.0 732.0,591.0 722.0,629.0 576.0,629.0" class="shape"/>
+        <text x="654.0" y="603.3" class="txt" font-size="10">Type &quot;DELETE&quot;</text>
+        <text x="654.0" y="616.8" class="txt" font-size="10">(Google Verified)</text>
+        <!-- DelEmail -->
+        <polygon points="586.0,656.0 732.0,656.0 722.0,696.0 576.0,696.0" class="shape"/>
+        <text x="654.0" y="669.3" class="txt" font-size="10">Enter Password</text>
+        <text x="654.0" y="682.8" class="txt" font-size="10">&amp; Type &quot;DELETE&quot;</text>
+        <!-- DelValidQ -->
+        <polygon points="492.0,728.0 584.0,762.0 492.0,796.0 400.0,762.0" class="shape"/>
+        <text x="492.0" y="750.5" class="txt" font-size="9.2">Valid Password,</text>
+        <text x="492.0" y="762.0" class="txt" font-size="9.2">&quot;DELETE&quot; &amp;</text>
+        <text x="492.0" y="773.5" class="txt" font-size="9.2">Non-Admin?</text>
+        <!-- DelErr -->
+        <rect x="257.0" y="741.0" width="118.0" height="42.0" class="shape"/>
+        <text x="316.0" y="755.3" class="txt-b" font-size="10">Show Inline</text>
+        <text x="316.0" y="768.8" class="txt" font-size="10">Validation Error</text>
+        <!-- AtomicErase -->
+        <rect x="417.0" y="825.0" width="294.0" height="46.0" class="shape"/>
+        <text x="564.0" y="841.3" class="txt-b" font-size="9.5">Atomic Permanent Erasure (DB Tables, Media,</text>
+        <text x="564.0" y="854.8" class="txt" font-size="9.5">Sanctum Tokens, Firebase Auth &amp; Local Session)</text>
+        <!-- SignOut -->
+        <rect x="66.0" y="916.0" width="152.0" height="40.0" class="shape"/>
+        <text x="142.0" y="936.0" class="txt-b" font-size="10.5">Sign Out (Logout)</text>
+        <!-- ConfirmSOQ -->
+        <polygon points="316.0,909.0 383.0,936.0 316.0,963.0 249.0,936.0" class="shape"/>
+        <text x="316.0" y="929.8" class="txt" font-size="10">Confirm</text>
+        <text x="316.0" y="942.3" class="txt" font-size="10">Sign Out?</text>
+        <!-- WelcomeEnd -->
+        <rect x="435.0" y="915.0" width="174.0" height="42.0" class="shape"/>
+        <text x="522.0" y="929.3" class="txt-b" font-size="10.5">Clear Session &amp;</text>
+        <text x="522.0" y="942.8" class="txt" font-size="10.5">Welcome Screen</text>
+        <!-- End -->
+        <rect x="638.0" y="918.0" width="96.0" height="36.0" rx="18.0" class="shape"/>
+        <text x="686.0" y="936.0" class="txt-b" font-size="12">End</text>
+        <polyline points="34.0,46.0 34.0,936.0" class="line"/>
+        <polyline points="744.0,530.0 744.0,28.0 50.0,28.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="34.0,80.0 66.0,80.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,80.0 245.0,80.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="387.0,80.0 412.0,80.0 412.0,54.0 688.0,54.0" class="line"/>
+        <polyline points="440.0,54.0 440.0,68.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="502.0,54.0 502.0,68.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="564.0,54.0 564.0,68.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="626.0,54.0 626.0,68.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="688.0,54.0 688.0,68.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="34.0,158.0 66.0,158.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,158.0 249.0,158.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="435.0,158.0 473.0,158.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="687.0,158.0 744.0,158.0" class="line"/>
+        <polyline points="142.0,220.0 142.0,232.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="34.0,254.0 66.0,254.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,254.0 248.0,254.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="424.0,254.0 450.0,254.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="516.0,228.0 516.0,212.0 651.0,212.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="582.0,254.0 601.0,254.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="723.0,254.0 744.0,254.0" class="line"/>
+        <polyline points="34.0,342.0 66.0,342.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,342.0 249.0,342.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="435.0,342.0 473.0,342.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="687.0,342.0 744.0,342.0" class="line"/>
+        <polyline points="142.0,406.0 142.0,418.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="34.0,440.0 66.0,440.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,440.0 248.0,440.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="424.0,440.0 455.0,440.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="589.0,440.0 607.0,440.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="725.0,440.0 744.0,440.0" class="line"/>
+        <polyline points="34.0,530.0 66.0,530.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,530.0 249.0,530.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="435.0,530.0 473.0,530.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="687.0,530.0 744.0,530.0" class="line"/>
+        <polyline points="34.0,636.0 66.0,636.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,636.0 244.0,636.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="388.0,636.0 412.0,636.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="540.0,636.0 558.0,636.0 558.0,610.0 580.0,610.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="476.0,664.0 476.0,676.0 580.0,676.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="728.0,610.0 744.0,610.0 744.0,718.0 492.0,718.0 492.0,728.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="728.0,676.0 744.0,676.0" class="line"/>
+        <polyline points="400.0,762.0 375.0,762.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="316.0,741.0 316.0,660.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="492.0,796.0 492.0,808.0 564.0,808.0 564.0,825.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="34.0,936.0 66.0,936.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="218.0,936.0 249.0,936.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="316.0,963.0 316.0,982.0 34.0,982.0 34.0,936.0" class="line"/>
+        <polyline points="383.0,936.0 435.0,936.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="564.0,871.0 564.0,892.0 522.0,892.0 522.0,915.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="609.0,936.0 638.0,936.0" class="line" marker-end="url(#arr)"/>
+        <text x="562.0" y="204.0" class="lbl" text-anchor="middle">Y (Ask Revy)</text>
+        <text x="590.0" y="245.0" class="lbl" text-anchor="middle">N</text>
+        <text x="553.0" y="606.0" class="lbl" text-anchor="end">Google</text>
+        <text x="524.0" y="667.0" class="lbl" text-anchor="middle">Email</text>
+        <text x="388.0" y="752.0" class="lbl" text-anchor="middle">N</text>
+        <text x="506.0" y="801.0" class="lbl" text-anchor="start">Y</text>
+        <text x="326.0" y="972.0" class="lbl" text-anchor="start">N</text>
+        <text x="406.0" y="927.0" class="lbl" text-anchor="middle">Y</text>
+      </svg>
+    </div>
+  </div>
 
-        <!-- Right Return Bus at x=730 looping back to Connector 3 (starts cleanly at Row 8 y=765, no dangling tail) -->
-        <polyline points="730,765 730,28 75,28" class="line" marker-end="url(#arr)"/>
-
-        <!-- Row 1: User Account Card (y=85) -->
-        <line x1="55" y1="85" x2="95" y2="85" class="line" marker-end="url(#arr)"/>
-        <rect x="95" y="67" width="135" height="36" class="shape"/>
-        <text x="162" y="80" class="txt-b">User Account Card</text>
-        <text x="162" y="92" class="txt">(Sidebar Header)</text>
-        <line x1="230" y1="85" x2="265" y2="85" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="275,67 455,67 441,103 261,103" class="shape"/>
-        <text x="358" y="80" class="txt">Show Account Info &amp;</text>
-        <text x="358" y="92" class="txt">Toggle Dark Mode</text>
-        <line x1="448" y1="85" x2="505" y2="85" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="565,57 625,85 565,113 505,85" class="shape"/>
-        <text x="565" y="85" class="txt">Is Done?</text>
-        <polyline points="565,113 565,124 358,124 358,103" class="line" marker-end="url(#arr)"/>
-        <text x="573" y="121" class="lbl">N</text>
-        <line x1="625" y1="85" x2="730" y2="85" class="line"/>
-        <text x="635" y="78" class="lbl">Y</text>
-
-        <!-- Row 2: Sidebar Feature Shortcuts (5, 6, 7, 4) (y=165) -->
-        <line x1="55" y1="165" x2="95" y2="165" class="line" marker-end="url(#arr)"/>
-        <rect x="95" y="147" width="135" height="36" class="shape"/>
-        <text x="162" y="160" class="txt-b">Sidebar Shortcuts</text>
-        <text x="162" y="172" class="txt">(Module Links)</text>
-        <!-- Branch bus connecting Sidebar Shortcuts to all 4 Module Connectors (5, 6, 7, 4) -->
-        <polyline points="230,165 252,165 252,136 613,136" class="line"/>
-        <line x1="288" y1="136" x2="288" y2="149" class="line" marker-end="url(#arr)"/>
-        <line x1="398" y1="136" x2="398" y2="149" class="line" marker-end="url(#arr)"/>
-        <line x1="508" y1="136" x2="508" y2="149" class="line" marker-end="url(#arr)"/>
-        <line x1="613" y1="136" x2="613" y2="149" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="270,149 306,149 306,171 288,183 270,171" class="shape"/>
-        <text x="288" y="162" class="txt-b">5</text>
-        <text x="335" y="165" class="txt">My Garage</text>
-
-        <polygon points="380,149 416,149 416,171 398,183 380,171" class="shape"/>
-        <text x="398" y="162" class="txt-b">6</text>
-        <text x="445" y="165" class="txt">Diagnose</text>
-
-        <polygon points="490,149 526,149 526,171 508,183 490,171" class="shape"/>
-        <text x="508" y="162" class="txt-b">7</text>
-        <text x="558" y="165" class="txt">Maint.</text>
-
-        <polygon points="595,149 631,149 631,171 613,183 595,171" class="shape"/>
-        <text x="613" y="162" class="txt-b">4</text>
-        <text x="662" y="165" class="txt">Shops</text>
-
-        <!-- Row 3: Notifications Screen (y=245) -->
-        <line x1="55" y1="245" x2="95" y2="245" class="line" marker-end="url(#arr)"/>
-        <rect x="95" y="227" width="135" height="36" class="shape"/>
-        <text x="162" y="240" class="txt-b">Notifications</text>
-        <text x="162" y="252" class="txt">Screen</text>
-        <line x1="230" y1="245" x2="265" y2="245" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="275,227 455,227 441,263 261,263" class="shape"/>
-        <text x="358" y="240" class="txt">Show Notifications &amp;</text>
-        <text x="358" y="252" class="txt">Notification Preferences</text>
-        <line x1="448" y1="245" x2="505" y2="245" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="565,217 625,245 565,273 505,245" class="shape"/>
-        <text x="565" y="245" class="txt">Is Done?</text>
-        <polyline points="565,273 565,284 358,284 358,263" class="line" marker-end="url(#arr)"/>
-        <text x="573" y="281" class="lbl">N</text>
-        <line x1="625" y1="245" x2="730" y2="245" class="line"/>
-        <text x="635" y="238" class="lbl">Y</text>
-
-        <!-- Row 4: History Screen & Activity Screen (y=340) -->
-        <line x1="55" y1="340" x2="95" y2="340" class="line" marker-end="url(#arr)"/>
-        <rect x="95" y="322" width="135" height="36" class="shape"/>
-        <text x="162" y="335" class="txt-b">History &amp; Activity</text>
-        <text x="162" y="347" class="txt">Screen</text>
-        <line x1="230" y1="340" x2="265" y2="340" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="275,322 455,322 441,358 261,358" class="shape"/>
-        <text x="358" y="335" class="txt">Show Diagnoses, Chats,</text>
-        <text x="358" y="347" class="txt">Maintenance &amp; Repairs</text>
-        <line x1="448" y1="340" x2="505" y2="340" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="565,312 625,340 565,368 505,340" class="shape"/>
-        <text x="565" y="340" class="txt">Is Done?</text>
-        <polyline points="565,368 565,379 358,379 358,358" class="line" marker-end="url(#arr)"/>
-        <text x="573" y="376" class="lbl">N</text>
-        <line x1="625" y1="340" x2="730" y2="340" class="line"/>
-        <text x="635" y="333" class="lbl">Y</text>
-
-        <!-- Row 5: Profile Screen & Personal Information Screen (y=440) -->
-        <line x1="55" y1="440" x2="95" y2="440" class="line" marker-end="url(#arr)"/>
-        <rect x="95" y="422" width="115" height="36" class="shape"/>
-        <text x="152" y="435" class="txt-b">Profile Screen</text>
-        <text x="152" y="447" class="txt">(Account &amp; Prefs)</text>
-        <line x1="210" y1="440" x2="238" y2="440" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="248,422 372,422 360,458 236,458" class="shape"/>
-        <text x="304" y="435" class="txt">Show User Profile,</text>
-        <text x="304" y="447" class="txt">Language &amp; Theme</text>
-        <line x1="366" y1="440" x2="395" y2="440" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="445,412 495,440 445,468 395,440" class="shape"/>
-        <text x="445" y="435" class="txt">Edit</text>
-        <text x="445" y="447" class="txt">Profile?</text>
-
-        <line x1="495" y1="440" x2="520" y2="440" class="line" marker-end="url(#arr)"/>
-        <text x="502" y="433" class="lbl">Y</text>
-        <rect x="520" y="422" width="95" height="36" class="shape"/>
-        <text x="567" y="435" class="txt">Save Info /</text>
-        <text x="567" y="447" class="txt">Password</text>
-        <line x1="615" y1="440" x2="635" y2="440" class="line" marker-end="url(#arr)"/>
-
-        <polyline points="445,412 445,400 672,400 672,412" class="line" marker-end="url(#arr)"/>
-        <text x="455" y="395" class="lbl">N</text>
-
-        <polygon points="672,412 710,440 672,468 635,440" class="shape"/>
-        <text x="672" y="440" class="txt">Done?</text>
-        <polyline points="672,468 672,480 304,480 304,458" class="line" marker-end="url(#arr)"/>
-        <text x="680" y="477" class="lbl">N</text>
-        <line x1="710" y1="440" x2="730" y2="440" class="line"/>
-        <text x="712" y="433" class="lbl">Y</text>
-
-        <!-- Row 6: Manage Plan Screen / Subscription Payment (Connector 9) (y=560) -->
-        <line x1="55" y1="560" x2="95" y2="560" class="line" marker-end="url(#arr)"/>
-        <polygon points="135,495 169,495 169,517 152,529 135,517" class="shape"/>
-        <text x="152" y="509" class="txt-b">9</text>
-        <line x1="152" y1="529" x2="152" y2="542" class="line" marker-end="url(#arr)"/>
-
-        <rect x="95" y="542" width="115" height="36" class="shape"/>
-        <text x="152" y="555" class="txt-b">Manage Plan</text>
-        <text x="152" y="567" class="txt">Screen</text>
-        <line x1="210" y1="560" x2="238" y2="560" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="248,540 384,540 370,580 234,580" class="shape"/>
-        <text x="309" y="554" class="txt">Input Cycle, Method</text>
-        <text x="309" y="566" class="txt">&amp; Payment Ref No.</text>
-        <line x1="377" y1="560" x2="405" y2="560" class="line" marker-end="url(#arr)"/>
-
-        <rect x="405" y="542" width="115" height="36" class="shape"/>
-        <text x="462" y="555" class="txt">Submit Payment</text>
-        <text x="462" y="567" class="txt">(Pending Review)</text>
-        <line x1="520" y1="560" x2="550" y2="560" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="605,530 660,560 605,590 550,560" class="shape"/>
-        <text x="605" y="555" class="txt">Is Done?</text>
-        <polyline points="605,590 605,602 309,602 309,580" class="line" marker-end="url(#arr)"/>
-        <text x="613" y="599" class="lbl">N</text>
-        <line x1="660" y1="560" x2="730" y2="560" class="line"/>
-        <text x="668" y="553" class="lbl">Y</text>
-
-        <!-- Row 7: Settings Screen (Support & About) (y=665) -->
-        <line x1="55" y1="665" x2="95" y2="665" class="line" marker-end="url(#arr)"/>
-        <rect x="95" y="647" width="135" height="36" class="shape"/>
-        <text x="162" y="660" class="txt-b">Settings Screen</text>
-        <text x="162" y="672" class="txt">(Support &amp; About)</text>
-        <line x1="230" y1="665" x2="265" y2="665" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="275,647 455,647 441,683 261,683" class="shape"/>
-        <text x="358" y="660" class="txt">Show About, Terms, Privacy,</text>
-        <text x="358" y="672" class="txt">Feedback &amp; Report Problem</text>
-        <line x1="448" y1="665" x2="505" y2="665" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="565,637 625,665 565,693 505,665" class="shape"/>
-        <text x="565" y="665" class="txt">Is Done?</text>
-        <polyline points="565,693 565,704 358,704 358,683" class="line" marker-end="url(#arr)"/>
-        <text x="573" y="701" class="lbl">N</text>
-        <line x1="625" y1="665" x2="730" y2="665" class="line"/>
-        <text x="635" y="658" class="lbl">Y</text>
-
-        <!-- Row 8: Help & Support Screen (y=765) -->
-        <line x1="55" y1="765" x2="95" y2="765" class="line" marker-end="url(#arr)"/>
-        <rect x="95" y="747" width="135" height="36" class="shape"/>
-        <text x="162" y="760" class="txt-b">Help &amp; Support</text>
-        <text x="162" y="772" class="txt">Screen</text>
-        <line x1="230" y1="765" x2="265" y2="765" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="275,747 455,747 441,783 261,783" class="shape"/>
-        <text x="358" y="760" class="txt">Show FAQs, Help Articles,</text>
-        <text x="358" y="772" class="txt">Send Feedback &amp; Report</text>
-        <line x1="448" y1="765" x2="505" y2="765" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="565,737 625,765 565,793 505,765" class="shape"/>
-        <text x="565" y="765" class="txt">Is Done?</text>
-        <polyline points="565,793 565,804 358,804 358,783" class="line" marker-end="url(#arr)"/>
-        <text x="573" y="801" class="lbl">N</text>
-        <line x1="625" y1="765" x2="730" y2="765" class="line"/>
-        <text x="635" y="758" class="lbl">Y</text>
-
-        <!-- Row 9: Sign Out / Logout (y=915) -->
-        <line x1="55" y1="915" x2="95" y2="915" class="line" marker-end="url(#arr)"/>
-        <rect x="95" y="897" width="135" height="36" class="shape"/>
-        <text x="162" y="915" class="txt-b">Sign Out (Logout)</text>
-        <line x1="230" y1="915" x2="280" y2="915" class="line" marker-end="url(#arr)"/>
-
-        <polygon points="345,885 410,915 345,945 280,915" class="shape"/>
-        <text x="345" y="910" class="txt">Confirm</text>
-        <text x="345" y="922" class="txt">Sign Out?</text>
-
-        <!-- Confirm Sign Out = N -> Return to Connector 3 -->
-        <polyline points="345,945 345,970 18,970 18,28 35,28" class="line" marker-end="url(#arr)"/>
-        <text x="353" y="962" class="lbl">N</text>
-
-        <!-- Confirm Sign Out = Y -> Welcome Screen -> End -->
-        <line x1="410" y1="915" x2="455" y2="915" class="line" marker-end="url(#arr)"/>
-        <text x="420" y="908" class="lbl">Y</text>
-
-        <rect x="455" y="897" width="135" height="36" class="shape"/>
-        <text x="522" y="915" class="txt-b">Welcome Screen</text>
-        <line x1="590" y1="915" x2="625" y2="915" class="line" marker-end="url(#arr)"/>
-
-        <rect x="625" y="899" width="90" height="32" rx="16" class="shape"/>
-        <text x="670" y="915" class="txt-b">End</text>
+  <!-- =========================================================================
+       Figure 4.7: System Flowchart – Nearby Repair Shops & Assistance
+  ========================================================================== -->
+  <div class="a4-page">
+    <div class="sheet-title">
+      <span>Figure 4.7: System Flowchart – Nearby Repair Shops &amp; Assistance</span>
+      <span>Part 7 of 7</span>
+    </div>
+    <div class="svg-wrap">
+      <svg viewBox="0 0 760 1000">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#000000"/>
+          </marker>
+        </defs>
+        <!-- In_4 -->
+        <polygon points="364.0,10.0 396.0,10.0 396.0,32.3 380.0,46.0 364.0,32.3" class="shape conn-shape"/>
+        <text x="380.0" y="23.0" class="txt-b" font-size="12">4</text>
+        <!-- RepairShops -->
+        <rect x="252.0" y="65.0" width="256.0" height="42.0" class="shape"/>
+        <text x="380.0" y="79.3" class="txt-b" font-size="10.5">Nearby Repair Shops Screen</text>
+        <text x="380.0" y="92.8" class="txt" font-size="10.5">(Toggle: &quot;Find Nearby&quot; / &quot;Trusted&quot;)</text>
+        <!-- OptionQ -->
+        <polygon points="380.0,134.0 474.0,162.0 380.0,190.0 286.0,162.0" class="shape"/>
+        <text x="380.0" y="155.8" class="txt" font-size="10.5">Select Assistance</text>
+        <text x="380.0" y="168.3" class="txt" font-size="10.5">Option</text>
+        <!-- TrustedShop -->
+        <rect x="40.0" y="217.0" width="176.0" height="42.0" class="shape"/>
+        <text x="128.0" y="231.3" class="txt-b" font-size="10.5">Option 2: Trusted Shop</text>
+        <text x="128.0" y="244.8" class="txt" font-size="10.5">(User Knows a Mechanic)</text>
+        <!-- AdviseTrusted -->
+        <polygon points="46.0,293.0 220.0,293.0 210.0,339.0 36.0,339.0" class="shape"/>
+        <text x="128.0" y="309.3" class="txt" font-size="10">Advise Visiting Known Shop</text>
+        <text x="128.0" y="322.8" class="txt" font-size="10">with Revy Summary</text>
+        <!-- ExploreQ -->
+        <polygon points="128.0,376.0 207.0,404.0 128.0,432.0 49.0,404.0" class="shape"/>
+        <text x="128.0" y="397.8" class="txt" font-size="10">Explore Nearby</text>
+        <text x="128.0" y="410.3" class="txt" font-size="10">Instead?</text>
+        <!-- FindNearby -->
+        <rect x="397.0" y="217.0" width="198.0" height="42.0" class="shape"/>
+        <text x="496.0" y="231.3" class="txt-b" font-size="10.5">Option 1: Find Nearby</text>
+        <text x="496.0" y="244.8" class="txt" font-size="10.5">Repair Shops</text>
+        <!-- LoadLoc -->
+        <rect x="389.0" y="287.0" width="214.0" height="42.0" class="shape"/>
+        <text x="496.0" y="301.3" class="txt-b" font-size="10">3-Tier Location Restore</text>
+        <text x="496.0" y="314.8" class="txt" font-size="10">(Saved -&gt; GPS -&gt; Default City)</text>
+        <!-- GpsPermQ -->
+        <polygon points="496.0,356.0 580.0,384.0 496.0,412.0 412.0,384.0" class="shape"/>
+        <text x="496.0" y="377.8" class="txt" font-size="10">GPS Permission</text>
+        <text x="496.0" y="390.3" class="txt" font-size="10">Granted?</text>
+        <!-- LocStrip -->
+        <rect x="601.0" y="360.0" width="134.0" height="48.0" class="shape"/>
+        <text x="668.0" y="371.5" class="txt-b" font-size="9.5">Location Strip:</text>
+        <text x="668.0" y="384.0" class="txt" font-size="9.5">&quot;Allow GPS&quot; or</text>
+        <text x="668.0" y="396.5" class="txt" font-size="9.5">&quot;Choose City&quot;</text>
+        <!-- PermModal -->
+        <rect x="601.0" y="440.0" width="134.0" height="48.0" class="shape"/>
+        <text x="668.0" y="451.5" class="txt-b" font-size="9.5">Pick City Preset or</text>
+        <text x="668.0" y="464.0" class="txt" font-size="9.5">Permission Modal</text>
+        <text x="668.0" y="476.5" class="txt" font-size="9.5">(Open Settings)</text>
+        <!-- AcquireGPS -->
+        <rect x="409.0" y="442.0" width="174.0" height="44.0" class="shape"/>
+        <text x="496.0" y="457.3" class="txt-b" font-size="10">Acquire Fresh GPS Fix</text>
+        <text x="496.0" y="470.8" class="txt" font-size="10">&amp; Reverse Geocode</text>
+        <!-- QueryShops -->
+        <rect x="394.0" y="518.0" width="204.0" height="40.0" class="shape"/>
+        <text x="496.0" y="531.3" class="txt-b" font-size="10">Query Nearby Shops API</text>
+        <text x="496.0" y="544.8" class="txt" font-size="10">(Haversine Distance Sort)</text>
+        <!-- MapFilter -->
+        <polygon points="382.0,586.0 620.0,586.0 610.0,630.0 372.0,630.0" class="shape"/>
+        <text x="496.0" y="601.3" class="txt" font-size="9.5">Interactive Map (Tap/Drag Pin, Fullscreen)</text>
+        <text x="496.0" y="614.8" class="txt" font-size="9.5">&amp; Filter (All / Car / Motorcycle / Bicycle)</text>
+        <!-- ShopsFoundQ -->
+        <polygon points="496.0,654.0 581.0,682.0 496.0,710.0 411.0,682.0" class="shape"/>
+        <text x="496.0" y="675.8" class="txt" font-size="10">Are Repair Shops</text>
+        <text x="496.0" y="688.3" class="txt" font-size="10">Found Nearby?</text>
+        <!-- EmptyState -->
+        <rect x="185.0" y="658.0" width="174.0" height="48.0" class="shape"/>
+        <text x="272.0" y="675.3" class="txt-b" font-size="9.5">Show &quot;No Shops Nearby&quot;</text>
+        <text x="272.0" y="688.8" class="txt" font-size="9.5">(Tap &quot;Change City&quot; / Re-Pin)</text>
+        <!-- DisplayShops -->
+        <polygon points="395.0,733.0 607.0,733.0 597.0,775.0 385.0,775.0" class="shape"/>
+        <text x="496.0" y="747.3" class="txt" font-size="10">Display Map Pins &amp;</text>
+        <text x="496.0" y="760.8" class="txt" font-size="10">Distance-Sorted Shop Cards</text>
+        <!-- ShopDetails -->
+        <rect x="384.0" y="802.0" width="224.0" height="44.0" class="shape"/>
+        <text x="496.0" y="817.3" class="txt-b" font-size="10">Repair Shop Details Modal</text>
+        <text x="496.0" y="830.8" class="txt" font-size="10">(Call, Website &amp; Open in Maps)</text>
+        <!-- UserDoneQ -->
+        <polygon points="380.0,872.0 456.0,898.0 380.0,924.0 304.0,898.0" class="shape"/>
+        <text x="380.0" y="891.8" class="txt" font-size="10.5">Is User</text>
+        <text x="380.0" y="904.3" class="txt" font-size="10.5">Done?</text>
+        <!-- Out_D -->
+        <polygon points="364.0,948.0 396.0,948.0 396.0,967.8 380.0,980.0 364.0,967.8" class="shape conn-shape"/>
+        <text x="380.0" y="959.5" class="txt-b" font-size="12">D</text>
+        <polyline points="380.0,46.0 380.0,65.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,107.0 380.0,134.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="286.0,162.0 128.0,162.0 128.0,217.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="128.0,259.0 128.0,293.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="128.0,339.0 128.0,376.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="474.0,162.0 496.0,162.0 496.0,217.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="207.0,404.0 294.0,404.0 294.0,238.0 397.0,238.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,259.0 496.0,287.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,329.0 496.0,356.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="580.0,384.0 601.0,384.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="668.0,408.0 668.0,440.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,412.0 496.0,442.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,486.0 496.0,518.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="668.0,488.0 668.0,538.0 598.0,538.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,558.0 496.0,586.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,630.0 496.0,654.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="411.0,682.0 359.0,682.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="272.0,658.0 272.0,538.0 394.0,538.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,710.0 496.0,733.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,775.0 496.0,802.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="128.0,432.0 128.0,898.0 304.0,898.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="496.0,846.0 496.0,860.0 380.0,860.0 380.0,872.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="456.0,898.0 748.0,898.0 748.0,608.0 617.0,608.0" class="line" marker-end="url(#arr)"/>
+        <polyline points="380.0,924.0 380.0,948.0" class="line" marker-end="url(#arr)"/>
+        <text x="196.0" y="153.0" class="lbl" text-anchor="middle">Trusted</text>
+        <text x="484.0" y="153.0" class="lbl" text-anchor="middle">Find Nearby</text>
+        <text x="244.0" y="395.0" class="lbl" text-anchor="middle">Y</text>
+        <text x="589.0" y="375.0" class="lbl" text-anchor="middle">N</text>
+        <text x="506.0" y="426.0" class="lbl" text-anchor="start">Y</text>
+        <text x="386.0" y="673.0" class="lbl" text-anchor="middle">N</text>
+        <text x="506.0" y="720.0" class="lbl" text-anchor="start">Y</text>
+        <text x="138.0" y="456.0" class="lbl" text-anchor="start">N</text>
+        <text x="482.0" y="889.0" class="lbl" text-anchor="middle">N</text>
+        <text x="390.0" y="934.0" class="lbl" text-anchor="start">Y</text>
       </svg>
     </div>
   </div>

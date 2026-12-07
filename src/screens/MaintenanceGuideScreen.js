@@ -739,7 +739,6 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
                       backgroundColor: isDark
                         ? 'rgba(200, 245, 80, 0.08)'
                         : 'rgba(22, 163, 74, 0.08)',
-                      borderLeftColor: limeColor,
                     },
                   ]}
                 >
@@ -758,7 +757,6 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
                     styles.calloutStrip,
                     {
                       backgroundColor: 'rgba(239, 68, 68, 0.09)',
-                      borderLeftColor: '#EF4444',
                     },
                   ]}
                 >
@@ -1343,7 +1341,6 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   calloutStrip: {
-    borderLeftWidth: 3,
     borderRadius: 12,
     paddingHorizontal: 13,
     paddingVertical: 11,

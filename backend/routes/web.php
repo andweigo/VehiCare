@@ -206,6 +206,12 @@ Route::middleware(['web', 'auth', 'admin'])
         Route::post('/payments/{id}/complete-refund', [SubscriptionController::class, 'completeRefund'])
             ->name('admin.payments.complete-refund');
 
+        Route::post('/payments/{id}/cancellation/approve', [SubscriptionController::class, 'approveCancellation'])
+            ->name('admin.payments.cancellation.approve');
+
+        Route::post('/payments/{id}/cancellation/decline', [SubscriptionController::class, 'declineCancellation'])
+            ->name('admin.payments.cancellation.decline');
+
 
         // ADMIN MANAGEMENT
         Route::get('/admins', [AdminManagementController::class, 'index'])

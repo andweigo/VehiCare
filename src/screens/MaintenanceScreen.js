@@ -151,11 +151,46 @@ const MaintenanceScreen = ({ navigation, route }) => {
   const activeVehiclePhoto = resolveVehiclePhoto(currentVehicle);
 
   // Safeguards & record counts
-  const safeDiagnosticItems = Array.isArray(diagnosticItems) ? diagnosticItems : [];
-  const safePreventiveItems = Array.isArray(preventiveItems) ? preventiveItems : [];
-  const safeAllRecommendations = Array.isArray(allRecommendations) ? allRecommendations : [];
-  const safeHistoryItems = Array.isArray(historyItems) ? historyItems : [];
-  const safeMaintenanceRecords = Array.isArray(maintenanceRecords) ? maintenanceRecords : [];
+  const safeDiagnosticItems = useMemo(
+    () => (Array.isArray(diagnosticItems) ? diagnosticItems : []),
+    [diagnosticItems],
+  );
+  const safePreventiveItems = useMemo(
+    () => (Array.isArray(preventiveItems) ? preventiveItems : []),
+    [preventiveItems],
+  );
+  const safeAllRecommendations = useMemo(
+    () => (Array.isArray(allRecommendations) ? allRecommendations : []),
+    [allRecommendations],
+  );
+  const safeHistoryItems = useMemo(
+    () => (Array.isArray(historyItems) ? historyItems : []),
+    [historyItems],
+  );
+  const safeMaintenanceRecords = useMemo(
+    () => (Array.isArray(maintenanceRecords) ? maintenanceRecords : []),
+    [maintenanceRecords],
+  );
+  const completedRecommendations = useMemo(
+    () =>
+      safeAllRecommendations.filter(item =>
+        typeof isRecommendationCompleted === 'function'
+          ? isRecommendationCompleted(item)
+          : Boolean(item?.isCompleted),
+      ),
+    [safeAllRecommendations, isRecommendationCompleted],
+  );
+  const COMPLETED_PAGE_SIZE = 5;
+  const [visibleCompletedCount, setVisibleCompletedCount] = useState(COMPLETED_PAGE_SIZE);
+  const paginatedCompleted = useMemo(
+    () => completedRecommendations.slice(0, visibleCompletedCount),
+    [completedRecommendations, visibleCompletedCount],
+  );
+  const hasMoreCompleted = completedRecommendations.length > visibleCompletedCount;
+
+  useEffect(() => {
+    setVisibleCompletedCount(COMPLETED_PAGE_SIZE);
+  }, [activeVehicleId]);
 
   // Guaranteed categories fallback based on vehicle type
   const fallbackCategories = useMemo(() => {
@@ -562,9 +597,9 @@ const MaintenanceScreen = ({ navigation, route }) => {
             </TouchableOpacity>
           </View>
 
-          {/* 3. PRIORITY FOLLOW-UP (LEFT-ACCENTED OPEN CALLOUT, ZERO OUTER BOX) */}
+          {/* 3. PRIORITY FOLLOW-UP */}
           {topAttentionItem ? (
-            <View style={[styles.studioFollowUp, { borderLeftColor: ORANGE }]}>
+            <View style={styles.studioFollowUp}>
               <View style={styles.studioFollowUpTop}>
                 <Text style={[styles.studioFollowUpEyebrow, { color: ORANGE }]}>
                   {topAttentionItem.priority === 'Urgent' || topAttentionItem.isSafetyCritical
@@ -606,6 +641,7 @@ const MaintenanceScreen = ({ navigation, route }) => {
                   label="Mark done"
                   undoLabel="Undo"
                   doneLabel="Done"
+                  showIcon={false}
                   size="sm"
                   radius={18}
                   undoWindow={3500}
@@ -622,9 +658,10 @@ const MaintenanceScreen = ({ navigation, route }) => {
                 <TouchableOpacity
                   style={styles.studioGuideTextBtn}
                   activeOpacity={0.75}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   onPress={() => navigation.navigate('MaintenanceGuide', { item: topAttentionItem })}
                 >
-                  <Text style={[styles.studioGuideLink, { color: theme.textSecondary }]}>
+                  <Text style={[styles.studioGuideLink, { color: ORANGE }]}>
                     Guide →
                   </Text>
                 </TouchableOpacity>
@@ -720,17 +757,21 @@ const MaintenanceScreen = ({ navigation, route }) => {
             onLayout={e => setRecsLayoutY(e.nativeEvent.layout.y)}
           >
             <View style={styles.studioSectionHead}>
-              <View>
+              <View style={styles.studioSectionHeadTextCol}>
                 <Text style={[styles.studioSectionTitle, { color: theme.text }]}>Action queue</Text>
                 <Text style={{ fontFamily: 'Inter_18pt-Regular', fontSize: 11.5, color: theme.textSecondary, marginTop: 2 }}>
                   Tap a task for its guide, or check the box to mark done
                 </Text>
               </View>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="All tips"
+                hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+                style={styles.studioSectionActionBtn}
                 activeOpacity={0.72}
                 onPress={() => navigation.navigate('SmartRecommendations')}
               >
-                <Text style={[styles.studioSectionAction, { color: theme.textSecondary }]}>
+                <Text style={[styles.studioSectionAction, { color: ORANGE, fontFamily: 'Inter_18pt-SemiBold' }]}>
                   All tips →
                 </Text>
               </TouchableOpacity>
@@ -842,6 +883,89 @@ const MaintenanceScreen = ({ navigation, route }) => {
               })}
             </View>
           </View>
+
+          {completedRecommendations.length > 0 ? (
+            <View style={styles.studioSection}>
+              <View style={styles.studioSectionHead}>
+                <Text style={[styles.studioSectionTitle, { color: theme.text }]}>
+                  Completed recommendations
+                </Text>
+                <Text style={[styles.studioSectionAction, { color: theme.textSecondary }]}>
+                  {completedRecommendations.length}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.studioQueueList,
+                  { borderTopColor: theme.border, borderBottomColor: theme.border },
+                ]}
+              >
+                {paginatedCompleted.map((item, index) => (
+                  <View
+                    key={String(item.id || item.title || index)}
+                    style={[
+                      styles.studioQueueRow,
+                      index < paginatedCompleted.length - 1 && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.studioQueueTextCol}>
+                      <Text style={[styles.studioQueueTitle, { color: theme.text }]} numberOfLines={2}>
+                        {item.what_to_do || item.title || 'Maintenance recommendation'}
+                      </Text>
+                      <Text style={[styles.studioQueueSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                        Marked as done
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Undo ${item.what_to_do || item.title || 'completed recommendation'}`}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.75}
+                      onPress={() => undo(item)}
+                    >
+                      <Text style={[styles.studioSectionAction, { color: ORANGE, fontFamily: 'Inter_18pt-SemiBold' }]}>
+                        Undo
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+
+              {completedRecommendations.length > COMPLETED_PAGE_SIZE ? (
+                <View style={styles.completedPaginationFooter}>
+                  <Text style={[styles.completedPaginationSummary, { color: theme.textSecondary }]}>
+                    Showing {paginatedCompleted.length} of {completedRecommendations.length}
+                  </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.78}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() =>
+                      setVisibleCompletedCount(prev =>
+                        hasMoreCompleted
+                          ? Math.min(completedRecommendations.length, prev + COMPLETED_PAGE_SIZE)
+                          : COMPLETED_PAGE_SIZE,
+                      )
+                    }
+                    style={[styles.completedPageBtn, { backgroundColor: theme.subtleFill }]}
+                  >
+                    <Text
+                      style={[
+                        styles.completedPageBtnText,
+                        { color: hasMoreCompleted ? theme.text : theme.textSecondary },
+                      ]}
+                    >
+                      {hasMoreCompleted
+                        ? `Load more (${completedRecommendations.length - paginatedCompleted.length} left)`
+                        : 'Show less'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
 
           {/* 6. OPEN HAIRLINE FOOTER LINKS */}
           <View
@@ -1605,7 +1729,7 @@ const styles = StyleSheet.create({
   studioScrollContent: {
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 112,
+    paddingBottom: 136,
   },
   studioVehicleChip: {
     height: 32,
@@ -1656,8 +1780,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   studioFollowUp: {
-    borderLeftWidth: 2,
-    paddingLeft: 14,
     marginBottom: 26,
   },
   studioFollowUpTop: {
@@ -1740,12 +1862,40 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 10,
   },
+  studioSectionHeadTextCol: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 12,
+  },
+  studioSectionActionBtn: {
+    flexShrink: 0,
+    paddingVertical: 6,
+    paddingLeft: 8,
+  },
   studioSectionTitle: {
     fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 13.5,
   },
   studioSectionAction: {
     fontFamily: 'Inter_18pt-Medium',
+    fontSize: 12,
+  },
+  completedPaginationFooter: {
+    marginTop: 14,
+    alignItems: 'center',
+    gap: 10,
+  },
+  completedPaginationSummary: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 11.5,
+  },
+  completedPageBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  completedPageBtnText: {
+    fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
   },
   studioCatGrid: {

@@ -41,7 +41,7 @@ const Block = ({ block, theme }) => {
         <View
           style={[
             styles.note,
-            { backgroundColor: theme.surface, borderLeftColor: BRAND },
+            { backgroundColor: theme.surface },
           ]}
         >
           <Text style={[styles.noteText, { color: theme.text }]}>

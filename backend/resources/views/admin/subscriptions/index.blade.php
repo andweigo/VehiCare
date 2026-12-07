@@ -82,7 +82,22 @@
                                     <p class="text-[11px] uppercase" style="color: var(--vc-ink-muted);">{{ $payment->payment_method }}</p>
                                 </td>
                                 <td class="whitespace-nowrap">
-                                    @if($payment->subscription_revoked_at)
+                                    @if($payment->cancellation_status === 'requested')
+                                        <span class="vc-dot" style="color: var(--vc-warning);">Cancel requested</span>
+                                        <p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">
+                                            Reason: {{ $payment->cancellation_reason }}
+                                        </p>
+                                    @elseif($payment->cancellation_status === 'declined')
+                                        <span class="vc-dot" style="color: var(--vc-ink-muted);">Cancel declined</span>
+                                        <p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">
+                                            {{ $payment->cancellation_admin_note }}
+                                        </p>
+                                    @elseif($payment->cancellation_status === 'approved')
+                                        <span class="vc-dot" style="color: var(--vc-danger);">Cancelled by user</span>
+                                        <p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">
+                                            Reason: {{ $payment->cancellation_reason }}
+                                        </p>
+                                    @elseif($payment->subscription_revoked_at)
                                         <span class="vc-dot" style="color: var(--vc-danger);">Revoked</span>
                                         <p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">
                                             {{ $payment->subscriptionRevokedBy?->name ?? 'Admin' }}: {{ $payment->subscription_revocation_reason }}
@@ -109,7 +124,25 @@
                                 </td>
                                 <td class="text-right whitespace-nowrap">
                                     <div class="inline-flex items-center justify-end gap-3">
-                                        @if($payment->status === 'pending')
+                                        @if($payment->cancellation_status === 'requested')
+                                            <form action="{{ route('admin.payments.cancellation.approve', $payment->id) }}" method="POST"
+                                                  data-confirm="Approve cancellation of {{ $payment->reference_number }}? Premium access ends and a refund of ₱{{ number_format((float) $payment->amount, 2) }} starts processing."
+                                                  onsubmit="return confirm(this.dataset.confirm);">
+                                                @csrf
+                                                <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-success);">
+                                                    Approve refund
+                                                </button>
+                                            </form>
+                                            <form action="{{ route('admin.payments.cancellation.decline', $payment->id) }}" method="POST"
+                                                  class="inline-flex items-center gap-1.5">
+                                                @csrf
+                                                <input type="text" name="admin_note" required minlength="3" maxlength="500"
+                                                       placeholder="Reason for declining" class="vc-input px-2 py-1 text-xs w-40">
+                                                <button type="submit" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">
+                                                    Decline
+                                                </button>
+                                            </form>
+                                        @elseif($payment->status === 'pending')
                                             <form action="{{ route('admin.payments.approve', $payment->id) }}" method="POST"
                                                   data-confirm="Approve payment {{ $payment->reference_number }} and activate Premium for {{ $payment->user?->name ?? 'this user' }}?"
                                                   onsubmit="return confirm(this.dataset.confirm);">
@@ -269,6 +302,10 @@
             const tbody = document.getElementById('paymentsTableBody');
             if (!tbody) return;
 
+            // Never wipe a note the admin is typing.
+            const active = document.activeElement;
+            if (active && tbody.contains(active) && active.tagName === 'INPUT') return;
+
             if (payments.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="8" class="py-12 text-center text-xs" style="color: var(--vc-ink-muted);">No payment records found.</td></tr>`;
                 return;
@@ -284,7 +321,13 @@
                 const submittedDate = p.submitted_at ? new Date(p.submitted_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
                 let statusHtml = `<span class="vc-dot" style="color: var(--vc-warning);">Pending</span>`;
-                if (p.subscription_revoked_at) {
+                if (p.cancellation_status === 'requested') {
+                    statusHtml = `<span class="vc-dot" style="color: var(--vc-warning);">Cancel requested</span><p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">Reason: ${escapeHtml(p.cancellation_reason || '')}</p>`;
+                } else if (p.cancellation_status === 'declined') {
+                    statusHtml = `<span class="vc-dot" style="color: var(--vc-ink-muted);">Cancel declined</span><p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">${escapeHtml(p.cancellation_admin_note || '')}</p>`;
+                } else if (p.cancellation_status === 'approved') {
+                    statusHtml = `<span class="vc-dot" style="color: var(--vc-danger);">Cancelled by user</span><p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">Reason: ${escapeHtml(p.cancellation_reason || '')}</p>`;
+                } else if (p.subscription_revoked_at) {
                     statusHtml = `<span class="vc-dot" style="color: var(--vc-danger);">Revoked</span><p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">${escapeHtml(p.subscription_revoked_by?.name || 'Admin')}: ${escapeHtml(p.subscription_revocation_reason || '')}</p>`;
                 } else if (p.status === 'approved') {
                     statusHtml = `<span class="vc-dot" style="color: var(--vc-success);">Approved</span>`;
@@ -301,7 +344,19 @@
 
                 let actionsHtml = `<span class="text-xs" style="color: var(--vc-ink-muted);">—</span>`;
                 const safeId = Number(p.id) || 0;
-                if (p.status === 'pending') {
+                if (p.cancellation_status === 'requested') {
+                    actionsHtml = `
+                        <form action="/admin/payments/${safeId}/cancellation/approve" method="POST" data-confirm="Approve cancellation of ${ref}? Premium access ends and a refund of ₱${amount} starts processing." onsubmit="return confirm(this.dataset.confirm);">
+                            <input type="hidden" name="_token" value="${csrfToken}">
+                            <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-success);">Approve refund</button>
+                        </form>
+                        <form action="/admin/payments/${safeId}/cancellation/decline" method="POST" class="inline-flex items-center gap-1.5">
+                            <input type="hidden" name="_token" value="${csrfToken}">
+                            <input type="text" name="admin_note" required minlength="3" maxlength="500" placeholder="Reason for declining" class="vc-input px-2 py-1 text-xs w-40">
+                            <button type="submit" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">Decline</button>
+                        </form>
+                    `;
+                } else if (p.status === 'pending') {
                     actionsHtml = `
                         <form action="/admin/payments/${safeId}/approve" method="POST" data-confirm="Approve payment ${ref} and activate Premium for ${userName}?" onsubmit="return confirm(this.dataset.confirm);">
                             <input type="hidden" name="_token" value="${csrfToken}">

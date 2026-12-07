@@ -89,6 +89,13 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
         : [],
     [activeCategory],
   );
+  const COMPLETED_PAGE_SIZE = 5;
+  const [visibleCompletedCount, setVisibleCompletedCount] = useState(COMPLETED_PAGE_SIZE);
+  const paginatedCompletedItems = useMemo(
+    () => categoryHistoryItems.slice(0, visibleCompletedCount),
+    [categoryHistoryItems, visibleCompletedCount],
+  );
+  const hasMoreCompleted = categoryHistoryItems.length > visibleCompletedCount;
 
   const diagnosticItems = useMemo(
     () => categoryTodoItems.filter((item) => item.source === 'diagnostic'),
@@ -222,7 +229,6 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
               styles.insightStrip,
               {
                 backgroundColor: theme.surface,
-                borderLeftColor: BRAND,
               },
             ]}
             activeOpacity={0.8}
@@ -342,6 +348,7 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
                     label="Mark done"
                     undoLabel="Undo"
                     doneLabel="Done"
+                    showIcon={false}
                     size="sm"
                     radius={18}
                     undoWindow={3500}
@@ -395,7 +402,7 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
               </Text>
             </View>
 
-            {categoryHistoryItems.map((item) => (
+            {paginatedCompletedItems.map((item) => (
               <View
                 key={item.id}
                 style={[
@@ -435,6 +442,31 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
                 </TouchableOpacity>
               </View>
             ))}
+
+            {categoryHistoryItems.length > COMPLETED_PAGE_SIZE && (
+              <View style={styles.paginationWrap}>
+                <Text style={[styles.paginationInfo, { color: theme.muted }]}>
+                  Showing {paginatedCompletedItems.length} of {categoryHistoryItems.length}
+                </Text>
+                <TouchableOpacity
+                  style={[styles.pageBtn, { backgroundColor: theme.surface, paddingHorizontal: 14, width: 'auto' }]}
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    setVisibleCompletedCount(c =>
+                      hasMoreCompleted
+                        ? Math.min(categoryHistoryItems.length, c + COMPLETED_PAGE_SIZE)
+                        : COMPLETED_PAGE_SIZE,
+                    )
+                  }
+                >
+                  <Text style={[styles.pageNumText, { color: hasMoreCompleted ? theme.text : theme.textSecondary }]}>
+                    {hasMoreCompleted
+                      ? `Load more (${categoryHistoryItems.length - paginatedCompletedItems.length} left)`
+                      : 'Show less'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         )}
       </ScrollView>
@@ -486,7 +518,6 @@ const styles = StyleSheet.create({
   insightStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderLeftWidth: 3,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,

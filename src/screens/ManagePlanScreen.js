@@ -12,9 +12,11 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import {
   getPaymentHistory,
   getSubscriptionStatus,
+  requestPaymentCancellation,
   subscribePlan,
 } from '../api/subscriptionApi';
 import vehicleApi from '../api/vehicleApi';
+import CancelRequestModal from '../components/CancelRequestModal';
 import CustomModal from '../components/CustomModal';
 import PaymentModal from '../components/PaymentModal';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
@@ -85,6 +87,65 @@ const ManagePlanScreen = ({ navigation }) => {
   const [activePayment, setActivePayment] = useState(null);
   const [paymentHistory, setPaymentHistory] = useState([]);
   const [statusLoading, setStatusLoading] = useState(true);
+
+  const [cancelTarget, setCancelTarget] = useState(null); // { kind, payment }
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
+  const pendingPayment =
+    restrictionState === 'pending_verification' && activePayment?.status === 'pending'
+      ? activePayment
+      : null;
+  const paidPayment = isPremium
+    ? paymentHistory.find(
+        p => p.status === 'approved' && !p.subscription_revoked_at,
+      ) || null
+    : null;
+  const cancellationNoticePayment =
+    [activePayment, ...paymentHistory].find(
+      p => p && p.cancellation_status === 'requested',
+    ) || null;
+  const declinedCancellation = !cancellationNoticePayment
+    ? paymentHistory.find(p => p.cancellation_status === 'declined') || null
+    : null;
+
+  const openCancelRequest = (kind, payment) => {
+    setCancelError('');
+    setCancelTarget({ kind, payment });
+  };
+
+  const handleSubmitCancel = async reason => {
+    if (!cancelTarget?.payment?.id || cancelSubmitting) return;
+    setCancelSubmitting(true);
+    setCancelError('');
+    try {
+      await requestPaymentCancellation(cancelTarget.payment.id, reason);
+      const kind = cancelTarget.kind;
+      setCancelTarget(null);
+      await loadSubscriptionData({ refreshAuth: true });
+      showModal({
+        title: 'Cancellation Request Sent',
+        message:
+          kind === 'subscription'
+            ? 'An admin will review your reason and decide on your refund. Your Premium plan stays active until then.'
+            : 'An admin will review your reason and decide on your refund. We will update this screen as soon as they respond.',
+        type: 'info',
+        primaryLabel: 'Got it',
+      });
+    } catch (error) {
+      const validationErrors = error?.response?.data?.errors;
+      const firstValidationError = validationErrors
+        ? Object.values(validationErrors).flat()[0]
+        : null;
+      setCancelError(
+        firstValidationError ||
+          error?.response?.data?.message ||
+          'Could not send your cancellation request. Please try again.',
+      );
+    } finally {
+      setCancelSubmitting(false);
+    }
+  };
 
   const isCurrentMonthly = isPremium && subscriptionCycle === 'monthly';
   const isCurrentYearly = isPremium && subscriptionCycle === 'yearly';
@@ -177,6 +238,11 @@ const ManagePlanScreen = ({ navigation }) => {
     refreshUserRef.current = refreshUser;
   }, [refreshUser]);
 
+  const refreshUsageRef = useRef(refreshUsage);
+  useEffect(() => {
+    refreshUsageRef.current = refreshUsage;
+  }, [refreshUsage]);
+
   const loadSubscriptionData = useCallback(
     async (options = {}) => {
       if (isGuest) {
@@ -199,7 +265,7 @@ const ManagePlanScreen = ({ navigation }) => {
             typeof refreshUserRef.current === 'function'
           ) {
             await refreshUserRef.current();
-            refreshUsage?.().catch?.(() => {});
+            refreshUsageRef.current?.().catch?.(() => {});
           }
         }
 
@@ -492,21 +558,71 @@ const ManagePlanScreen = ({ navigation }) => {
         {/* WORKFLOW RESTRICTION STRIPS */}
         {restrictionState === 'pending_verification' && activePayment ? (
           <View
+            testID="pending-verification-status"
             style={[
               styles.noticeStrip,
-              { backgroundColor: surfaceBg, borderLeftColor: '#F59E0B' },
+              { borderBottomColor: theme.border },
             ]}
           >
-            <Text style={[styles.noticeEyebrow, { color: '#F59E0B' }]}>
-              VERIFICATION PENDING
-            </Text>
+            <View style={styles.noticeStatusRow}>
+              <View style={[styles.noticeStatusDot, { backgroundColor: '#F59E0B' }]} />
+              <Text style={[styles.noticeEyebrow, { color: '#F59E0B' }]}>
+                VERIFICATION PENDING
+              </Text>
+            </View>
             <Text style={[styles.noticeTitle, { color: theme.text }]}>
               Payment under review
             </Text>
+            <View style={styles.pendingPaymentRow}>
+              <Text
+                style={[styles.noticeBody, styles.pendingPaymentDetails, { color: theme.textSecondary }]}
+                numberOfLines={2}
+              >
+                Ref {activePayment.reference_number} · ₱
+                {Number(activePayment.amount).toFixed(2)} (
+                {activePayment.billing_cycle === 'yearly' ? 'Yearly' : 'Monthly'})
+              </Text>
+              {pendingPayment && !pendingPayment.cancellation_status ? (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => openCancelRequest('payment', pendingPayment)}
+                  style={[
+                    styles.cancelActionBtn,
+                    {
+                      backgroundColor: theme.subtleFill,
+                      borderColor: theme.border,
+                      flexShrink: 0,
+                      marginTop: 0,
+                    },
+                  ]}
+                >
+                  <Text style={styles.cancelActionText}>Cancel payment</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {activePayment.cancellation_status === 'requested' ? (
+              <Text style={[styles.noticeBody, { color: '#F59E0B', marginTop: 8 }]}>
+                Cancellation requested — waiting for admin to review your refund.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {declinedCancellation ? (
+          <View
+            style={[
+              styles.noticeStrip,
+              { borderBottomColor: theme.border },
+            ]}
+          >
+            <Text style={[styles.noticeEyebrow, { color: theme.textSecondary }]}>
+              REFUND DECLINED
+            </Text>
             <Text style={[styles.noticeBody, { color: theme.textSecondary }]}>
-              Ref {activePayment.reference_number} · ₱
-              {Number(activePayment.amount).toFixed(2)} (
-              {activePayment.billing_cycle === 'yearly' ? 'Yearly' : 'Monthly'})
+              Ref {declinedCancellation.reference_number}
+              {declinedCancellation.cancellation_admin_note
+                ? ` · ${declinedCancellation.cancellation_admin_note}`
+                : ''}
             </Text>
           </View>
         ) : null}
@@ -515,7 +631,7 @@ const ManagePlanScreen = ({ navigation }) => {
           <View
             style={[
               styles.noticeStrip,
-              { backgroundColor: surfaceBg, borderLeftColor: '#EF4444' },
+              { borderBottomColor: theme.border },
             ]}
           >
             <Text style={[styles.noticeEyebrow, { color: '#EF4444' }]}>
@@ -535,7 +651,7 @@ const ManagePlanScreen = ({ navigation }) => {
           <View
             style={[
               styles.noticeStrip,
-              { backgroundColor: surfaceBg, borderLeftColor: '#3B82F6' },
+              { borderBottomColor: theme.border },
             ]}
           >
             <Text style={[styles.noticeEyebrow, { color: '#3B82F6' }]}>
@@ -692,7 +808,6 @@ const ManagePlanScreen = ({ navigation }) => {
                 onPress={() => handleSelectPlan('yearly')}
                 style={[
                   styles.planRowCard,
-                  styles.planRowHighlight,
                   {
                     backgroundColor: surfaceBg,
                     opacity: isSubmitting || isYearlyDisabled ? 0.6 : 1,
@@ -797,6 +912,24 @@ const ManagePlanScreen = ({ navigation }) => {
                   Print Thermal Receipt
                 </Text>
               </TouchableOpacity>
+
+              {paidPayment && paidPayment.cancellation_status === 'requested' ? (
+                <Text style={[styles.manageSub, { color: '#F59E0B', marginTop: 10 }]}>
+                  Cancellation requested — waiting for admin to review your refund.
+                </Text>
+              ) : paidPayment && !paidPayment.cancellation_status ? (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => openCancelRequest('subscription', paidPayment)}
+                  style={[
+                    styles.cancelActionBtn,
+                    { backgroundColor: theme.subtleFill, borderColor: theme.border },
+                  ]}
+                >
+                  <Icon name="cancel" size={16} color="#EF4444" />
+                  <Text style={styles.cancelActionText}>Cancel subscription</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           )}
         </View>
@@ -894,6 +1027,31 @@ const ManagePlanScreen = ({ navigation }) => {
         userName={user?.name}
       />
 
+      <CancelRequestModal
+        visible={Boolean(cancelTarget)}
+        kind={cancelTarget?.kind}
+        referenceNumber={cancelTarget?.payment?.reference_number}
+        submitting={cancelSubmitting}
+        errorMessage={cancelError}
+        onSubmit={handleSubmitCancel}
+        onClose={() => {
+          if (!cancelSubmitting) {
+            setCancelTarget(null);
+            setCancelError('');
+          }
+        }}
+      />
+
+      <CancelRequestModal
+        visible={Boolean(cancelTarget)}
+        kind={cancelTarget?.kind}
+        referenceNumber={cancelTarget?.payment?.reference_number || ''}
+        submitting={cancelSubmitting}
+        errorMessage={cancelError}
+        onSubmit={handleSubmitCancel}
+        onClose={() => !cancelSubmitting && setCancelTarget(null)}
+      />
+
       <CustomModal {...modalState} />
 
       <SubscriptionReceiptModal
@@ -914,11 +1072,20 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
   noticeStrip: {
-    borderLeftWidth: 2,
-    borderRadius: 12,
     paddingVertical: 12,
-    paddingHorizontal: 14,
     marginBottom: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  noticeStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginBottom: 3,
+  },
+  noticeStatusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   noticeEyebrow: {
     fontFamily: 'Inter_18pt-Bold',
@@ -935,6 +1102,34 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_18pt-Regular',
     fontSize: 12,
     lineHeight: 18,
+  },
+  cancelActionBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minHeight: 38,
+    marginTop: 10,
+    paddingHorizontal: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+  },
+  cancelActionText: {
+    color: '#EF4444',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12.5,
+  },
+  pendingPaymentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2,
+    flexWrap: 'wrap',
+  },
+  pendingPaymentDetails: {
+    flex: 1,
+    minWidth: 0,
   },
   heroBlock: {
     borderRadius: 22,
@@ -1059,10 +1254,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  planRowHighlight: {
-    borderLeftWidth: 3,
-    borderLeftColor: BRAND,
-  },
   planRowLeft: {
     flex: 1,
   },
@@ -1132,6 +1323,32 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_18pt-Bold',
     fontSize: 14,
     color: STUDIO_INK_DARK,
+  },
+  cancelLinkBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 10,
+    paddingVertical: 6,
+  },
+  cancelLinkText: {
+    color: '#EF4444',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13,
+  },
+  cancelSubBtn: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.45)',
+  },
+  cancelSubText: {
+    color: '#EF4444',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
   },
   receiptInlineBtn: {
     height: 44,

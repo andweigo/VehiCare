@@ -255,10 +255,6 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
       setRawShops(list);
       const filtered = filterShopsByCategory(list, categoryFilter);
       setShops(filtered);
-
-      if (filtered.length > 0) {
-        setSelectedShopId(filtered[0].id);
-      }
     } catch (err) {
       console.warn('[useRepairShops] API load error:', err);
       setError('Unable to load nearby repair shops. Please ensure your backend server and internet connection are active.');
@@ -272,8 +268,8 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
   useEffect(() => {
     const filtered = filterShopsByCategory(rawShops, categoryFilter);
     setShops(filtered);
-      if (filtered.length > 0 && !filtered.some(s => s.id === selectedShopId)) {
-      setSelectedShopId(filtered[0].id);
+    if (selectedShopId !== null && !filtered.some(s => s.id === selectedShopId)) {
+      setSelectedShopId(null);
     }
   }, [categoryFilter, rawShops, selectedShopId]);
 
