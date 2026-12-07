@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -15,6 +15,12 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 const VideoPlayerModal = ({ visible, videoUri, onClose, title = 'Video clip' }) => {
   const insets = useSafeAreaInsets();
   const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (visible && videoUri) {
+      setPaused(false);
+    }
+  }, [visible, videoUri]);
 
   if (!videoUri) return null;
 

@@ -367,10 +367,14 @@ export const buildDiagnosisPrompt = ({
         status: a.status || undefined,
         summary: typeof a.summary === 'string' ? a.summary.slice(0, 150) : undefined,
         possible_causes: Array.isArray(a.possible_causes)
-          ? a.possible_causes.slice(0, 3).map((c) => ({
-              cause: c.cause || c.title || undefined,
-              likelihood: c.likelihood || undefined,
-            }))
+          ? a.possible_causes.slice(0, 3).map((c) =>
+              typeof c === 'string'
+                ? { cause: c }
+                : {
+                    cause: c?.cause || c?.title || undefined,
+                    likelihood: c?.likelihood || undefined,
+                  },
+            )
           : undefined,
       }))
     : null;
@@ -391,7 +395,7 @@ export const buildDiagnosisPrompt = ({
 - DO NOT claim, state, or imply that you analyzed or observed the image, video, or audio file.
 - Set "observed" to only what was described in text by the user, or note that direct inspection was unavailable.
 - DO NOT invent visual or acoustic findings that were not explicitly described in text by the user.
-- If the written symptoms are insufficient or ambiguous to form a confident diagnosis, set status to "clarification_needed" and ask targeted questions rather than inventing findings.`
+- If the written symptoms are insufficient or ambiguous to form a confident diagnosis, set status to "needs_clarification" and ask targeted questions rather than inventing findings.`
     : (hasMedia
       ? `${modalityInstructions[modality] || 'Analyze the attached media only for evidence supported by its content.'}${mediaMime ? ` Media MIME type: ${mediaMime}.` : ''}`
       : 'NO MEDIA ATTACHED: Base diagnosis on reported symptoms.');
@@ -819,7 +823,7 @@ export const buildAccountContext = (entitlements = {}) => {
 
   const lines = [
     `ACCOUNT (authoritative, from the server): plan=${isPremium ? 'premium' : plan}${count !== null ? `, saved vehicles=${count}` : ''}${allowance !== null ? `, vehicle limit=${allowance}` : ''}${canAdd !== null ? `, can_add_vehicle=${canAdd}` : ''}.`,
-    'Revy CAN add vehicles, switch vehicles, schedule maintenance, log services, and check expenses through chat (the app asks the user to confirm write actions, then the server saves them). Never say you cannot perform these VehiCare actions.',
+    'Revy CAN add vehicles, switch vehicles, schedule maintenance, log services, and check expenses through chat (the app asks the user to confirm write actions, then the server saves them). Never say you cannot add a vehicle or perform these VehiCare actions.',
     'VEHICLE REGISTRATION RULES:',
     '- If the user asks to add/register a vehicle and plan is free and the limit is reached (can_add_vehicle=false): do NOT collect details and do NOT return an action. Reply immediately, warmly, that the Free plan includes one vehicle profile and that they need to subscribe to Premium (Manage Plan) to add another.',
     '- If plan is premium and can_add_vehicle=false: say the garage limit is reached (all vehicle slots are currently full) and explain they can request a vehicle correction if a registered profile has a mistake. Do NOT suggest archiving vehicles and do NOT return an action.',

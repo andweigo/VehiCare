@@ -525,6 +525,8 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
     return { hasData, problem, severity, summary, causes, symptoms };
   }, [item]);
 
+  const showSkeleton = useScreenSkeleton(false, 'MaintenanceGuide');
+
   if (!item) {
     return (
       <SafeAreaView
@@ -551,7 +553,6 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
   const hasTools = Array.isArray(guide.tools) && guide.tools.length > 0;
   const hasSafety =
     Array.isArray(guide.safetyNotes) && guide.safetyNotes.length > 0;
-  const showSkeleton = useScreenSkeleton(false, 'MaintenanceGuide');
 
   if (showSkeleton) {
     return (

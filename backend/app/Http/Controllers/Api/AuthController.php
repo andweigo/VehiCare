@@ -29,7 +29,12 @@ class AuthController extends Controller
          * (proven by the password) to resume instead of failing with
          * "email already taken" or creating a duplicate account.
          */
-        $existingUnverified = User::where('email', strtolower(trim((string) $request->input('email'))))
+        $normalizedEmail = strtolower(trim((string) $request->input('email')));
+        if ($normalizedEmail !== '') {
+            $request->merge(['email' => $normalizedEmail]);
+        }
+
+        $existingUnverified = User::where('email', $normalizedEmail)
             ->whereNull('email_verified_at')
             ->first();
 
@@ -56,6 +61,7 @@ class AuthController extends Controller
                 'required',
                 'string',
                 'min:8',
+                'max:72',
                 'confirmed',
                 'regex:/[A-Z]/',
                 'regex:/[a-z]/',
@@ -169,15 +175,22 @@ class AuthController extends Controller
      */
     public function login(Request $request): JsonResponse
     {
+        $normalizedEmail = strtolower(trim((string) $request->input('email')));
+        if ($normalizedEmail !== '') {
+            $request->merge(['email' => $normalizedEmail]);
+        }
+
         $validated = $request->validate([
             'email' => [
                 'required',
                 'email',
+                'max:254',
             ],
 
             'password' => [
                 'required',
                 'string',
+                'max:72',
             ],
         ]);
 
@@ -298,7 +311,7 @@ class AuthController extends Controller
         }
 
         $user->firebase_uid = $user->firebase_uid ?? $firebaseUid;
-        if (Schema::hasColumn('users', 'auth_provider')) {
+        if (Schema::hasColumn('users', 'auth_provider') && empty($user->auth_provider)) {
             $user->auth_provider = 'google';
         }
         $user->avatar = $avatar ?? $user->avatar;
@@ -460,6 +473,7 @@ class AuthController extends Controller
                 'required',
                 'string',
                 'min:8',
+                'max:72',
                 'confirmed',
                 'regex:/[A-Z]/',
                 'regex:/[a-z]/',
@@ -488,6 +502,52 @@ class AuthController extends Controller
         $user->save();
 
         return response()->json(['success' => true, 'message' => 'Password updated successfully.']);
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'max:72',
+                'confirmed',
+                'regex:/[A-Z]/',
+                'regex:/[a-z]/',
+                'regex:/[0-9]/',
+                'regex:/[^A-Za-z0-9]/',
+            ],
+        ]);
+
+        $user = $request->user();
+
+        if (! Hash::check($validated['current_password'], (string) $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['Your current password is incorrect.'],
+            ]);
+        }
+
+        if ($validated['current_password'] === $validated['password']) {
+            throw ValidationException::withMessages([
+                'password' => ['Your new password must be different from your current password.'],
+            ]);
+        }
+
+        $user->password = Hash::make($validated['password']);
+        $user->save();
+
+        // Revoke other active tokens while preserving the current session token
+        $currentTokenId = $user->currentAccessToken()?->id;
+        if ($currentTokenId) {
+            $user->tokens()->where('id', '!=', $currentTokenId)->delete();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Password changed successfully.',
+        ]);
     }
 
     private function verifyFirebaseIdToken(string $idToken): array

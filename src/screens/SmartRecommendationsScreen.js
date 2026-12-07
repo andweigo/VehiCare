@@ -17,6 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import vehicleApi from '../api/vehicleApi';
+import CustomToast from '../components/CustomToast';
+import FuseButton from '../components/FuseButton';
 import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
@@ -81,14 +83,24 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     completedRecommendationIds: hookCompletedIds,
   } = useSafeMaintenanceRecommendations();
 
-  const healthPercentage = typeof hookHealthPercentage === 'number' ? hookHealthPercentage : 44;
-  const healthStatus = hookHealthStatus || 'Needs attention';
+  const healthPercentage = typeof hookHealthPercentage === 'number' ? hookHealthPercentage : 100;
+  const healthStatus = hookHealthStatus || 'Looking good';
   const loading = hookLoading;
   const showSkeleton = useScreenSkeleton(loading, 'SmartRecommendations');
+
+  const diagnostics = useMemo(() => hookDiagnostics || [], [hookDiagnostics]);
+  const repairRecords = useMemo(() => hookRepairRecords || [], [hookRepairRecords]);
 
   const [itemOpacity] = useState(new Animated.Value(0));
   const [localCompletedIds, setLocalCompletedIds] = useState([]);
   const [selectedDiagnosisModal, setSelectedDiagnosisModal] = useState(null);
+  const [armedIds, setArmedIds] = useState(() => new Set());
+  const [inspectToast, setInspectToast] = useState({
+    visible: false,
+    type: 'success',
+    title: '',
+    message: '',
+  });
 
   useEffect(() => {
     setLocalCompletedIds([]);
@@ -180,9 +192,6 @@ const SmartRecommendationsScreen = ({ navigation }) => {
       createdAt,
     });
   }, [diagnostics]);
-
-  const diagnostics = hookDiagnostics || [];
-  const repairRecords = hookRepairRecords || [];
 
   /*
   |--------------------------------------------------------------------------
@@ -293,6 +302,12 @@ const SmartRecommendationsScreen = ({ navigation }) => {
         const id = item?.id || item;
         setLocalCompletedIds(prev => (prev.includes(id) ? prev : [...prev, id]));
       }
+      setInspectToast({
+        visible: true,
+        type: 'success',
+        title: 'Marked as Inspected',
+        message: `"${item.what_to_do || item.title || 'Recommendation'}" has been marked as inspected.`,
+      });
     },
     [markAsDoneHook],
   );
@@ -306,6 +321,18 @@ const SmartRecommendationsScreen = ({ navigation }) => {
         const id = typeof itemOrId === 'object' ? itemOrId?.id : itemOrId;
         setLocalCompletedIds(prev => prev.filter(itemId => itemId !== id));
       }
+      const label =
+        typeof itemOrId === 'object'
+          ? itemOrId?.what_to_do || itemOrId?.title
+          : null;
+      setInspectToast({
+        visible: true,
+        type: 'info',
+        title: 'Inspection Undone',
+        message: label
+          ? `"${label}" was moved back to pending.`
+          : 'Recommendation moved back to pending.',
+      });
     },
     [undoHook],
   );
@@ -484,27 +511,54 @@ const SmartRecommendationsScreen = ({ navigation }) => {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[
-              styles.studioInspectPill,
-              {
-                backgroundColor: completed
-                  ? (isDark ? STUDIO_LIME : '#16A34A')
-                  : theme.subtleFill,
-              },
-            ]}
-            activeOpacity={0.8}
-            onPress={() => completed ? undoRecommendation(item) : completeRecommendation(item)}
-          >
-            <Text
+          {completed && !armedIds.has(String(item.id)) ? (
+            <TouchableOpacity
               style={[
-                styles.studioInspectPillText,
-                { color: completed ? STUDIO_INK_DARK : theme.text },
+                styles.studioInspectPill,
+                {
+                  backgroundColor: isDark ? STUDIO_LIME : '#16A34A',
+                },
               ]}
+              activeOpacity={0.8}
+              onPress={() => undoRecommendation(item)}
             >
-              {completed ? 'Inspected ✓' : 'Mark inspected'}
-            </Text>
-          </TouchableOpacity>
+              <Text
+                style={[
+                  styles.studioInspectPillText,
+                  { color: STUDIO_INK_DARK },
+                ]}
+              >
+                Inspected ✓
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <FuseButton
+              label="Mark inspected"
+              undoLabel="Undo"
+              doneLabel="Inspected"
+              size="sm"
+              radius={18}
+              undoWindow={3500}
+              fuse="outline"
+              fuseThickness={1.8}
+              color={theme.text}
+              background={theme.subtleFill}
+              fuseColor={isDark ? STUDIO_LIME : '#16A34A'}
+              commitOn="press"
+              settle="stay"
+              onPhaseChange={nextPhase => {
+                const key = String(item.id);
+                setArmedIds(prev => {
+                  const next = new Set(prev);
+                  if (nextPhase === 'armed') next.add(key);
+                  else next.delete(key);
+                  return next;
+                });
+              }}
+              onCommit={() => completeRecommendation(item)}
+              onUndo={() => undoRecommendation(item)}
+            />
+          )}
         </View>
       </View>
     );
@@ -986,6 +1040,13 @@ const SmartRecommendationsScreen = ({ navigation }) => {
           </View>
         </View>
       </Modal>
+      <CustomToast
+        visible={inspectToast.visible}
+        type={inspectToast.type}
+        title={inspectToast.title}
+        message={inspectToast.message}
+        onHide={() => setInspectToast(prev => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 };

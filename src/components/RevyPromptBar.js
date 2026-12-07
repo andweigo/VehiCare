@@ -284,7 +284,7 @@ const RevyPromptBar = ({
       {
         key: 'record_video',
         name: 'Record Video',
-        description: 'Show motion or sound (15s)',
+        description: `Show motion or sound (up to ${planTier === 'premium' ? 60 : planTier === 'free' ? 30 : 20}s)`,
         icon: 'videocam',
         color: isDark ? '#67D5E8' : '#0284C7',
         action: onRecordVideo,

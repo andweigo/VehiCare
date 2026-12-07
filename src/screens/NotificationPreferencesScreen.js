@@ -15,6 +15,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import CustomToast from '../components/CustomToast';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
+import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
   DEFAULT_PREFERENCES,
@@ -47,31 +48,48 @@ const formatTimeLabel = (timeStr) => {
 };
 
 let sessionCachedPrefs = null;
+let sessionCachedPrefsUserId = null;
+
+export const resetNotificationPreferencesCache = () => {
+  sessionCachedPrefs = null;
+  sessionCachedPrefsUserId = null;
+};
 
 const NotificationPreferencesScreen = ({ navigation }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
   const { t } = useLanguage();
-  const [loading, setLoading] = useState(() => sessionCachedPrefs === null);
+  const { user } = useAuth();
+  const currentUserId = user?.id ?? user?.uid ?? 'guest';
+  const hasValidSessionCache =
+    sessionCachedPrefs !== null && sessionCachedPrefsUserId === currentUserId;
+  const [loading, setLoading] = useState(() => !hasValidSessionCache);
   const showSkeleton = useScreenSkeleton(loading, 'NotificationPreferences');
   const [saving, setSaving] = useState(false);
-  const [prefs, setPrefs] = useState(() => sessionCachedPrefs || DEFAULT_PREFERENCES);
+  const [prefs, setPrefs] = useState(() =>
+    hasValidSessionCache ? sessionCachedPrefs : DEFAULT_PREFERENCES,
+  );
   const [toast, setToast] = useState({ visible: false, type: 'info', title: '', message: '' });
   const [timePickerTarget, setTimePickerTarget] = useState(null);
 
   const loadPreferences = useCallback(async () => {
     try {
+      if (sessionCachedPrefsUserId !== currentUserId) {
+        sessionCachedPrefs = null;
+        sessionCachedPrefsUserId = currentUserId;
+      }
       if (!sessionCachedPrefs) setLoading(true);
       const data = await getNotificationPreferences();
       const merged = { ...DEFAULT_PREFERENCES, ...data };
       sessionCachedPrefs = merged;
+      sessionCachedPrefsUserId = currentUserId;
       setPrefs(merged);
     } catch (e) {
       console.warn('Error loading notification preferences:', e);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     loadPreferences();
@@ -93,15 +111,20 @@ const NotificationPreferencesScreen = ({ navigation }) => {
       if (!permResult.isGranted) return;
     }
 
+    const previousPrefs = prefs;
     const updated = { ...prefs, [key]: newValue };
     setPrefs(updated);
 
     try {
       setSaving(true);
-      await updateNotificationPreferences({ [key]: newValue });
+      const saved = await updateNotificationPreferences({ [key]: newValue });
+      const finalPrefs = { ...updated, ...(saved || {}) };
+      sessionCachedPrefs = finalPrefs;
+      sessionCachedPrefsUserId = currentUserId;
+      setPrefs(finalPrefs);
       showToast('success', 'Saved', 'Notification settings updated.');
     } catch (e) {
-      setPrefs(prefs);
+      setPrefs(previousPrefs);
       showToast('error', 'Update Failed', 'Could not update preferences.');
     } finally {
       setSaving(false);
@@ -113,12 +136,19 @@ const NotificationPreferencesScreen = ({ navigation }) => {
     const key =
       timePickerTarget === 'start' ? 'quiet_hours_start' : 'quiet_hours_end';
     setTimePickerTarget(null);
-    setPrefs((prev) => ({ ...prev, [key]: timeVal }));
+    const previousPrefs = prefs;
+    const updated = { ...prefs, [key]: timeVal };
+    setPrefs(updated);
     try {
       setSaving(true);
-      await updateNotificationPreferences({ [key]: timeVal });
+      const saved = await updateNotificationPreferences({ [key]: timeVal });
+      const finalPrefs = { ...updated, ...(saved || {}) };
+      sessionCachedPrefs = finalPrefs;
+      sessionCachedPrefsUserId = currentUserId;
+      setPrefs(finalPrefs);
       showToast('success', 'Quiet Hours Updated', `Set to ${formatTimeLabel(timeVal)}.`);
     } catch (e) {
+      setPrefs(previousPrefs);
       showToast('error', 'Update Failed', 'Could not update quiet hours.');
     } finally {
       setSaving(false);
@@ -303,7 +333,7 @@ const NotificationPreferencesScreen = ({ navigation }) => {
         )}
 
         <Text style={[styles.caption, { color: theme.muted }]}>
-          Critical vehicle safety alerts may still be delivered during quiet hours.
+          {t('quietHoursSafetyNote')}
         </Text>
       </ScrollView>
 

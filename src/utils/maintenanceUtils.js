@@ -1317,7 +1317,15 @@ export const getVehicleMaintenanceCategories = (vehicleProfile, recommendations 
   });
 
   return Array.from(categorySet).map(id => {
-    if (CATEGORY_CONFIG[id]) return CATEGORY_CONFIG[id];
+    const aliasId =
+      id === 'electrical'
+        ? 'battery_electrical'
+        : id === 'cooling'
+        ? 'cooling_system'
+        : id;
+    if (CATEGORY_CONFIG[aliasId]) {
+      return { ...CATEGORY_CONFIG[aliasId], id };
+    }
     return {
       id,
       name: id.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),

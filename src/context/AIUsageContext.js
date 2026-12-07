@@ -59,6 +59,9 @@ export const AIUsageProvider = ({ children }) => {
       exhausted,
       video: raw?.video,
       media: raw?.media,
+      vehicle_allowance: raw?.vehicle_allowance ?? raw?.entitlements?.vehicle_allowance,
+      vehicle_limit: raw?.vehicle_limit ?? raw?.entitlements?.max_saved_vehicles,
+      entitlements: raw?.entitlements,
     };
   }, []);
 
@@ -107,7 +110,7 @@ export const AIUsageProvider = ({ children }) => {
         clearTimeout(noticeTimerRef.current);
       }
     };
-  }, [user?.id, isAuthenticated, refreshUsage, normalizeUsage]);
+  }, [user?.id, user?.subscription_plan, isAuthenticated, refreshUsage, normalizeUsage]);
 
   // Immediate quota exhausted setter (e.g., upon HTTP 403)
   const setQuotaExhausted = useCallback((overrides = {}) => {
@@ -130,13 +133,15 @@ export const AIUsageProvider = ({ children }) => {
   }, []);
 
   // Subtle feedback after a consultation without interrupting chat
-  const triggerConsultationFeedback = useCallback((remainingCount) => {
+  const triggerConsultationFeedback = useCallback((remainingCount, period = 'monthly') => {
     if (noticeTimerRef.current) {
       clearTimeout(noticeTimerRef.current);
     }
     const message = remainingCount > 0
-      ? `AI consultation recorded • ${remainingCount} remaining this period`
-      : 'AI consultation recorded • Monthly limit reached';
+      ? `Revy consultation recorded • ${remainingCount} remaining this period`
+      : period === 'total'
+      ? 'Revy consultation recorded • Guest limit reached'
+      : 'Revy consultation recorded • Monthly limit reached';
     setFeedbackNotice(message);
     noticeTimerRef.current = setTimeout(() => {
       setFeedbackNotice(null);
@@ -156,7 +161,7 @@ export const AIUsageProvider = ({ children }) => {
         exhausted: isExhausted,
       };
       AsyncStorage.setItem(ASYNC_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
-      triggerConsultationFeedback(newRemaining);
+      triggerConsultationFeedback(newRemaining, prev.period);
       return updated;
     });
 

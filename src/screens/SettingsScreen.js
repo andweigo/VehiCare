@@ -16,16 +16,19 @@ import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader'
 import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
+import {
+  DEFAULT_APP_PREFS,
+  loadAppPreferences,
+  setAppPreference,
+} from '../services/appPreferencesService';
+import {
+  getNotificationPreferences,
+  updateNotificationPreferences,
+} from '../services/notificationService';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
-const SETTINGS_STORAGE_KEY = '@vehicare_app_preferences_v1';
-
-const DEFAULT_PREFS = {
-  diagAlerts: true,
-  autoLog: true,
-  offlineCache: true,
-};
+const DEFAULT_PREFS = DEFAULT_APP_PREFS;
 
 const SettingsScreen = ({ navigation }) => {
   const { theme, themeName } = useTheme();
@@ -39,26 +42,49 @@ const SettingsScreen = ({ navigation }) => {
 
   useEffect(() => {
     let mounted = true;
-    AsyncStorage.getItem(SETTINGS_STORAGE_KEY)
-      .then(raw => {
-        if (!mounted || !raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          setPrefs(prev => ({ ...prev, ...parsed }));
-        }
+    Promise.all([
+      loadAppPreferences(),
+      isAuthenticated ? getNotificationPreferences().catch(() => null) : Promise.resolve(null),
+    ])
+      .then(([localPrefs, notifPrefs]) => {
+        if (!mounted) return;
+        setPrefs(prev => ({
+          ...prev,
+          ...(localPrefs || {}),
+          ...(notifPrefs && typeof notifPrefs.push_notifications === 'boolean'
+            ? { diagAlerts: notifPrefs.push_notifications }
+            : {}),
+        }));
       })
       .catch(() => {});
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [isAuthenticated]);
 
-  const updatePref = (key, value) => {
-    setPrefs(prev => {
-      const next = { ...prev, [key]: value };
-      AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-      return next;
-    });
+  const updatePref = async (key, value) => {
+    const previous = prefs;
+    setPrefs(prev => ({ ...prev, [key]: value }));
+
+    try {
+      await setAppPreference(key, value);
+      if (key === 'diagAlerts' && isAuthenticated) {
+        await updateNotificationPreferences({ push_notifications: Boolean(value) });
+      }
+      if (key === 'offlineCache' && !value) {
+        try {
+          const allKeys = await AsyncStorage.getAllKeys();
+          const cacheKeys = allKeys.filter(
+            k => k.startsWith('@vehicare_completed_maintenance_') || k === '@vehicare_vehicles',
+          );
+          if (cacheKeys.length > 0) {
+            await AsyncStorage.multiRemove(cacheKeys);
+          }
+        } catch (_) {}
+      }
+    } catch (_) {
+      setPrefs(previous);
+    }
   };
 
   const navigateToHelpSupport = () => {

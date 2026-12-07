@@ -725,14 +725,14 @@ export const buildVehiCarePrompt = ({
   mediaInstruction = 'No media attached.',
 }) => {
   return VEHICARE_SYSTEM_PROMPT
-    .replace('${vType}', String(vType))
-    .replace('${vBrand}', String(vBrand))
-    .replace('${vModel}', String(vModel))
-    .replace('${vYear}', String(vYear))
-    .replace('${langInstruction}', String(langInstruction))
-    .replace('${historyText}', String(historyText))
-    .replace('${symptoms}', String(symptoms))
-    .replace('${mediaInstruction}', String(mediaInstruction));
+    .split('${vType}').join(String(vType))
+    .split('${vBrand}').join(String(vBrand))
+    .split('${vModel}').join(String(vModel))
+    .split('${vYear}').join(String(vYear))
+    .split('${langInstruction}').join(String(langInstruction))
+    .split('${historyText}').join(String(historyText))
+    .split('${symptoms}').join(String(symptoms))
+    .split('${mediaInstruction}').join(String(mediaInstruction));
 };
 
 export default {

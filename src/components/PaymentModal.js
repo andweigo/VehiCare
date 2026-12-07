@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
+  NativeModules,
   Platform,
   Pressable,
   ScrollView,
@@ -17,10 +17,12 @@ import useCustomModal from '../hooks/useCustomModal';
 import {
   BRAND,
   STUDIO_INK_DARK,
+  STUDIO_LIME,
   STUDIO_PAPER,
 } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import CustomModal from './CustomModal';
+import SlideCommit from './SlideCommit';
 
 const QR_IMAGE = require('../assets/qr.jpg');
 
@@ -41,7 +43,7 @@ const PaymentModal = ({
   const [paymentMethod, setPaymentMethod] = useState('card');
 
   // Card Form Fields
-  const [cardholderName, setCardholderName] = useState(userName || 'Jenny Rosen');
+  const [cardholderName, setCardholderName] = useState(userName || '');
   const [cardNumber, setCardNumber] = useState('1234 1234 1234 1234');
   const [expiryDate, setExpiryDate] = useState('12/30');
   const [cvc, setCvc] = useState('135');
@@ -49,6 +51,21 @@ const PaymentModal = ({
   // GCash Reference Number
   const [gcashRefNumber, setGcashRefNumber] = useState('');
   const [copiedAccount, setCopiedAccount] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (visible) {
+      setCardholderName(userName || '');
+      setGcashRefNumber('');
+      setCopiedAccount(false);
+    }
+  }, [visible, userName]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const sheetBg = isDark ? '#141419' : '#FFFFFF';
   const inputBg = isDark ? '#1E1E25' : '#F3F4F6';
@@ -72,9 +89,23 @@ const PaymentModal = ({
     return selectedCycle === 'yearly' ? '₱1,490.00 / yr' : '₱149.00 / mo';
   }, [selectedCycle]);
 
-  const handleCopyAccount = () => {
+  const handleCopyAccount = async () => {
+    const accountNumber = '09987654321';
+    try {
+      if (typeof NativeModules?.VehiCareBadge?.copyToClipboard === 'function') {
+        await NativeModules.VehiCareBadge.copyToClipboard(accountNumber);
+      } else if (typeof NativeModules?.RNCClipboard?.setString === 'function') {
+        NativeModules.RNCClipboard.setString(accountNumber);
+      } else if (typeof NativeModules?.Clipboard?.setString === 'function') {
+        NativeModules.Clipboard.setString(accountNumber);
+      } else if (typeof global?.navigator?.clipboard?.writeText === 'function') {
+        await global.navigator.clipboard.writeText(accountNumber);
+      }
+    } catch (_) {}
+
     setCopiedAccount(true);
-    setTimeout(() => setCopiedAccount(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedAccount(false), 2000);
   };
 
   const handlePayPress = () => {
@@ -86,16 +117,19 @@ const PaymentModal = ({
         type: 'warning',
         primaryLabel: 'Got it',
       });
-      return;
+      return Promise.reject(new Error('Reference number required'));
     }
 
     if (onConfirmPayment) {
-      onConfirmPayment({
-        paymentMethod,
-        cardholderName,
-        referenceNumber: paymentMethod === 'gcash' ? gcashRefNumber.trim() : null,
-      });
+      return Promise.resolve(
+        onConfirmPayment({
+          paymentMethod,
+          cardholderName,
+          referenceNumber: paymentMethod === 'gcash' ? gcashRefNumber.trim() : null,
+        }),
+      );
     }
+    return Promise.resolve();
   };
 
   return (
@@ -185,7 +219,7 @@ const PaymentModal = ({
                 <View style={styles.planFeaturesList}>
                   {[
                     'Up to 5 vehicle profiles',
-                    'Unlimited Revy consultations',
+                    '100 Revy consultations / month',
                     'Photo, video & audio diagnostics',
                     'Smart maintenance tracking',
                   ].map(feat => (
@@ -426,26 +460,26 @@ const PaymentModal = ({
                 </View>
               </View>
 
-              {/* Primary Pay Pill */}
-              <TouchableOpacity
-                activeOpacity={0.88}
+              {/* Slide to Pay Commit Control */}
+              <SlideCommit
+                key={`${visible ? 'open' : 'closed'}-${paymentMethod}-${selectedCycle}`}
+                label={
+                  paymentMethod === 'gcash'
+                    ? 'Slide to submit payment'
+                    : `Slide to pay ${priceFormatted}`
+                }
+                doneLabel={paymentMethod === 'gcash' ? 'Submitted' : 'Paid'}
+                errorLabel="Payment failed"
+                onConfirm={handlePayPress}
+                trackColor={isDark ? '#26262E' : '#E5E7EB'}
+                handleColor={BRAND}
+                successColor={isDark ? STUDIO_LIME : '#16A34A'}
+                dangerColor="#EF4444"
+                height={56}
+                radius={28}
                 disabled={isSubmitting}
-                onPress={handlePayPress}
-                style={[styles.payPill, { opacity: isSubmitting ? 0.7 : 1 }]}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator color={STUDIO_INK_DARK} size="small" />
-                ) : (
-                  <>
-                    <Icon name="lock" size={17} color={STUDIO_INK_DARK} style={styles.payIcon} />
-                    <Text style={styles.payPillText}>
-                      {paymentMethod === 'gcash'
-                        ? 'Submit Payment'
-                        : `Pay ${priceFormatted}`}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
+                style={{ width: '100%', marginTop: 4 }}
+              />
 
               <Text style={[styles.demoNoteText, { color: theme.textSecondary }]}>
                 Demo checkout · No real charge will be made

@@ -102,6 +102,8 @@ export const diagnosisInputSchema = z.object({
     ensureObject,
     z.object({
       id: z.number().optional().nullable(),
+      id: z.union([z.number(), z.string()]).optional().nullable(),
+      guest_uuid: z.string().max(120).optional().nullable(),
       language: z.string().optional().default('en'),
       plan: z.string().optional().default('free'),
     }).default({})
@@ -118,6 +120,8 @@ export const diagnosisInputSchema = z.object({
       model: z.string().optional().default('Unknown'),
       year: z.union([z.string(), z.number()]).optional().default('Unknown'),
       model_number: z.string().optional().nullable(),
+      is_saved_vehicle: z.boolean().optional().default(true),
+      target_vehicle_desc: z.string().max(200).optional().nullable(),
     }).default({})
   ),
   diagnosis: z.object({

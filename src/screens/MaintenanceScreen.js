@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
+import FuseButton from '../components/FuseButton';
 import MaintenanceRecordModal from '../components/MaintenanceRecordModal';
 import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
@@ -240,10 +241,9 @@ const MaintenanceScreen = ({ navigation, route }) => {
     record => record.status === 'completed',
   );
 
-  // Fallback defaults matching design if data is fresh
   const dueSoonNum = dueSoonRecords.length > 0
     ? dueSoonRecords.length
-    : (dueSoonCount > 0 ? dueSoonCount : (safeDiagnosticItems.length > 0 ? safeDiagnosticItems.length : 4));
+    : (dueSoonCount > 0 ? dueSoonCount : safeDiagnosticItems.length);
 
   const overdueNum = overdueRecords.length > 0
     ? overdueRecords.length
@@ -254,10 +254,10 @@ const MaintenanceScreen = ({ navigation, route }) => {
     Number.isInteger(completedCount) ? completedCount : 0,
     safeHistoryItems.length,
   );
-  const completedNum = maxCompletedCount > 0 ? maxCompletedCount : 3;
+  const completedNum = maxCompletedCount;
 
   // Health display values
-  const displayHealth = typeof healthPercentage === 'number' ? healthPercentage : 44;
+  const displayHealth = typeof healthPercentage === 'number' ? healthPercentage : 100;
 
   const displayStatusLabel = (
     healthStatus?.label && healthStatus.label !== 'No maintenance activity yet'
@@ -271,8 +271,8 @@ const MaintenanceScreen = ({ navigation, route }) => {
     : 'All items up to date after recent diagnostics.';
 
   // Vehicle title & details
-  const vehicleName = getVehicleDisplayName(currentVehicle, 'Kawasaki KLX 150');
-  const vehicleDetails = getVehicleDisplayDetails(currentVehicle, '2020 • Motorcycle').replace('•', '·');
+  const vehicleName = getVehicleDisplayName(currentVehicle, 'Your Vehicle');
+  const vehicleDetails = getVehicleDisplayDetails(currentVehicle, 'Vehicle profile').replace('•', '·');
 
   // Single highest-priority maintenance action ("What needs attention?")
   const topAttentionItem = useMemo(() => {
@@ -601,13 +601,23 @@ const MaintenanceScreen = ({ navigation, route }) => {
                   <Text style={styles.studioAskRevText}>Ask Revy</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={[styles.studioMarkDoneBtn, { backgroundColor: theme.subtleFill }]}
-                  activeOpacity={0.8}
-                  onPress={() => markAsDone(topAttentionItem)}
-                >
-                  <Text style={[styles.studioMarkDoneText, { color: theme.text }]}>Mark done</Text>
-                </TouchableOpacity>
+                <FuseButton
+                  key={String(topAttentionItem.id || topAttentionItem.title)}
+                  label="Mark done"
+                  undoLabel="Undo"
+                  doneLabel="Done"
+                  size="sm"
+                  radius={18}
+                  undoWindow={3500}
+                  fuse="outline"
+                  fuseThickness={1.8}
+                  color={theme.text}
+                  background={theme.subtleFill}
+                  fuseColor={isDark ? STUDIO_LIME : '#16A34A'}
+                  commitOn="fuseEnd"
+                  settle="stay"
+                  onCommit={() => markAsDone(topAttentionItem)}
+                />
 
                 <TouchableOpacity
                   style={styles.studioGuideTextBtn}

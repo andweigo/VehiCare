@@ -54,7 +54,8 @@ describe('buildAuthUser', () => {
 
     expect(result.email).toBe('new-google-account@gmail.com');
     expect(result.displayName).toBe('New Google User');
-    expect(result.photoURL).toBe('https://cdn.example.com/new.png');
+    // Backend-selected avatar/photo takes precedence so Google Sign-In never overwrites chosen character avatars
+    expect(result.photoURL).toBe('https://cdn.example.com/old.png');
     expect(result.name).toBe('New Google User');
   });
 

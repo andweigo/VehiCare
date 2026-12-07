@@ -388,7 +388,11 @@ const AnnouncementModal = ({
    MAIN NOTIFICATIONS SCREEN
 ============================================================ */
 
-let sessionNotificationsCache = null;
+let sessionNotificationsCache = { userId: null, items: null };
+
+export const resetNotificationsScreenCache = () => {
+  sessionNotificationsCache = { userId: null, items: null };
+};
 
 const NotificationsScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
@@ -397,8 +401,20 @@ const NotificationsScreen = ({ navigation, route }) => {
   const { refreshActiveVehicle } = useVehicle();
   const { user } = useAuth();
 
-  const [notifications, setNotifications] = useState(() => sessionNotificationsCache || []);
-  const [loading, setLoading] = useState(() => sessionNotificationsCache === null);
+  const cacheUserId = user?.id || user?.uid || 'guest';
+  const [notifications, setNotifications] = useState(() =>
+    sessionNotificationsCache.userId === cacheUserId &&
+    Array.isArray(sessionNotificationsCache.items)
+      ? sessionNotificationsCache.items
+      : [],
+  );
+  const [loading, setLoading] = useState(
+    () =>
+      !(
+        sessionNotificationsCache.userId === cacheUserId &&
+        Array.isArray(sessionNotificationsCache.items)
+      ),
+  );
   const showSkeleton = useScreenSkeleton(loading, 'Notifications');
   const [refreshing, setRefreshing] = useState(false);
   const [category, setCategory] = useState('All');
@@ -467,7 +483,7 @@ const NotificationsScreen = ({ navigation, route }) => {
                 : item,
             )
           : [];
-        sessionNotificationsCache = normalizedItems;
+        sessionNotificationsCache = { userId: cacheUserId, items: normalizedItems };
         setNotifications(normalizedItems);
       }
     } catch (error) {
@@ -721,7 +737,7 @@ const NotificationsScreen = ({ navigation, route }) => {
     const remaining = Math.max(0, filteredNotifications.length - shown);
 
     return (
-      <View style={[styles.paginationCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={styles.paginationFooter}>
         <Text style={[styles.paginationInfoText, { color: theme.textSecondary, textAlign: 'center', marginBottom: remaining > 0 ? 10 : 0 }]}>
           Showing <Text style={{ color: theme.text, fontFamily: 'Inter_18pt-Bold' }}>{shown}</Text> of <Text style={{ color: theme.text, fontFamily: 'Inter_18pt-Bold' }}>{filteredNotifications.length}</Text>
         </Text>
@@ -732,8 +748,8 @@ const NotificationsScreen = ({ navigation, route }) => {
             style={[
               styles.paginationNavButton,
               {
-                backgroundColor: theme.surfaceAlt,
-                borderColor: theme.border,
+                backgroundColor: theme.subtleFill,
+                borderColor: 'transparent',
                 alignSelf: 'center',
                 paddingHorizontal: 18,
               },
@@ -1346,13 +1362,20 @@ const styles = StyleSheet.create({
   },
 
   /* PAGINATION */
+  paginationFooter: {
+    marginTop: 14,
+    marginBottom: 28,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+  },
   paginationCard: {
     marginTop: 14,
     marginBottom: 28,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    marginHorizontal: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    backgroundColor: 'transparent',
   },
   paginationInfoRow: {
     flexDirection: 'row',

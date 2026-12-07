@@ -38,7 +38,9 @@ export const VehicleProvider = ({ children }) => {
 
   const {
     isAuthenticated,
+    isNewRegistration,
     user,
+    updateUser,
     logoutSignal,
   } = useAuth();
 
@@ -115,6 +117,14 @@ export const VehicleProvider = ({ children }) => {
       return null;
     }
 
+    // Prefer the server-authoritative isActive flag returned by /my-vehicles
+    const explicitlyActive = vehicleList.find(
+      v => Boolean(v?.isActive || v?.is_active || v?.active) && !v?.isArchived && !v?.archived_at,
+    );
+    if (explicitlyActive) {
+      return explicitlyActive;
+    }
+
     const activeVehicleId =
       user?.active_vehicle_id ||
       user?.activeVehicleId ||
@@ -131,13 +141,6 @@ export const VehicleProvider = ({ children }) => {
       if (matchedVehicle) {
         return matchedVehicle;
       }
-    }
-
-    const explicitlyActive = vehicleList.find(
-      v => Boolean(v?.is_active || v?.isActive || v?.active) && !v?.isArchived && !v?.archived_at,
-    );
-    if (explicitlyActive) {
-      return explicitlyActive;
     }
 
     const firstNonArchived = vehicleList.find(v => !v?.isArchived && !v?.archived_at);
@@ -273,7 +276,21 @@ export const VehicleProvider = ({ children }) => {
     |--------------------------------------------------------------------------
     */
 
-    setActiveVehicle(selectedVehicle);
+    setActiveVehicle({ ...selectedVehicle, isActive: true, is_active: true });
+    setVehicles(prev =>
+      prev.map(v => ({
+        ...v,
+        isActive: String(v.id) === String(vehicleId),
+        is_active: String(v.id) === String(vehicleId),
+      })),
+    );
+
+    if (user && typeof updateUser === 'function') {
+      updateUser({
+        ...user,
+        active_vehicle_id: selectedVehicle.id,
+      }).catch(() => {});
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -424,6 +441,7 @@ export const VehicleProvider = ({ children }) => {
           let accountList = await refreshActiveVehicle();
 
           if (
+            isNewRegistration &&
             Array.isArray(accountList) &&
             accountList.length === 0 &&
             guestCandidate

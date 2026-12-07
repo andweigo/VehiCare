@@ -74,7 +74,7 @@ const AIUsageCard = React.memo(({
     : `${remaining} consultation${remaining === 1 ? '' : 's'} left`;
 
   const sublineText = isGuest
-    ? '5 guest consultations total'
+    ? `${limit} guest consultations total`
     : resetShortDate
     ? `Resets ${resetShortDate}`
     : 'Resets on the 1st of next month';

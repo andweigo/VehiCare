@@ -70,7 +70,13 @@
                 @if(count($causes) > 0)
                     <ul class="space-y-2 text-xs text-[#A1A1AA] list-disc list-inside">
                         @foreach($causes as $cause)
-                            <li>{{ $cause }}</li>
+                            @php
+                                $causeText = is_array($cause)
+                                    ? ($cause['cause'] ?? $cause['name'] ?? $cause['title'] ?? json_encode($cause))
+                                    : (string) $cause;
+                                $causeReason = is_array($cause) ? ($cause['reason'] ?? $cause['likelihood'] ?? null) : null;
+                            @endphp
+                            <li>{{ $causeText }}@if($causeReason) — <span class="text-[#71717A]">{{ $causeReason }}</span>@endif</li>
                         @endforeach
                     </ul>
                 @else
@@ -85,7 +91,12 @@
                     @if(count($actions) > 0)
                         <ul class="space-y-2 text-xs text-white list-disc list-inside">
                             @foreach($actions as $act)
-                                <li>{{ $act }}</li>
+                                @php
+                                    $actText = is_array($act)
+                                        ? ($act['action'] ?? $act['what_to_do'] ?? $act['title'] ?? $act['text'] ?? json_encode($act))
+                                        : (string) $act;
+                                @endphp
+                                <li>{{ $actText }}</li>
                             @endforeach
                         </ul>
                     @else

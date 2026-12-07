@@ -16,6 +16,8 @@ class Announcement extends Model
         'scheduled_at',
         'expires_at',
         'published_at',
+        'delivery_completed_at',
+        'recipient_snapshot_at',
         'created_by',
     ];
 

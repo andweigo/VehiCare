@@ -1,7 +1,15 @@
+export const AUTH_INPUT_LIMITS = {
+  NAME_MIN: 2,
+  NAME_MAX: 100,
+  EMAIL_MAX: 254,
+  PASSWORD_MIN: 8,
+  PASSWORD_MAX: 72,
+};
+
 export const getPasswordRequirements = password => [
   {
     label: '8 Chars',
-    valid: password.length >= 8,
+    valid: password.length >= AUTH_INPUT_LIMITS.PASSWORD_MIN && password.length <= AUTH_INPUT_LIMITS.PASSWORD_MAX,
   },
   {
     label: 'A-Z',

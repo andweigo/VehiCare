@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AdminActionAuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\SqlSafe;
 use Illuminate\Support\Facades\Schema;
 
 class UserController extends Controller
@@ -26,7 +27,7 @@ class UserController extends Controller
             'chat_sessions',
             'manual_premium_grants',
             'feedback_submissions',
-            'announcements',
+            'announcement_deliveries',
             'announcement_recipients',
             'sessions',
         ];
@@ -61,9 +62,10 @@ class UserController extends Controller
             ->withCount(['vehicles', 'activeVehicles']);
 
         if ($search = $request->input('search')) {
-            $query->where(function ($subQuery) use ($search) {
-                $subQuery->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+            $pattern = SqlSafe::likeContains((string) $search);
+            $query->where(function ($subQuery) use ($pattern) {
+                $subQuery->where('name', 'like', $pattern)
+                    ->orWhere('email', 'like', $pattern);
             });
         }
 
@@ -122,6 +124,9 @@ class UserController extends Controller
             $user = User::where('role', User::ROLE_USER)->lockForUpdate()->findOrFail($id);
             $wasActive = (bool) $user->is_active;
             $user->update(['is_active' => $validated['is_active'] ?? $user->is_active]);
+            if (! $user->is_active) {
+                $user->tokens()->delete();
+            }
             if ($wasActive !== (bool) $user->is_active) {
                 app(AdminActionAuditService::class)->record($request->user(), 'user_status_changed', 'user', $user->id, [
                     'is_active' => (bool) $user->is_active,
@@ -137,6 +142,9 @@ class UserController extends Controller
         $user = DB::transaction(function () use ($id, $request) {
             $user = User::where('role', User::ROLE_USER)->lockForUpdate()->findOrFail($id);
             $user->update(['is_active' => ! $user->is_active]);
+            if (! $user->is_active) {
+                $user->tokens()->delete();
+            }
             app(AdminActionAuditService::class)->record($request->user(), 'user_status_changed', 'user', $user->id, [
                 'is_active' => (bool) $user->is_active,
             ]);

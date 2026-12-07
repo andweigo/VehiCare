@@ -118,7 +118,12 @@ const SubscriptionReceiptModal = ({ visible, onClose, receipt }) => {
     ? '₱1,490.00'
     : '₱149.00';
   const method = String(receipt.payment_method || receipt.paymentMethod || 'CARD').toUpperCase();
-  const status = String(receipt.refund_status || receipt.status || 'PENDING').toUpperCase();
+  const normalizedRefundStatus = String(receipt.refund_status || '').toLowerCase();
+  const status = String(
+    normalizedRefundStatus === 'processing' || normalizedRefundStatus === 'refunded'
+      ? receipt.refund_status
+      : receipt.status || 'PENDING',
+  ).toUpperCase();
   const dateText = formatReceiptDate(receipt.submitted_at || receipt.created_at || receipt.date);
   const customerName = receipt.customerName || 'VehiCare Member';
   const customerEmail = receipt.customerEmail || '';

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -565,6 +566,7 @@ export default function AskVehiCareScreen({
   } = useAIUsage();
   const isPremium = Boolean(
     usage?.plan === 'premium' ||
+    user?.subscription_plan === 'premium' ||
     user?.subscription === 'premium' ||
     user?.is_premium ||
     user?.plan === 'premium'
@@ -613,14 +615,15 @@ export default function AskVehiCareScreen({
 
   const vehiclePlanLimit = useMemo(() => {
     const rawLimit =
+      user?.vehicle_limit ??
       usage?.vehicle_allowance ??
       usage?.vehicle_limit ??
       usage?.entitlements?.vehicle_allowance ??
       usage?.entitlements?.max_saved_vehicles ??
       user?.vehicle_allowance ??
-      (isPremium ? 3 : 1);
+      (isPremium ? 5 : 1);
     const parsed = Number(rawLimit);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : isPremium ? 3 : 1;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : isPremium ? 5 : 1;
   }, [usage, user, isPremium]);
 
   const registeredVehicleCount = Array.isArray(vehicles) ? vehicles.length : 0;
@@ -723,6 +726,14 @@ export default function AskVehiCareScreen({
       if (copyTimeoutRef.current) {
         clearTimeout(copyTimeoutRef.current);
       }
+      if (recordingIntervalRef.current) {
+        clearInterval(recordingIntervalRef.current);
+        recordingIntervalRef.current = null;
+      }
+      try {
+        NitroSound?.stopRecorder?.().catch?.(() => {});
+        NitroSound?.stopPlayer?.().catch?.(() => {});
+      } catch (_) {}
     };
   }, []);
 
@@ -1340,7 +1351,7 @@ export default function AskVehiCareScreen({
       if (!isPremium) {
         Alert.alert(
           'Vehicle Limit Reached',
-          `Your Free plan includes ${vehiclePlanLimit} vehicle profile (0 slots remaining). Upgrade to VehiCare Premium to manage up to 3 vehicles.`,
+          `Your Free plan includes ${vehiclePlanLimit} vehicle profile (0 slots remaining). Upgrade to VehiCare Premium to manage up to 5 vehicles.`,
           [
             { text: 'Not Now', style: 'cancel' },
             {
@@ -1489,32 +1500,10 @@ export default function AskVehiCareScreen({
   */
 
   const handleOwnShopSelected = () => {
-    Alert.prompt(
-      'Preferred Repair Shop',
-      'Enter the name of your preferred repair shop or mechanic:',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm Choice',
-          onPress: async (shopName) => {
-            if (shopName && shopName.trim()) {
-              try {
-                await vehicleApi.createServiceReferral({
-                  diagnostic_id: selectedDiagnosis?.id || null,
-                  shop_name: shopName.trim(),
-                  is_custom_shop: true,
-                  notes: 'User specified preferred external repair shop',
-                });
-                Alert.alert('Shop Selection Noted', `Recorded your preferred repair shop: "${shopName.trim()}".`);
-              } catch (e) {
-                // Ignore silent error
-              }
-            }
-          },
-        },
-      ],
-      'plain-text',
-    );
+    navigation.navigate('RepairShops', {
+      initialOption: 'own',
+      diagnosis: selectedDiagnosis,
+    });
   };
 
   const handleDiagnosticResponse = async resultData => {
@@ -1657,13 +1646,17 @@ export default function AskVehiCareScreen({
     }
 
     const errorData = error?.response?.data || {};
+    const fallbackPlan = !isAuthenticated ? 'guest' : isPremium ? 'premium' : 'free';
+    const fallbackLimit = fallbackPlan === 'premium' ? 100 : fallbackPlan === 'guest' ? 5 : 20;
+    const fallbackPeriod = fallbackPlan === 'guest' ? 'total' : 'monthly';
     if (typeof setQuotaExhausted === 'function') {
       setQuotaExhausted({
-        limit: errorData.limit || 20,
-        used: errorData.used || 20,
+        plan: errorData.plan || fallbackPlan,
+        limit: errorData.limit ?? fallbackLimit,
+        used: errorData.used ?? errorData.limit ?? fallbackLimit,
         remaining: 0,
         exhausted: true,
-        period: errorData.period || 'monthly',
+        period: errorData.period || fallbackPeriod,
         reset_at: errorData.reset_at || null,
       });
     }
@@ -2066,6 +2059,7 @@ export default function AskVehiCareScreen({
       const mime = asset.type || (fileName.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
 
       setAttachedVideo(null);
+      setAttachedAudio(null);
       setAttachedImage({
         uri: rawUri,
         fileName,
@@ -2119,6 +2113,7 @@ export default function AskVehiCareScreen({
       const mime = asset.type || (fileName.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
 
       setAttachedVideo(null);
+      setAttachedAudio(null);
       setAttachedImage({
         uri: rawUri,
         fileName,
@@ -2175,6 +2170,7 @@ export default function AskVehiCareScreen({
       }
 
       setAttachedImage(null);
+      setAttachedAudio(null);
       setAttachedVideo({
         uri: asset.uri,
         fileName: asset.fileName || 'recorded_video.mp4',
@@ -2230,6 +2226,7 @@ export default function AskVehiCareScreen({
       }
 
       setAttachedImage(null);
+      setAttachedAudio(null);
       setAttachedVideo({
         uri: asset.uri,
         fileName: asset.fileName || 'selected_video.mp4',
@@ -2272,11 +2269,22 @@ export default function AskVehiCareScreen({
       await NitroSound.startRecorder();
       setIsRecording(true);
 
+      const maxAudioSec =
+        Number(usage?.media?.max_audio_sec) ||
+        (isPremium ? 60 : isAuthenticated ? 30 : 20);
+
       if (recordingIntervalRef.current) {
         clearInterval(recordingIntervalRef.current);
       }
       recordingIntervalRef.current = setInterval(() => {
-        setRecordingSeconds(sec => sec + 1);
+        setRecordingSeconds(sec => {
+          const next = sec + 1;
+          if (next >= maxAudioSec) {
+            stopRecording();
+            return maxAudioSec;
+          }
+          return next;
+        });
       }, 1000);
     } catch (error) {
       console.warn('[AskVehiCareScreen] NitroSound startRecorder error:', error);
@@ -3576,124 +3584,6 @@ export default function AskVehiCareScreen({
 
           {isSending && <AiThinkingBubble />}
         </ScrollView>
-
-        {/* DRAFT ATTACHED PHOTO PREVIEW */}
-        {attachedImage && (
-          <View style={[styles.studioDraftStrip, { backgroundColor: theme.surface }]}>
-            <TouchableOpacity
-              style={styles.studioDraftThumbWrap}
-              activeOpacity={0.85}
-              onPress={() => setFullScreenImage(attachedImage.uri)}
-            >
-              <Image source={{ uri: attachedImage.uri }} style={styles.studioDraftThumb} />
-            </TouchableOpacity>
-
-            <View style={styles.studioDraftInfo}>
-              <Text style={[styles.studioDraftTitle, { color: theme.text }]} numberOfLines={1}>
-                {attachedImage.fileName || 'Attached photo'}
-              </Text>
-              <Text style={[styles.studioDraftSub, { color: theme.textSecondary }]} numberOfLines={1}>
-                Photo · Tap thumbnail to preview
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              style={[styles.studioDraftRemoveBtn, { backgroundColor: theme.subtleFill }]}
-              onPress={() => setAttachedImage(null)}
-              activeOpacity={0.75}
-              accessibilityLabel="Remove photo"
-            >
-              <Ionicons name="close" size={16} color={theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* DRAFT ATTACHED VIDEO PREVIEW */}
-        {attachedVideo && (
-          <View style={[styles.studioDraftStrip, { backgroundColor: theme.surface }]}>
-            <TouchableOpacity
-              style={[styles.studioDraftThumbWrap, styles.studioDraftVideoThumb, { backgroundColor: theme.subtleFill }]}
-              activeOpacity={0.85}
-              onPress={() => setActivePlaybackVideo(attachedVideo.uri)}
-            >
-              <Ionicons name="play" size={18} color={theme.accent} style={{ marginLeft: 2 }} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.studioDraftInfo}
-              activeOpacity={0.85}
-              onPress={() => setActivePlaybackVideo(attachedVideo.uri)}
-            >
-              <Text style={[styles.studioDraftTitle, { color: theme.text }]} numberOfLines={1}>
-                {attachedVideo.fileName || 'Attached video'}
-              </Text>
-              <Text style={[styles.studioDraftSub, { color: theme.textSecondary }]} numberOfLines={1}>
-                Video · {attachedVideo.durationSec}s · {attachedVideo.fileSizeMb} MB
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.studioDraftRemoveBtn, { backgroundColor: theme.subtleFill }]}
-              onPress={() => setAttachedVideo(null)}
-              activeOpacity={0.75}
-              accessibilityLabel="Remove video"
-            >
-              <Ionicons name="close" size={16} color={theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* LIVE RECORDING BAR */}
-        {isRecording && (
-          <View style={[styles.studioDraftStrip, { backgroundColor: theme.surface }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 10 }}>
-              <View style={[styles.recordingDot, { backgroundColor: '#EF4444' }]} />
-              <Text style={[styles.studioDraftTitle, { color: theme.text }]}>
-                Listening... {formatRecordingTime(recordingSeconds)}
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={[styles.studioDraftRemoveBtn, { backgroundColor: 'rgba(239, 68, 68, 0.16)' }]}
-              onPress={cancelRecording}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="trash-outline" size={15} color="#EF4444" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.studioDraftRemoveBtn, { backgroundColor: theme.accent }]}
-              onPress={stopRecording}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="checkmark" size={16} color={STUDIO_INK_DARK} />
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* DRAFT ATTACHED AUDIO PREVIEW */}
-        {attachedAudio && !isRecording && (
-          <View style={[styles.studioDraftStrip, { backgroundColor: theme.surface }]}>
-            <View style={{ flex: 1 }}>
-              <VoiceMessagePlayer
-                audioUri={attachedAudio.uri}
-                isPlaying={playingAudioId === 'draft-audio'}
-                onTogglePlay={() => handlePlayAudio('draft-audio', attachedAudio.uri)}
-                isUser={false}
-              />
-            </View>
-            <TouchableOpacity
-              style={[styles.studioDraftRemoveBtn, { backgroundColor: theme.subtleFill }]}
-              onPress={() => {
-                if (playingAudioId === 'draft-audio') {
-                  handlePlayAudio('draft-audio', attachedAudio.uri);
-                }
-                setAttachedAudio(null);
-              }}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="close" size={16} color={theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        )}
 
         {/* QUICK-REPLY ANSWER PILLS ABOVE COMPOSER */}
         {activeClarificationOptions.length > 0 && (

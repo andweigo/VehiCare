@@ -87,15 +87,16 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
 
   const isPremium = user?.subscription_plan === 'premium';
+  const vehicleLimit = user?.vehicle_limit ?? (isPremium ? 5 : 1);
   const activeVehiclesCount = Array.isArray(vehicles)
     ? vehicles.filter(v => !v?.isArchived && !v?.archived_at).length
     : 0;
-  const isFreePlanAtLimit =
+  const isPlanAtLimit =
     isAuthenticated &&
     !isGuest &&
-    !isPremium &&
     (route?.params?.mode ?? 'create') !== 'correct' &&
-    activeVehiclesCount >= 1;
+    activeVehiclesCount >= vehicleLimit;
+  const isFreePlanAtLimit = isPlanAtLimit && !isPremium;
 
   const isNavigatingForwardRef = useRef(false);
 
@@ -105,13 +106,13 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
       return;
     }
 
-    if (isGuest && typeof exitGuestMode === 'function') {
-      exitGuestMode();
+    if (navigation.canGoBack()) {
+      navigation.goBack();
       return;
     }
 
-    if (navigation.canGoBack()) {
-      navigation.goBack();
+    if (isGuest && typeof exitGuestMode === 'function') {
+      exitGuestMode();
       return;
     }
 
@@ -127,13 +128,13 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
         return true;
       }
 
-      if (isGuest && typeof exitGuestMode === 'function') {
-        exitGuestMode();
+      if (navigation.canGoBack()) {
+        navigation.goBack();
         return true;
       }
 
-      if (navigation.canGoBack()) {
-        navigation.goBack();
+      if (isGuest && typeof exitGuestMode === 'function') {
+        exitGuestMode();
         return true;
       }
 
@@ -173,9 +174,11 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
   }, [step, previousStep, isGuest, exitGuestMode, navigation]);
 
   const customVehicleModal = useCustomVehicleModal({
+    vehicleType,
     brand: brand || brandSearch,
     model: model || modelSearch,
     year: year || yearSearch,
+    onValidate: validateCurrentVehicle,
     onSave: setCustomVehicleProfile,
   });
 
@@ -203,7 +206,11 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
       }
 
       if (isAddFromMyVehicles) {
-        navigation.replace('Vehicles');
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+        } else {
+          navigation.replace('Vehicles');
+        }
       } else {
         navigation.replace('VehicleLoading', { vehicle: response });
       }
@@ -218,6 +225,14 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
   const handleBrandChange = text => {
     resetValidationAlerts?.();
     setBrandSearch(text);
+
+    if (isCustomVehicle) {
+      setCustomVehicleProfile(text, modelSearch || model, yearSearch || year, null, {
+        skipValidation: true,
+        preserveRaw: true,
+      });
+      return;
+    }
 
     if (text !== brand) {
       setBrand('', null);
@@ -239,6 +254,16 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
 
     resetValidationAlerts?.();
     setModelSearch(text);
+    if (isCustomVehicle) {
+      setCustomVehicleProfile(brandSearch || brand, text, yearSearch || year, null, {
+        skipValidation: true,
+        preserveRaw: true,
+      });
+      return;
+    }
+    if (text !== model) {
+      setModel('', null);
+    }
     openDropdown('model');
   };
 
@@ -257,6 +282,13 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
     const numericValue = text.replace(/[^0-9]/g, '');
 
     setYearSearch(numericValue);
+    if (isCustomVehicle) {
+      setCustomVehicleProfile(brandSearch || brand, modelSearch || model, numericValue, null, {
+        skipValidation: true,
+        preserveRaw: true,
+      });
+      return;
+    }
     openDropdown('year');
   };
 
@@ -386,10 +418,13 @@ const VehicleDetailsScreen = ({ navigation, route }) => {
 
         <CustomVehicleModal
           visible={customVehicleModal.visible}
+          vehicleType={vehicleType}
           brand={customVehicleModal.customBrand}
           model={customVehicleModal.customModel}
           year={customVehicleModal.customYear}
           error={customVehicleModal.error}
+          validating={customVehicleModal.validating}
+          validationFeedback={customVehicleModal.validationFeedback}
           onBrandChange={customVehicleModal.setCustomBrand}
           onModelChange={customVehicleModal.setCustomModel}
           onYearChange={customVehicleModal.setCustomYear}

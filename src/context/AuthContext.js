@@ -254,6 +254,13 @@ export const AuthProvider = ({
   const [isNewRegistration, setIsNewRegistrationState] =
     useState(false);
 
+  const [pendingAuthRedirect, setPendingAuthRedirect] =
+    useState(null);
+
+  const consumePendingAuthRedirect = useCallback(() => {
+    setPendingAuthRedirect(null);
+  }, []);
+
   const refreshUserRef = useRef(null);
   const isLoggingOutRef = useRef(false);
 
@@ -984,6 +991,24 @@ export const AuthProvider = ({
               null,
           );
 
+        const requiresOtp = !authUser?.email_verified_at;
+        if (requiresOtp && authUser?.email) {
+          try {
+            await sendOtpApi(authUser.email, 'registration');
+          } catch (otpErr) {
+            console.warn('[AuthContext] Automatic OTP send warning during googleLogin:', otpErr?.message || otpErr);
+          }
+
+          return {
+            user: authUser,
+            token: null,
+            accountVehicles: [],
+            hasAccountVehicles: false,
+            requiresOtp: true,
+            email: authUser?.email,
+          };
+        }
+
         await persistAuthState(
           authToken,
           authUser,
@@ -995,21 +1020,12 @@ export const AuthProvider = ({
         } =
           await loadAccountVehicles();
 
-        const requiresOtp = !authUser?.email_verified_at;
-        if (requiresOtp && authUser?.email) {
-          try {
-            await sendOtpApi(authUser.email, 'registration');
-          } catch (otpErr) {
-            console.warn('[AuthContext] Automatic OTP send warning during googleLogin:', otpErr?.message || otpErr);
-          }
-        }
-
         return {
           user: authUser,
           token: authToken,
           accountVehicles,
           hasAccountVehicles,
-          requiresOtp,
+          requiresOtp: false,
           email: authUser?.email,
         };
       } catch (error) {
@@ -1336,7 +1352,11 @@ export const AuthProvider = ({
         if (
           currentUser &&
           currentUser.subscription_plan === data.user.subscription_plan &&
+          currentUser.subscription_status === data.user.subscription_status &&
+          currentUser.subscription_cycle === data.user.subscription_cycle &&
+          currentUser.subscription_expires_at === data.user.subscription_expires_at &&
           currentUser.vehicle_limit === data.user.vehicle_limit &&
+          currentUser.active_vehicle_id === data.user.active_vehicle_id &&
           currentUser.role === data.user.role
         ) {
           return currentUser;
@@ -1501,6 +1521,9 @@ export const AuthProvider = ({
         isNewRegistration,
         setIsNewRegistration,
         completeRegistrationAuth,
+        pendingAuthRedirect,
+        setPendingAuthRedirect,
+        consumePendingAuthRedirect,
 
         verifyUserEmail,
         updateUser,

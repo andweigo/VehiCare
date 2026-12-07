@@ -157,7 +157,7 @@ class AIAssistantActionService
                 'model_number' => $modelNumber ?: null,
             ]);
 
-            if (!$lockedUser->active_vehicle_id) {
+            if (!$lockedUser->active_vehicle_id || !empty($params['set_active'])) {
                 $lockedUser->active_vehicle_id = $vehicle->id;
                 $lockedUser->save();
             }
@@ -183,6 +183,24 @@ class AIAssistantActionService
                 'success' => false,
                 'message' => 'Vehicle not found or you do not have permission to edit it.',
                 'code' => 'VEHICLE_NOT_FOUND',
+            ];
+        }
+
+        // Enforce the same admin-approved VehicleCorrectionRequest workflow as PUT /vehicles/{id}
+        $approvedCorrection = \App\Models\VehicleCorrectionRequest::where('user_id', $user->id)
+            ->where('vehicle_id', $vehicle->id)
+            ->where('status', 'approved')
+            ->where(function ($q) {
+                $q->whereNull('edit_expires_at')->orWhere('edit_expires_at', '>', now());
+            })
+            ->latest('id')
+            ->first();
+
+        if (! $approvedCorrection) {
+            return [
+                'success' => false,
+                'message' => 'Vehicle profile details are protected. Please submit a Vehicle Correction Request in My Garage for admin approval before modifying vehicle specs.',
+                'code' => 'CORRECTION_APPROVAL_REQUIRED',
             ];
         }
 

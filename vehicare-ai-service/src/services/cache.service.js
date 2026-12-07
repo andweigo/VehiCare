@@ -67,6 +67,8 @@ class CacheService {
       userId = null,
       historicalContext = {},
       diagnosticState = {},
+      analysisDepth = 'balanced',
+      stepContextKey = null,
       promptVersion = 'diagnosis-v2',
     } = params;
 
@@ -119,6 +121,8 @@ class CacheService {
       type: effectiveType,
       promptVersion,
       plan,
+      analysisDepth: String(analysisDepth || 'balanced').toLowerCase().trim(),
+      stepContextKey: stepContextKey || null,
       vehicle: {
         vType,
         vBrand,

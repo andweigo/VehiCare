@@ -106,7 +106,7 @@ const Sidebar = ({
   onClose,
   topInset = 0,
 }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, loginGoogle } = useAuth();
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
 
@@ -390,17 +390,34 @@ const Sidebar = ({
       <NeedHelpSignInModal
         visible={authPrompt.visible}
         onClose={authPrompt.closeNeedHelpSignInModal}
-        onGoogleSignIn={() => {
+        onGoogleSignIn={async () => {
           authPrompt.closeNeedHelpSignInModal();
-          navigation.navigate('Login');
+          onClose?.();
+          if (typeof loginGoogle === 'function') {
+            try {
+              const res = await loginGoogle();
+              if (res?.requiresOtp) {
+                navigation?.navigate?.('OtpVerification', {
+                  email: res.email,
+                  purpose: 'registration',
+                });
+              }
+              return;
+            } catch (_) {
+              // Fall back to Login screen if Google Sign-In fails/cancels
+            }
+          }
+          navigation?.navigate?.('Login');
         }}
         onSignInPress={() => {
           authPrompt.closeNeedHelpSignInModal();
-          navigation.navigate('Login');
+          onClose?.();
+          navigation?.navigate?.('Login');
         }}
         onSignUpPress={() => {
           authPrompt.closeNeedHelpSignInModal();
-          navigation.navigate('Register');
+          onClose?.();
+          navigation?.navigate?.('Register');
         }}
         vehicleName={profileName}
         vehicleMeta={planSummary}

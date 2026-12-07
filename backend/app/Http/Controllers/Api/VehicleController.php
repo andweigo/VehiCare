@@ -10,6 +10,7 @@ use App\Models\VehicleModel;
 use App\Models\VehicleType;
 use App\Models\User;
 use App\Notifications\VehicleCorrectionRequestCompleted;
+use App\Services\VehicleValidationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -198,6 +199,54 @@ class VehicleController extends Controller
             }
         }
 
+        // Enforce server-side AI/existence validation when adding a custom vehicle profile
+        $isCustomSubmission = (
+            empty($validated['vehicle_brand_id'])
+            || empty($validated['vehicle_model_id'])
+            || empty($validated['vehicle_year_id'])
+        ) && (
+            !empty($validated['custom_brand'])
+            || !empty($validated['custom_model'])
+            || !empty($validated['custom_year'])
+        );
+
+        if ($isCustomSubmission) {
+            $typeRecord = !empty($validated['vehicle_type_id'])
+                ? VehicleType::find($validated['vehicle_type_id'])
+                : null;
+            $brandName = !empty($validated['custom_brand'])
+                ? trim((string) $validated['custom_brand'])
+                : (string) (VehicleBrand::find($validated['vehicle_brand_id'] ?? null)?->name ?? '');
+            $modelName = !empty($validated['custom_model'])
+                ? trim((string) $validated['custom_model'])
+                : (string) (VehicleModel::find($validated['vehicle_model_id'] ?? null)?->name ?? '');
+            $yearVal = $validated['custom_year'] ?? null;
+
+            $validation = app(VehicleValidationService::class)->validateVehicle([
+                'vehicle_type' => (string) ($typeRecord?->name ?? 'Car'),
+                'brand' => $brandName,
+                'model' => $modelName,
+                'year' => $yearVal,
+                'custom_brand' => $brandName,
+                'custom_model' => $modelName,
+                'custom_year' => $yearVal,
+                'model_number' => $validated['model_number'] ?? null,
+            ]);
+
+            if (
+                ($validation['status'] ?? '') === 'invalid'
+                || ($validation['status'] ?? '') === 'invalid_vin'
+                || ($validation['is_valid'] ?? true) === false
+                || ($validation['vehicle_exists'] ?? true) === false
+            ) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $validation['reason'] ?? 'This custom vehicle could not be verified as a real vehicle.',
+                    'validation' => $validation,
+                ], 422);
+            }
+        }
+
         $user = $request->user();
         $result = DB::transaction(function () use ($user, $validated) {
             $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
@@ -236,12 +285,8 @@ class VehicleController extends Controller
             $vehicleAllowance = $lockedUser->vehicleAllowance();
             $isPremium = $lockedUser->isPremium();
 
-            // Permanently enforce total registered vehicles against allowance for ALL plans
-            // (eliminates any archive-based unlimited vehicle loophole).
+            // Permanently enforce active registered vehicles against allowance for ALL plans
             $countToCheck = $lockedUser->vehicles()->whereNull('archived_at')->count();
-            if ($lockedUser->vehicles()->whereNotNull('archived_at')->exists()) {
-                $lockedUser->vehicles()->whereNotNull('archived_at')->delete();
-            }
 
             if ($countToCheck >= $vehicleAllowance) {
                 return [
@@ -294,11 +339,6 @@ class VehicleController extends Controller
     public function myVehicles(Request $request): JsonResponse
     {
         $user = $request->user();
-        // Permanently purge any legacy archived vehicles for this user.
-        if ($user->vehicles()->whereNotNull('archived_at')->exists()) {
-            $user->vehicles()->whereNotNull('archived_at')->delete();
-        }
-
         $activeVehicleId = $user->active_vehicle_id;
 
         $vehicles = $user

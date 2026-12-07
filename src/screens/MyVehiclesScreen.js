@@ -5,7 +5,9 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Modal,
   Platform,
+  Pressable,
   SectionList,
   StatusBar,
   StyleSheet,
@@ -24,7 +26,6 @@ import ConfirmActionModal from '../components/ConfirmActionModal';
 import LimitModal from '../components/LimitModal';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
-import VehicleCard from '../components/VehicleCard';
 import VehicleProfileModal from '../components/VehicleProfileModal';
 
 import {
@@ -193,14 +194,25 @@ const MyVehiclesScreen = ({ navigation, route }) => {
   const { openSidebar } = useSidebar();
   const { healthPercentage } = useVehicleHealth();
 
-  const [vehicles, setVehicles] =
-    useState([]);
+  const {
+    vehicles: contextVehicles,
+    activeVehicle: accountActive,
+    pendingVehicle,
+    setActiveVehicle,
+    refreshActiveVehicle,
+  } = useVehicle();
+
+  const [vehicles, setVehicles] = useState(() =>
+    Array.isArray(contextVehicles) && contextVehicles.length > 0
+      ? contextVehicles.map(normalizeVehicle)
+      : [],
+  );
 
   const [plan, setPlan] =
     useState('free');
 
   const [loading, setLoading] =
-    useState(true);
+    useState(() => !(Array.isArray(contextVehicles) && contextVehicles.length > 0));
 
   const [activeLoadingId, setActiveLoadingId] =
     useState(null);
@@ -223,6 +235,9 @@ const MyVehiclesScreen = ({ navigation, route }) => {
   const [sortOrder, setSortOrder] =
     useState('recent');
 
+  const [sortModalVisible, setSortModalVisible] =
+    useState(false);
+
   const [limitModalVisible, setLimitModalVisible] =
     useState(false);
 
@@ -241,13 +256,6 @@ const MyVehiclesScreen = ({ navigation, route }) => {
   const vehicleLimit =
     user?.vehicle_limit ??
     (isPremium ? 5 : 1);
-
-  const {
-    activeVehicle: accountActive,
-    pendingVehicle,
-    setActiveVehicle,
-    refreshActiveVehicle,
-  } = useVehicle();
 
   /*
    * ============================================
@@ -349,11 +357,20 @@ const MyVehiclesScreen = ({ navigation, route }) => {
       [displayVehicles],
     );
 
+  const contextVehicleCount = useMemo(
+    () =>
+      Array.isArray(contextVehicles)
+        ? contextVehicles.filter(
+            v => v && !v.isArchived && !v.archived_at && v.status !== 'archived',
+          ).length
+        : 0,
+    [contextVehicles],
+  );
+
   const vehicleCount =
     useMemo(
-      () =>
-        displayVehicles.length,
-      [displayVehicles],
+      () => Math.max(displayVehicles.length, contextVehicleCount),
+      [displayVehicles.length, contextVehicleCount],
     );
 
   const canAddVehicle = vehicleCount < vehicleLimit;
@@ -366,45 +383,31 @@ const MyVehiclesScreen = ({ navigation, route }) => {
 
   const sortedVehicles =
     useMemo(() => {
-      const compareDates = (a, b) => {
-        const parseDate = value => {
-          const date =
-            new Date(value);
+      const parseDate = value => {
+        if (!value) return 0;
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+      };
 
-          return Number.isNaN(
-            date.getTime(),
-          )
-            ? 0
-            : date.getTime();
-        };
+      const compareVehicles = (a, b) => {
+        if (sortOrder === 'alphabetical') {
+          const aName = getVehicleDisplayName(a, '').toLowerCase();
+          const bName = getVehicleDisplayName(b, '').toLowerCase();
+          return aName.localeCompare(bName);
+        }
 
-        const aTime = parseDate(
-          a.created_at ??
-            a.createdAt,
-        );
+        const aTime = parseDate(a.created_at ?? a.createdAt);
+        const bTime = parseDate(b.created_at ?? b.createdAt);
 
-        const bTime = parseDate(
-          b.created_at ??
-            b.createdAt,
-        );
-
-        if (
-          sortOrder ===
-          'oldest'
-        ) {
+        if (sortOrder === 'oldest') {
           return aTime - bTime;
         }
 
         return bTime - aTime;
       };
 
-      return [
-        ...displayVehicles,
-      ].sort(compareDates);
-    }, [
-      displayVehicles,
-      sortOrder,
-    ]);
+      return [...displayVehicles].sort(compareVehicles);
+    }, [displayVehicles, sortOrder]);
 
   /*
    * ============================================
@@ -479,10 +482,10 @@ const MyVehiclesScreen = ({ navigation, route }) => {
         }
 
         /*
-         * GUEST USER OR LOCAL CACHE FALLBACK
+         * GUEST USER LOCAL STORAGE (never bleed guest vehicles into authenticated accounts)
          */
 
-        if (!user || parsedVehicles.length === 0) {
+        if (!user) {
           const storedVehicles =
             await AsyncStorage.getItem(
               VEHICLES_STORAGE_KEY,
@@ -644,15 +647,25 @@ const MyVehiclesScreen = ({ navigation, route }) => {
     };
   }, [navigation]);
 
+  const handledDeepLinkRef = useRef(null);
   useEffect(() => {
-    if (route?.params?.vehicle || route?.params?.openVehicleId) {
-      const target = route.params.vehicle || displayVehicles.find(v => String(v.id) === String(route.params.openVehicleId));
-      if (target) {
-        setSelectedVehicle(target);
-        setProfileVisible(true);
-      }
+    const paramVehicle = route?.params?.vehicle;
+    const paramId = route?.params?.openVehicleId;
+    if (!paramVehicle && !paramId) return;
+
+    const deepLinkKey = String(paramId || paramVehicle?.id || 'vehicle');
+    if (handledDeepLinkRef.current === deepLinkKey) return;
+
+    const target =
+      paramVehicle ||
+      displayVehicles.find(v => String(v.id) === String(paramId));
+    if (target) {
+      handledDeepLinkRef.current = deepLinkKey;
+      setSelectedVehicle(target);
+      setProfileVisible(true);
+      navigation?.setParams?.({ vehicle: undefined, openVehicleId: undefined });
     }
-  }, [route?.params?.vehicle, route?.params?.openVehicleId, displayVehicles]);
+  }, [route?.params?.vehicle, route?.params?.openVehicleId, displayVehicles, navigation]);
 
   /*
    * ============================================
@@ -807,6 +820,10 @@ const MyVehiclesScreen = ({ navigation, route }) => {
     () => {
       if (!canAddVehicle) {
         setLimitModalVisible(true);
+        return;
+      }
+
+      if (loading && user) {
         return;
       }
 
@@ -1244,7 +1261,7 @@ const MyVehiclesScreen = ({ navigation, route }) => {
     const displayHealth =
       typeof healthPercentage === 'number' && Number.isFinite(healthPercentage)
         ? Math.round(healthPercentage)
-        : 94;
+        : null;
 
     return (
       <>
@@ -1374,11 +1391,20 @@ const MyVehiclesScreen = ({ navigation, route }) => {
                 <Text
                   style={[
                     styles.specValue,
-                    { color: displayHealth < 45 ? BRAND : isDark ? STUDIO_LIME : '#16A34A' },
+                    {
+                      color:
+                        displayHealth === null
+                          ? theme.textSecondary
+                          : displayHealth < 45
+                          ? BRAND
+                          : isDark
+                          ? STUDIO_LIME
+                          : '#16A34A',
+                    },
                   ]}
                   numberOfLines={1}
                 >
-                  {displayHealth}%
+                  {displayHealth !== null ? `${displayHealth}%` : '—'}
                 </Text>
               </View>
             </View>
@@ -1532,14 +1558,14 @@ const MyVehiclesScreen = ({ navigation, route }) => {
               <TouchableOpacity
                 style={[styles.sortDropdownBtn, { backgroundColor: theme.subtleFill }]}
                 activeOpacity={0.75}
-                onPress={() => {
-                  setSortOrder(prev =>
-                    prev === 'recent' ? 'alphabetical' : 'recent',
-                  );
-                }}
+                onPress={() => setSortModalVisible(true)}
               >
                 <Text style={[styles.sortDropdownText, { color: theme.textSecondary }]}>
-                  {sortOrder === 'alphabetical' ? 'Name' : 'Recent'}
+                  {sortOrder === 'alphabetical'
+                    ? 'Name (A–Z)'
+                    : sortOrder === 'oldest'
+                    ? 'Oldest'
+                    : 'Recent'}
                 </Text>
                 <Icon
                   name="keyboard-arrow-down"
@@ -1590,11 +1616,15 @@ const MyVehiclesScreen = ({ navigation, route }) => {
             handleCloseProfile
           }
           vehicleProfile={
+            displayVehicles.find(v => String(v.id) === String(selectedVehicle.id)) ||
             selectedVehicle
           }
           isPremium={
             isPremium
           }
+          onPhotoUpdated={() => {
+            loadVehicles();
+          }}
           onCorrectVehicle={() =>
             handleCorrectVehicle(
               selectedVehicle,
@@ -1607,6 +1637,83 @@ const MyVehiclesScreen = ({ navigation, route }) => {
           }
         />
       )}
+
+      {/* SORT DROPDOWN SHEET */}
+      <Modal
+        visible={sortModalVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setSortModalVisible(false)}
+      >
+        <View style={styles.sortModalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setSortModalVisible(false)}
+          />
+          <View
+            style={[
+              styles.sortModalSheet,
+              {
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.sortModalHandle,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.18)'
+                    : 'rgba(16,16,20,0.14)',
+                },
+              ]}
+            />
+            <Text style={[styles.sortModalTitle, { color: theme.text }]}>
+              Sort vehicles
+            </Text>
+            {[
+              { id: 'recent', label: 'Recent (Newest first)', icon: 'schedule' },
+              { id: 'oldest', label: 'Oldest first', icon: 'history' },
+              { id: 'alphabetical', label: 'Name (A–Z)', icon: 'sort-by-alpha' },
+            ].map(option => {
+              const active = sortOrder === option.id;
+              return (
+                <TouchableOpacity
+                  key={option.id}
+                  activeOpacity={0.78}
+                  style={[
+                    styles.sortOptionRow,
+                    { borderBottomColor: theme.border },
+                  ]}
+                  onPress={() => {
+                    setSortOrder(option.id);
+                    setSortModalVisible(false);
+                  }}
+                >
+                  <View style={styles.sortOptionLeft}>
+                    <Icon
+                      name={option.icon}
+                      size={18}
+                      color={active ? BRAND : theme.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.sortOptionLabel,
+                        { color: active ? BRAND : theme.text },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  </View>
+                  {active ? <Icon name="check" size={18} color={BRAND} /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
 
       {/* VEHICLE LIMIT MODAL */}
 
@@ -1638,22 +1745,30 @@ const MyVehiclesScreen = ({ navigation, route }) => {
       {/* CONFIRMATION */}
 
       <ConfirmActionModal
-        visible={
-          confirmVisible
+        visible={confirmVisible}
+        title={
+          confirmAction === 'setActive'
+            ? 'Switch Active Vehicle'
+            : confirmAction === 'archive'
+            ? 'Archive Vehicle'
+            : confirmAction === 'restore'
+            ? 'Restore Vehicle'
+            : 'Correct Vehicle Information'
         }
-        title="Correct Vehicle Information"
-        message="Vehicle information is protected to keep your diagnostic and maintenance history associated with the correct vehicle. If you entered incorrect information during setup, you can correct those details now."
+        message={
+          confirmAction === 'setActive'
+            ? 'Set this vehicle as your active vehicle for diagnostics, maintenance, and health tracking?'
+            : confirmAction === 'archive'
+            ? 'Vehicle archiving is no longer supported. Use Correction Requests to fix vehicle details.'
+            : confirmAction === 'restore'
+            ? 'Restore this vehicle to your active garage?'
+            : 'Vehicle information is protected to keep your diagnostic and maintenance history associated with the correct vehicle. If you entered incorrect information during setup, you can correct those details now.'
+        }
         primaryLabel="Continue"
         secondaryLabel="Cancel"
         destructive={false}
-        onConfirm={
-          handleConfirmAction
-        }
-        onCancel={() =>
-          setConfirmVisible(
-            false,
-          )
-        }
+        onConfirm={handleConfirmAction}
+        onCancel={() => setConfirmVisible(false)}
       />
     </SafeAreaView>
   );
@@ -1962,6 +2077,48 @@ const styles = StyleSheet.create({
     color: STUDIO_INK_DARK,
     fontSize: 13,
     marginLeft: 6,
+  },
+
+  sortModalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.56)',
+  },
+  sortModalSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 28,
+  },
+  sortModalHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  sortModalTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 16,
+    marginBottom: 8,
+  },
+  sortOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sortOptionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  sortOptionLabel: {
+    fontFamily: 'Inter_18pt-Medium',
+    fontSize: 14,
   },
 });
 

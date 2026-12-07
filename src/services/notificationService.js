@@ -329,7 +329,10 @@ export const markAsRead = async id => {
     const unreadCount = await getUnreadCount();
     if (typeof unreadCount === 'number') {
       const remainingNotif = getLatestUnreadNotification();
-      if (remainingNotif) {
+      const canShowPush = await shouldShowPushNotification(remainingNotif);
+      if (!canShowPush) {
+        await setDeviceBadgeCount(0);
+      } else if (remainingNotif) {
         await setDeviceBadgeCount(unreadCount, remainingNotif);
       } else {
         await setDeviceBadgeCount(unreadCount);
@@ -415,7 +418,11 @@ export const updateNotificationPreferences = async data => {
     return cachedPreferences;
   } catch (err) {
     console.warn('[notificationService] Failed to update preferences on server:', err?.message);
-    return merged;
+    cachedPreferences = previous;
+    try {
+      await AsyncStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(previous));
+    } catch (_) {}
+    throw err;
   }
 };
 

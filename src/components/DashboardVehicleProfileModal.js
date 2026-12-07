@@ -528,13 +528,15 @@ const DashboardVehicleProfileModal = ({
                 const typeLabel = getDisplayValue(rawType, '') || deducedType;
 
                 const vehicleIdStr = vehicle?.id != null ? String(vehicle.id) : null;
-                const isActive = Boolean(
-                  (activeId && vehicleIdStr === activeId) ||
-                  (profileId && vehicleIdStr === profileId) ||
-                  vehicle?.is_active === true ||
-                  vehicle?.status === 'active' ||
-                  index === 0,
-                );
+                const resolvedActiveId = activeId || profileId;
+                const isActive = resolvedActiveId
+                  ? vehicleIdStr === resolvedActiveId
+                  : Boolean(
+                      vehicle?.isActive === true ||
+                        vehicle?.is_active === true ||
+                        vehicle?.status === 'active' ||
+                        index === 0,
+                    );
 
                 const photoUri = resolveVehiclePhoto(vehicle);
                 const targetId = vehicle?.id || 'current';

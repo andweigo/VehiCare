@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import SplitScreenHeader from '../components/SplitScreenHeader';
+import { useAuth } from '../context/AuthContext';
 import { HELP_RESOURCES } from '../data/helpResources';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
@@ -17,6 +18,7 @@ import { useTheme } from '../theme/ThemeContext';
 const HelpArticleScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const { isAuthenticated } = useAuth();
   const articleId = route?.params?.articleId;
 
   const article = useMemo(
@@ -27,6 +29,11 @@ const HelpArticleScreen = ({ navigation, route }) => {
 
   const handleAction = () => {
     if (article?.actionScreen && navigation) {
+      // Auth-only routes are not registered in the authenticated navigator
+      if (isAuthenticated && (article.actionScreen === 'Register' || article.actionScreen === 'ForgotPassword')) {
+        navigation.navigate('Profile');
+        return;
+      }
       navigation.navigate(article.actionScreen);
     } else {
       navigation.goBack();

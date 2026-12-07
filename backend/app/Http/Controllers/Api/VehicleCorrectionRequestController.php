@@ -73,9 +73,9 @@ class VehicleCorrectionRequestController extends Controller
             ], 422);
         }
 
-        // 2. Cooldown Check: 7-day cooldown after an approved vehicle update to prevent abuse
+        // 2. Cooldown Check: 7-day cooldown after an approved/completed vehicle update to prevent abuse
         $recentApproved = VehicleCorrectionRequest::where('vehicle_id', $vehicle->id)
-            ->where('status', 'approved')
+            ->whereIn('status', ['approved', 'completed'])
             ->where(function ($query) {
                 $query->where('approved_at', '>', now()->subDays(7))
                     ->orWhere('completed_at', '>', now()->subDays(7));

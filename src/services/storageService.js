@@ -509,6 +509,8 @@ const SESSION_EXACT_KEYS = [
   '@vehicare_feedback_submissions', // SendFeedbackScreen local submissions
   '@vehicare_notification_preferences', // notificationService local copy
   '@vehicare_completed_maintenance', // legacy un-scoped completion cache
+  '@vehicare_vehicle_photos_map', // local vehicle photos map
+  '@vehicare_saved_receipts', // user subscription receipts
 ];
 
 const SESSION_KEY_PREFIXES = [

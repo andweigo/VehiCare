@@ -18,11 +18,14 @@ import { vehicleApi } from '../api/vehicleApi';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
+import { locationService } from '../services/locationService';
+
 const NearbyShopsModal = ({
   visible,
   onClose,
   diagnosticId,
-  vehicleTypeInput = 'car',
+  vehicleTypeInput,
+  vehicleType: vehicleTypeProp,
   onReferralSuccess,
 }) => {
   const { theme } = useTheme();
@@ -32,10 +35,11 @@ const NearbyShopsModal = ({
   const [selectedShopId, setSelectedShopId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const rawVehicleType = vehicleTypeInput ?? vehicleTypeProp ?? 'car';
   const vehicleType =
-    typeof vehicleTypeInput === 'object' && vehicleTypeInput !== null
-      ? vehicleTypeInput.name || vehicleTypeInput.type || 'car'
-      : String(vehicleTypeInput || 'car');
+    typeof rawVehicleType === 'object' && rawVehicleType !== null
+      ? rawVehicleType.name || rawVehicleType.type || 'car'
+      : String(rawVehicleType || 'car');
 
   useEffect(() => {
     if (visible) {
@@ -65,13 +69,25 @@ const NearbyShopsModal = ({
 
   const fetchNearbyShops = async () => {
     setLoading(true);
-    await requestLocationPermission();
+    const hasPermission = await requestLocationPermission();
+
+    let latitude = 14.5995;
+    let longitude = 120.9842;
+    if (hasPermission && typeof locationService?.getCurrentLocation === 'function') {
+      try {
+        const coords = await locationService.getCurrentLocation();
+        if (coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
+          latitude = coords.latitude;
+          longitude = coords.longitude;
+        }
+      } catch (_) {}
+    }
 
     try {
       const results = await vehicleApi.getNearbyShops({
         vehicle_type: vehicleType,
-        latitude: 14.6507,
-        longitude: 121.0315,
+        latitude,
+        longitude,
       });
       setShops(Array.isArray(results) ? results : []);
     } catch (error) {

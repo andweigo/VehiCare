@@ -207,9 +207,20 @@ const DashboardScreen = ({ navigation }) => {
 
   const totalDue = Math.max(0, (Number(dueSoonCount) || 0) + (Number(overdueCount) || 0));
   const totalTips = Array.isArray(allRecommendations) ? allRecommendations.length : 0;
-  const doneTips = Number(completedCount) || 0;
+  const doneTips = Array.isArray(allRecommendations)
+    ? allRecommendations.filter(item =>
+        typeof isRecommendationCompleted === 'function'
+          ? isRecommendationCompleted(item)
+          : false,
+      ).length
+    : 0;
+  const defaultConsultationLimit = !isAuthenticated
+    ? 5
+    : user?.subscription_plan === 'premium'
+    ? 100
+    : 20;
   const remainingConsultations =
-    typeof usage?.remaining === 'number' ? usage.remaining : 20;
+    typeof usage?.remaining === 'number' ? usage.remaining : defaultConsultationLimit;
   const upNextTasks = Array.isArray(allRecommendations)
     ? allRecommendations
         .filter(item =>
@@ -392,7 +403,7 @@ const DashboardScreen = ({ navigation }) => {
                     navigation.navigate('AskVehiCare');
                     return;
                   }
-                  openAuthPrompt('Ask VehiCare', {
+                  openAuthPrompt('Ask Revy', {
                     name: 'AskVehiCare',
                     params: null,
                   });

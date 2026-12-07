@@ -263,7 +263,12 @@ const runDiagnosisPipeline = async (payload) => {
   }
 
   // 4. EXECUTE PIPELINE WITH DEDUPLICATION & CONCURRENCY QUEUE
-  return await dedupService.execute(cacheKey, async () => {
+  // When executing a shared cacheable request, isolate Caller A's abort signal from the
+  // shared in-flight promise so disconnecting Caller A never aborts Caller B.
+  const sharedSignal = cacheKey ? null : payload?.clientSignal;
+  const diagnosisPhaseStartTime = Date.now();
+
+  const sharedExecution = dedupService.execute(cacheKey, async () => {
     const queueEnterTime = Date.now();
 
     try {
@@ -306,7 +311,7 @@ const runDiagnosisPipeline = async (payload) => {
         let mediaErrorNotice = null;
 
         try {
-          // 7. Call Gemini API with media-aware total budget
+          // 7. Call Gemini API with fresh diagnosis-phase budget (unstarved by audio validation)
           response = await callGemini({
             prompt,
             mediaBase64,
@@ -315,9 +320,9 @@ const runDiagnosisPipeline = async (payload) => {
             requestType,
             inputType,
             analysisDepth,
-            startTime,
+            startTime: diagnosisPhaseStartTime,
             totalBudgetMs: resolveTotalBudgetMs(inputType, Boolean(mediaBase64)),
-            clientSignal: payload?.clientSignal,
+            clientSignal: sharedSignal,
           });
         } catch (geminiError) {
           const isMediaError = [
@@ -390,6 +395,7 @@ const runDiagnosisPipeline = async (payload) => {
               analysisDepth,
               startTime: Date.now(),
               totalBudgetMs: fallbackTextBudgetMs,
+              clientSignal: sharedSignal,
             });
           } else {
             if (isMediaError && !hasUsableSymptoms) {
@@ -417,7 +423,7 @@ const runDiagnosisPipeline = async (payload) => {
         requestType,
         userKey: diagUserKey,
         planTier: diagPlanTier,
-        signal: payload?.clientSignal,
+        signal: sharedSignal,
       });
 
       const { response: geminiResponse, queueWaitMs, mediaFallbackUsed, mediaErrorNotice } = geminiResult;
@@ -889,6 +895,45 @@ const runDiagnosisPipeline = async (payload) => {
       throw err;
     }
   }, requestId);
+
+  // If this is a shared cacheable execution and the caller has an abort signal,
+  // race only the caller's await against their signal without aborting the shared job.
+  if (cacheKey && payload?.clientSignal) {
+    const callerSignal = payload.clientSignal;
+    if (callerSignal.aborted) {
+      sharedExecution.catch(() => {});
+      const abortErr = new Error('Client cancelled the request.');
+      abortErr.code = 'CLIENT_CANCELLED';
+      abortErr.statusCode = 499;
+      abortErr.retryable = false;
+      throw abortErr;
+    }
+
+    let onAbort = null;
+    const callerAbortPromise = new Promise((_, reject) => {
+      onAbort = () => {
+        const abortErr = new Error('Client cancelled the request.');
+        abortErr.code = 'CLIENT_CANCELLED';
+        abortErr.statusCode = 499;
+        abortErr.retryable = false;
+        reject(abortErr);
+      };
+      callerSignal.addEventListener('abort', onAbort, { once: true });
+    });
+
+    try {
+      return await Promise.race([sharedExecution, callerAbortPromise]);
+    } catch (err) {
+      sharedExecution.catch(() => {});
+      throw err;
+    } finally {
+      if (onAbort) {
+        callerSignal.removeEventListener('abort', onAbort);
+      }
+    }
+  }
+
+  return await sharedExecution;
 };
 
 const normalizeConfidence = (confidence) => {
@@ -1065,6 +1110,13 @@ export const normalizeMaintenanceTasks = (tasks, vehicleContext = {}) => {
       description: description || `Recommended inspection: ${title}`,
       urgency,
       is_inspection,
+      ...(item && typeof item === 'object' ? {
+        what_to_do: item.what_to_do || undefined,
+        why_it_matters: item.why_it_matters || undefined,
+        when_due: item.when_due || undefined,
+        skill_level: item.skill_level || undefined,
+        completion_check: item.completion_check || undefined,
+      } : {}),
     };
   }).filter(Boolean);
 
@@ -1117,6 +1169,9 @@ export const normalizeSmartRecommendations = (recommendations, vehicleContext = 
       reason,
       warning_signs,
       safety_precaution,
+      ...(item && typeof item === 'object' && item.category_section
+        ? { category_section: item.category_section }
+        : {}),
     };
   }).filter(Boolean);
 

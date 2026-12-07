@@ -294,7 +294,7 @@ describe('AI Usage Context & State Management', () => {
     });
 
     expect(contextValue.usage.used).toBe(21);
-    expect(contextValue.feedbackNotice).toContain('AI consultation recorded');
+    expect(contextValue.feedbackNotice).toContain('Revy consultation recorded');
 
     // Fast-forward feedback notice timer
     act(() => {

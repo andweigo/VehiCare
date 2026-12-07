@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\VehicleCorrectionRequest;
 use App\Notifications\VehicleCorrectionRequestApproved;
 use App\Notifications\VehicleCorrectionRequestRejected;
+use App\Services\AdminActionAuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -45,11 +46,29 @@ class VehicleCorrectionRequestController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($request, $correctionRequest) {
-                $vehicle = $correctionRequest->vehicle;
-                $requestedValues = (array)$correctionRequest->requested_values;
+            $alreadyProcessed = false;
+            DB::transaction(function () use ($request, $id, &$alreadyProcessed) {
+                $correctionRequest = VehicleCorrectionRequest::with(['user', 'vehicle'])
+                    ->whereKey($id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-                // Step 3: Apply requested values to actual vehicle record safely
+                if ($correctionRequest->status !== 'pending') {
+                    $alreadyProcessed = true;
+                    return;
+                }
+
+                $vehicle = $correctionRequest->vehicle;
+                $allowedFields = array_values(array_filter(
+                    (array) $correctionRequest->requested_fields,
+                    static fn ($field) => is_string($field) && $field !== ''
+                ));
+                $rawRequestedValues = (array) $correctionRequest->requested_values;
+                $requestedValues = ! empty($allowedFields)
+                    ? array_intersect_key($rawRequestedValues, array_flip($allowedFields))
+                    : $rawRequestedValues;
+
+                // Step 3: Apply only explicitly requested values to actual vehicle record safely
                 $vehicle->applyCorrectionValues($requestedValues);
                 $vehicle->save();
 
@@ -63,9 +82,20 @@ class VehicleCorrectionRequestController extends Controller
                 $correctionRequest->admin_notes = $request->input('admin_notes');
                 $correctionRequest->save();
 
-                // Step 5: Send notification to user
+                // Step 5: Send notification to user & record admin audit trail
                 $correctionRequest->user->notify(new VehicleCorrectionRequestApproved($correctionRequest));
+                app(AdminActionAuditService::class)->record(
+                    $request->user(),
+                    'vehicle_correction_approved',
+                    'vehicle_correction_request',
+                    $correctionRequest->id,
+                    ['vehicle_id' => $vehicle->id, 'user_id' => $correctionRequest->user_id]
+                );
             });
+
+            if ($alreadyProcessed) {
+                return back()->withErrors(['status' => 'This request has already been processed and is no longer pending.']);
+            }
         } catch (Throwable $e) {
             return back()->withErrors(['error' => 'Failed to apply vehicle update: ' . $e->getMessage()]);
         }
@@ -90,14 +120,36 @@ class VehicleCorrectionRequestController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($correctionRequest, $validated) {
+            $alreadyProcessed = false;
+            DB::transaction(function () use ($request, $id, $validated, &$alreadyProcessed) {
+                $correctionRequest = VehicleCorrectionRequest::with(['user', 'vehicle'])
+                    ->whereKey($id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($correctionRequest->status !== 'pending') {
+                    $alreadyProcessed = true;
+                    return;
+                }
+
                 $correctionRequest->status = 'rejected';
                 $correctionRequest->rejected_at = now();
                 $correctionRequest->admin_notes = $validated['admin_notes'];
                 $correctionRequest->save();
 
                 $correctionRequest->user->notify(new VehicleCorrectionRequestRejected($correctionRequest));
+                app(AdminActionAuditService::class)->record(
+                    $request->user(),
+                    'vehicle_correction_rejected',
+                    'vehicle_correction_request',
+                    $correctionRequest->id,
+                    ['vehicle_id' => $correctionRequest->vehicle_id, 'user_id' => $correctionRequest->user_id]
+                );
             });
+
+            if ($alreadyProcessed) {
+                return back()->withErrors(['status' => 'This request has already been processed and is no longer pending.']);
+            }
         } catch (Throwable $e) {
             return back()->withErrors(['error' => 'Failed to reject request: ' . $e->getMessage()]);
         }

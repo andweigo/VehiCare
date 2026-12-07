@@ -670,8 +670,8 @@ const DiagnosticResultModal = ({
                   ESTIMATED REPAIR COST
                 </Text>
                 <Text style={[styles.costHero, { color: theme.text }]}>
-                  ₱{diagnosis.estimated_cost.min.toLocaleString()} – ₱
-                  {diagnosis.estimated_cost.max.toLocaleString()}{' '}
+                  ₱{Number(diagnosis.estimated_cost.min || 0).toLocaleString()} – ₱
+                  {Number(diagnosis.estimated_cost.max || 0).toLocaleString()}{' '}
                   {diagnosis.estimated_cost.currency || 'PHP'}
                 </Text>
                 <Text style={[styles.costNote, { color: theme.textSecondary }]}>

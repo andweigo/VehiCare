@@ -22,9 +22,10 @@ class NhtsaController extends Controller
                 'data' => $makes,
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::warning('[NhtsaController] makes failed: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage(),
+                'message' => 'Unable to retrieve vehicle makes at this time.',
             ], 500);
         }
     }
@@ -39,9 +40,10 @@ class NhtsaController extends Controller
                 'data' => $models,
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::warning('[NhtsaController] models failed: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage(),
+                'message' => 'Unable to retrieve vehicle models at this time.',
             ], 500);
         }
     }
@@ -56,9 +58,10 @@ class NhtsaController extends Controller
                 'data' => $data,
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::warning('[NhtsaController] decodeVin failed: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage(),
+                'message' => 'Unable to decode VIN at this time.',
             ], 500);
         }
     }

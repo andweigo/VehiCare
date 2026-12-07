@@ -296,7 +296,7 @@ class LegalConsentAndSessionTest extends TestCase
         \Laravel\Sanctum\Sanctum::actingAs($other);
 
         $this->getJson('/api/vehicles/' . $vehicle->id)->assertStatus(404);
-        $this->deleteJson('/api/vehicles/' . $vehicle->id)->assertStatus(404);
+        $this->deleteJson('/api/vehicles/' . $vehicle->id)->assertStatus(410);
 
         $mine = $this->getJson('/api/my-vehicles')->assertOk();
         $this->assertStringNotContainsString((string) $vehicle->id . '"', json_encode($mine->json('data') ?? []) . '"x');

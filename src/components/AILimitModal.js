@@ -104,7 +104,7 @@ const AILimitModal = ({
                 ? 'Create a free account to unlock 20 monthly Revy consultations and save your diagnostic history.'
                 : isFree
                 ? 'Upgrade to Premium for 100 monthly Revy consultations, deep repair guides, and extended video analysis.'
-                : 'Your 100 Premium consultations for this cycle have been used. Your allowance resets next billing cycle.'}
+                : `Your ${usage?.limit || 100} Premium consultations for this cycle have been used. Your allowance resets next billing cycle.`}
             </Text>
 
             {isGuest && (

@@ -92,13 +92,14 @@ class VehicleLimitEnforcementTest extends TestCase
             $createdVehicles[] = $vehicle;
         }
 
-        // Archive the first vehicle
+        // Archiving is permanently retired (410 Gone), so users cannot free slots by archiving
         $archiveResponse = $this->deleteJson("/api/vehicles/{$createdVehicles[0]->id}");
-        $archiveResponse->assertStatus(200);
+        $archiveResponse->assertStatus(410)
+            ->assertJsonPath('status', 'error');
 
         $createdVehicles[0]->refresh();
-        $this->assertNotNull($createdVehicles[0]->archived_at);
-        $this->assertSame(4, $premiumUser->activeVehicles()->count());
+        $this->assertNull($createdVehicles[0]->archived_at);
+        $this->assertSame(5, $premiumUser->activeVehicles()->count());
         $this->assertSame(5, $premiumUser->vehicles()->count());
 
         // Attempt to create a 6th vehicle profile
@@ -112,13 +113,13 @@ class VehicleLimitEnforcementTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonPath('status', 'error')
-            ->assertJsonPath('message', 'Your Premium plan allows up to 5 vehicle profile(s) (including archived vehicles).');
+            ->assertJsonPath('message', 'Your Premium plan allows up to 5 vehicle profile(s).');
 
         // Verify total vehicle count remains 5
         $this->assertSame(5, $premiumUser->vehicles()->count());
     }
 
-    public function test_premium_user_can_unarchive_vehicle_when_within_limit(): void
+    public function test_premium_user_unarchive_endpoint_is_permanently_retired(): void
     {
         $premiumUser = User::factory()->create([
             'subscription_plan' => User::SUBSCRIPTION_PREMIUM,
@@ -139,11 +140,8 @@ class VehicleLimitEnforcementTest extends TestCase
         ]);
 
         $unarchiveResponse = $this->postJson("/api/vehicles/{$vehicle1->id}/unarchive");
-        $unarchiveResponse->assertStatus(200)
-            ->assertJsonPath('status', 'success');
-
-        $vehicle1->refresh();
-        $this->assertNull($vehicle1->archived_at);
+        $unarchiveResponse->assertStatus(410)
+            ->assertJsonPath('status', 'error');
     }
 
     public function test_free_user_enforces_one_active_vehicle_rule(): void
@@ -176,25 +174,16 @@ class VehicleLimitEnforcementTest extends TestCase
         ]);
         $response2->assertStatus(422)
             ->assertJsonPath('status', 'error')
-            ->assertJsonPath('message', 'Your current plan allows only 1 active vehicle(s). Upgrade to add more vehicles.');
+            ->assertJsonPath('message', 'Your Free plan allows only 1 registered vehicle. Upgrade to Premium to add more vehicles.');
 
-        // 3. Free user archives first vehicle
+        // 3. Archiving is permanently retired (410 Gone)
         $archiveResponse = $this->deleteJson("/api/vehicles/{$firstVehicleId}");
-        $archiveResponse->assertStatus(200);
+        $archiveResponse->assertStatus(410)
+            ->assertJsonPath('status', 'error');
 
-        // 4. Free user can now create another active vehicle
-        $response3 = $this->postJson('/api/vehicles', [
-            'vehicle_type_id' => $this->type->id,
-            'vehicle_brand_id' => $this->brand->id,
-            'vehicle_model_id' => $this->model->id,
-            'vehicle_year_id' => $this->year->id,
-            'model_number' => 'FREE-003',
-        ]);
-        $response3->assertStatus(201);
-
-        // 5. Attempting to unarchive the first vehicle while the second is active is rejected
+        // 4. Attempting to unarchive is also permanently retired (410 Gone)
         $unarchiveResponse = $this->postJson("/api/vehicles/{$firstVehicleId}/unarchive");
-        $unarchiveResponse->assertStatus(422)
+        $unarchiveResponse->assertStatus(410)
             ->assertJsonPath('status', 'error');
     }
 }

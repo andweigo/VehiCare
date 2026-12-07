@@ -25,11 +25,11 @@ const getWebSocketUrlConfig = () => {
     const urlClean = apiBase.replace(/^https?:\/\//, '').split('/')[0];
     const parts = urlClean.split(':');
     const host = parts[0] || '127.0.0.1';
-    // Reverb runs on 8080 by default in Laravel setup unless specified
-    const port = parts[1] ? parseInt(parts[1], 10) : 8080;
+    const port = parts[1] ? parseInt(parts[1], 10) : (isEncrypted ? 443 : 8080);
     const appKey = 'vehicare_key_2026';
 
-    const wsUrl = `${wsScheme}://${host}:${port}/app/${appKey}?protocol=7&client=js&version=8.4.0`;
+    const portSuffix = (isEncrypted && port === 443) || (!isEncrypted && port === 80) ? '' : `:${port}`;
+    const wsUrl = `${wsScheme}://${host}${portSuffix}/app/${appKey}?protocol=7&client=js&version=8.4.0`;
     return { wsUrl, apiBase, host, port };
   } catch (e) {
     return {

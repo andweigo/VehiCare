@@ -17,8 +17,7 @@ class GeminiService
             (string) config('services.gemini.api_key', '')
         );
 
-        // Gemini model confirmed working by direct PHP cURL test.
-        $this->primaryModel = 'gemini-3.6-flash';
+        $this->primaryModel = (string) config('services.gemini.model', 'gemini-3.6-flash');
     }
 
     /**
@@ -195,7 +194,7 @@ class GeminiService
     }
 
     /**
-     * Validate vehicle combination and model-year consistency using Gemini.
+     * Validate vehicle existence, type compatibility, and model-year consistency using Gemini.
      */
     public function validateVehicleData(
         string $vehicleType,
@@ -210,67 +209,106 @@ class GeminiService
             return null;
         }
 
-        $prompt = "You are an expert automotive database assistant.\n\n" .
-            "Validate whether the following vehicle combination is real, and provide valid production years:\n" .
-            "Vehicle Type: {$vehicleType}\n" .
-            "Brand: {$brand}\n" .
-            "Model: {$model}\n";
+        $currentYear = (int) date('Y');
+        $yearLine = $year !== null ? "Requested Year: {$year}" : 'Requested Year: Not specified';
+        $vinLine = ($modelNumber !== null && $modelNumber !== '') ? "Model Number/Variant: {$modelNumber}" : '';
 
-        if ($year !== null) {
-            $prompt .= "Requested Year: {$year}\n";
-        }
-        if ($modelNumber !== null && $modelNumber !== '') {
-            $prompt .= "Model Number/Variant: {$modelNumber}\n";
-        }
+        $prompt = <<<PROMPT
+You are Revy's strict automotive, motorcycle, and bicycle registry fact-checker.
 
-        $prompt .= "\nReturn ONLY valid JSON with this exact structure (no markdown, no code block fences):\n" .
-            "{\n" .
-            '  "is_valid": true,' . "\n" .
-            '  "status": "verified",' . "\n" .
-            '  "confidence": 0.95,' . "\n" .
-            '  "production_year_start": 2015,' . "\n" .
-            '  "production_year_end": 2024,' . "\n" .
-            '  "suggested_years": [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024],' . "\n" .
-            '  "year_valid": true,' . "\n" .
-            '  "reason": "The vehicle is a valid production model."' . "\n" .
-            "}";
+Verify whether the following vehicle ACTUALLY EXISTS in the real world (including global, Asian, and Southeast Asian / Philippine market models such as Toyota Vios/Wigo/Innova/Fortuner, Mitsubishi Mirage/Montero/Xpander, Honda Click/Beat/PCX/ADV/Wave/XRM/TMX, Yamaha Mio/NMAX/Aerox/Sniper, Suzuki Raider/Smash/Burgman, Kawasaki Barako/Rouser, Rusi, Motorstar, Racal, Skygo, CFMoto, SYM, Kymco, Geely, Chery, BYD, MG, Foton, Trinx, Sunpeed, Mountainpeak, Giant, Trek, Specialized, etc.).
 
-        try {
-            $response = $this->callGeminiApi($this->primaryModel, $prompt);
+INPUT TO VERIFY:
+Vehicle Type: {$vehicleType}
+Brand: {$brand}
+Model: {$model}
+{$yearLine}
+{$vinLine}
+Current Calendar Year: {$currentYear}
 
-            if (!$response) {
-                return null;
-            }
+STRICT VALIDATION RULES:
+1. FIRST check if the input is gibberish, fictional, a joke, or a made-up name. If so:
+   - is_valid = false, vehicle_exists = false, status = "invalid", issue_type = "gibberish"
+2. SECOND check if the BRAND exists as a real vehicle manufacturer. If not:
+   - is_valid = false, vehicle_exists = false, brand_exists = false, model_exists = false, status = "invalid", issue_type = "nonexistent_brand"
+3. THIRD check if the MODEL actually exists under THAT SPECIFIC BRAND:
+   - If the model belongs to a different brand (e.g., "Toyota Civic" or "Honda Vios"):
+     - is_valid = false, vehicle_exists = false, brand_exists = true, model_exists = false, status = "invalid", issue_type = "brand_model_mismatch", suggested_correction = "Did you mean <Correct Brand> <Model>?"
+   - If the model does NOT exist at all:
+     - is_valid = false, vehicle_exists = false, brand_exists = true, model_exists = false, status = "invalid", issue_type = "nonexistent_model"
+4. FOURTH check if the VEHICLE TYPE matches the real vehicle (e.g., Toyota Vios is a Car, NOT a Motorcycle or Bicycle; Honda Click is a Motorcycle, NOT a Car; Giant Talon is a Bicycle, NOT a Car):
+   - If the type clearly contradicts the real vehicle:
+     - is_valid = false, vehicle_exists = true, brand_exists = true, model_exists = true, type_matches = false, status = "invalid", issue_type = "type_mismatch"
+5. FIFTH — ONLY IF vehicle_exists = true AND type_matches = true AND Requested Year is provided — check whether Requested Year is within the model's real-world production years:
+   - If the requested year is impossible for this model:
+     - is_valid = false, vehicle_exists = true, brand_exists = true, model_exists = true, type_matches = true, year_valid = false, status = "invalid", issue_type = "invalid_year"
+     - Provide production_year_start, production_year_end, and suggested_years.
+6. CRITICAL RULE: NEVER blame the year or return production years when vehicle_exists is false. If the vehicle does not exist, set production_year_start = null, production_year_end = null, suggested_years = [], and state clearly in "reason" that the brand or model does not exist.
+7. Accept real minor spelling/trim variations (e.g., "NMAX 155", "Click 125i", "Vios 1.3 XE") as verified or likely_valid.
 
-            $rawText = $this->extractResponseText($response);
+Return ONLY valid raw JSON with this exact structure (no markdown, no code block fences):
+{
+  "is_valid": true,
+  "vehicle_exists": true,
+  "brand_exists": true,
+  "model_exists": true,
+  "type_matches": true,
+  "year_valid": true,
+  "issue_type": "none",
+  "status": "verified",
+  "confidence": 0.95,
+  "production_year_start": 2015,
+  "production_year_end": {$currentYear},
+  "suggested_years": [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026],
+  "suggested_correction": null,
+  "reason": "The vehicle is a verified production model."
+}
+PROMPT;
 
-            if ($rawText === null || trim($rawText) === '') {
-                return null;
-            }
+        $candidateModels = array_values(array_unique(array_filter([
+            $this->primaryModel,
+            $this->fallbackModel ?? null,
+        ])));
 
-            $clean = trim($rawText);
-            $clean = preg_replace('/^```(?:json)?\s*/i', '', $clean);
-            $clean = preg_replace('/\s*```$/', '', $clean);
-            $clean = trim($clean);
+        foreach ($candidateModels as $candidateModel) {
+            try {
+                $response = $this->callGeminiApi($candidateModel, $prompt);
 
-            if (!str_starts_with($clean, '{') || !str_ends_with($clean, '}')) {
-                $start = strpos($clean, '{');
-                $end = strrpos($clean, '}');
-
-                if ($start !== false && $end !== false && $end > $start) {
-                    $clean = substr($clean, $start, $end - $start + 1);
+                if (!$response) {
+                    continue;
                 }
-            }
 
-            $data = json_decode($clean, true);
+                $rawText = $this->extractResponseText($response);
 
-            if (is_array($data)) {
-                return $data;
+                if ($rawText === null || trim($rawText) === '') {
+                    continue;
+                }
+
+                $clean = trim($rawText);
+                $clean = preg_replace('/^```(?:json)?\s*/i', '', $clean);
+                $clean = preg_replace('/\s*```$/', '', $clean);
+                $clean = trim($clean);
+
+                if (!str_starts_with($clean, '{') || !str_ends_with($clean, '}')) {
+                    $start = strpos($clean, '{');
+                    $end = strrpos($clean, '}');
+
+                    if ($start !== false && $end !== false && $end > $start) {
+                        $clean = substr($clean, $start, $end - $start + 1);
+                    }
+                }
+
+                $data = json_decode($clean, true);
+
+                if (is_array($data)) {
+                    return $data;
+                }
+            } catch (\Throwable $e) {
+                Log::warning('[Gemini] Vehicle validation request failed.', [
+                    'model' => $candidateModel,
+                    'exception' => get_class($e),
+                ]);
             }
-        } catch (\Throwable $e) {
-            Log::warning('[Gemini] Vehicle validation request failed.', [
-                'exception' => get_class($e),
-            ]);
         }
 
         return null;

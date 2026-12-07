@@ -57,11 +57,21 @@ class EntitlementService
             'can_add_custom_vehicle' => $plan === self::PLAN_PREMIUM && $canAddVehicle,
         ];
 
+        $runtimeLimit = function (string $tier, int $fallback): int {
+            try {
+                $limits = app(AIRuntimeSettingsService::class)->limitsFor($tier);
+                $val = $limits['limit'] ?? null;
+                return is_numeric($val) && (int) $val > 0 ? (int) $val : $fallback;
+            } catch (\Throwable) {
+                return $fallback;
+            }
+        };
+
         return match ($plan) {
             self::PLAN_PREMIUM => array_merge($base, [
                 'plan_name' => 'Premium — Advanced Vehicle Care',
                 'max_saved_vehicles' => User::VEHICLE_LIMIT_PREMIUM,
-                'ai_consultations_quota' => 100,
+                'ai_consultations_quota' => $runtimeLimit(self::PLAN_PREMIUM, 100),
                 'quota_period' => 'monthly',
                 'response_depth' => 'deep_structured',
                 'diagnostic_followup' => 'adaptive',
@@ -83,7 +93,7 @@ class EntitlementService
             self::PLAN_FREE => array_merge($base, [
                 'plan_name' => 'Free — Essential Vehicle Care',
                 'max_saved_vehicles' => User::VEHICLE_LIMIT_FREE,
-                'ai_consultations_quota' => 20,
+                'ai_consultations_quota' => $runtimeLimit(self::PLAN_FREE, 20),
                 'quota_period' => 'monthly',
                 'response_depth' => 'essential',
                 'diagnostic_followup' => 'basic',
@@ -105,7 +115,7 @@ class EntitlementService
             default => array_merge($base, [
                 'plan_name' => 'Guest — Temporary Consultation',
                 'max_saved_vehicles' => 0,
-                'ai_consultations_quota' => 5,
+                'ai_consultations_quota' => $runtimeLimit(self::PLAN_GUEST, 5),
                 'quota_period' => 'total',
                 'response_depth' => 'essential',
                 'diagnostic_followup' => 'basic',

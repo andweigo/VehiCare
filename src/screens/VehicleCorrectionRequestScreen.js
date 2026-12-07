@@ -612,7 +612,7 @@ const VehicleCorrectionRequestScreen = ({ navigation, route }) => {
       <CustomToast
         visible={toastVisible}
         message={toastMessage}
-        onDismiss={() => setToastVisible(false)}
+        onHide={() => setToastVisible(false)}
       />
     </SafeAreaView>
   );

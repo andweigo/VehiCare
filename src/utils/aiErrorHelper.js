@@ -44,21 +44,22 @@ export const getAiErrorMessage = ({ error, inputType = 'text', plan = 'free' }) 
     };
   }
 
-  // 2. Usage Quota / Entitlement Limits
+  // 2. Usage Quota / Entitlement Limits (never misclassify vehicle_not_eligible 403 as quota exhaustion)
   const isLimitError =
-    reason === 'ai_limit_reached' ||
-    reason === 'AI_LIMIT_EXCEEDED' ||
-    reason === 'QUOTA_EXHAUSTED' ||
-    status === 403;
+    reason !== 'vehicle_not_eligible' &&
+    (reason === 'ai_limit_reached' ||
+      reason === 'AI_LIMIT_EXCEEDED' ||
+      reason === 'QUOTA_EXHAUSTED' ||
+      status === 403);
 
   if (isLimitError) {
     let limitMessage;
     if (plan === 'guest') {
-      limitMessage = 'You have reached your free guest diagnostic allowance. Please sign in or create an account to continue diagnosing vehicle issues.';
+      limitMessage = 'You have reached your 5-consultation guest diagnostic allowance. Please sign in or create an account for 20 monthly Revy consultations.';
     } else if (plan === 'free') {
-      limitMessage = 'You have reached your monthly AI diagnostic allowance. Upgrade to VehiCare Premium for expanded consultations, video diagnostics, and priority analysis.';
+      limitMessage = 'You have reached your 20-consultation monthly AI diagnostic allowance. Upgrade to VehiCare Premium for 100 monthly Revy consultations, extended video analysis, and priority diagnostics.';
     } else {
-      limitMessage = 'You have reached your consultation limit for this billing period. Please contact support or check your subscription settings.';
+      limitMessage = 'You have reached your 100 monthly Premium consultation limit for this billing period. Your allowance resets next billing cycle.';
     }
     return {
       message: limitMessage,

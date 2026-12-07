@@ -174,6 +174,7 @@ const VehicleProfileModal = ({
   onArchiveVehicle,
   onSetActive,
   onRestoreVehicle,
+  onPhotoUpdated,
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
@@ -340,46 +341,8 @@ const VehicleProfileModal = ({
         console.warn('Vehicle photo local cache save note:', storageErr);
       }
 
-      const isRealBackendId = Boolean(
-        vehicleProfile.id && !isNaN(Number(vehicleProfile.id)),
-      );
-
-      if (isRealBackendId && typeof vehicleApi?.updateVehicle === 'function') {
-        try {
-          const cleanUpdatePayload = {
-            vehicle_type_id:
-              vehicleProfile.vehicle_type_id ||
-              vehicleProfile.vehicle_type?.id ||
-              null,
-            vehicle_brand_id:
-              vehicleProfile.vehicle_brand_id ||
-              vehicleProfile.vehicle_brand?.id ||
-              null,
-            vehicle_model_id:
-              vehicleProfile.vehicle_model_id ||
-              vehicleProfile.vehicle_model?.id ||
-              null,
-            vehicle_year_id:
-              vehicleProfile.vehicle_year_id ||
-              vehicleProfile.vehicle_year?.id ||
-              null,
-            custom_brand: vehicleProfile.custom_brand || null,
-            custom_model: vehicleProfile.custom_model || null,
-            custom_year: vehicleProfile.custom_year || null,
-            model_number: vehicleProfile.model_number || null,
-            photo_url: newPhotoUri,
-            image_url: newPhotoUri,
-            photo: newPhotoUri,
-            image: newPhotoUri,
-          };
-
-          await vehicleApi.updateVehicle(vehicleProfile.id, cleanUpdatePayload);
-        } catch (apiErr) {
-          console.warn(
-            'Vehicle photo backend sync note (saved locally):',
-            apiErr?.message || apiErr,
-          );
-        }
+      if (typeof onPhotoUpdated === 'function' && vehicleProfile.id) {
+        onPhotoUpdated(vehicleProfile.id, newPhotoUri);
       }
     } catch (pickerErr) {
       console.error('Vehicle photo picker error:', pickerErr);

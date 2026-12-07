@@ -44,7 +44,7 @@
                                             {{ $admin->is_active ? 'Disable' : 'Enable' }}
                                         </button>
                                     </form>
-                                    <form action="{{ route('admin.admins.destroy', $admin->id) }}" method="POST" class="inline" onsubmit="return confirm('Delete administrator {{ $admin->name }}?');">
+                                    <form action="{{ route('admin.admins.destroy', $admin->id) }}" method="POST" class="inline" data-confirm="Delete administrator {{ $admin->name }}?" onsubmit="return confirm(this.dataset.confirm);">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">

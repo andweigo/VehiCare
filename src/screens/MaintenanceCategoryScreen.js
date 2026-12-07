@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
+import FuseButton from '../components/FuseButton';
 import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
@@ -336,16 +337,23 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
                     <Icon name="arrow-forward" size={14} color={theme.text} />
                   </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[styles.donePill, { backgroundColor: paperBg }]}
-                    activeOpacity={0.85}
-                    onPress={() => markAsDone(item)}
-                  >
-                    <Icon name="check" size={15} color={paperInk} />
-                    <Text style={[styles.donePillText, { color: paperInk }]}>
-                      Mark done
-                    </Text>
-                  </TouchableOpacity>
+                  <FuseButton
+                    key={String(item.id || item.title)}
+                    label="Mark done"
+                    undoLabel="Undo"
+                    doneLabel="Done"
+                    size="sm"
+                    radius={18}
+                    undoWindow={3500}
+                    fuse="outline"
+                    fuseThickness={1.8}
+                    color={paperInk}
+                    background={paperBg}
+                    fuseColor={isDark ? STUDIO_LIME : '#16A34A'}
+                    commitOn="fuseEnd"
+                    settle="stay"
+                    onCommit={() => markAsDone(item)}
+                  />
                 </View>
               </View>
             );

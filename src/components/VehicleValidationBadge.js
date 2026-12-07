@@ -26,11 +26,15 @@ const VehicleValidationBadge = ({ validationResult, loadingValidation }) => {
   const {
     status,
     is_valid,
+    vehicle_exists,
+    type_matches,
     year_valid,
+    issue_type,
     reason,
     production_year_start,
     production_year_end,
     suggested_years,
+    suggested_correction,
   } = validationResult;
 
   if (status === 'validation_unavailable') {
@@ -45,7 +49,14 @@ const VehicleValidationBadge = ({ validationResult, loadingValidation }) => {
   }
 
   // CLEAN VERIFIED DISPLAY: "Vehicle Verified" with check icon on the right side
-  if (status === 'verified' || (is_valid && year_valid && status === 'likely_valid')) {
+  if (
+    status === 'verified' ||
+    (is_valid &&
+      vehicle_exists !== false &&
+      type_matches !== false &&
+      year_valid !== false &&
+      status === 'likely_valid')
+  ) {
     return (
       <View style={[styles.card, styles.verifiedCard]}>
         <Text style={styles.verifiedTitle}>Vehicle Verified</Text>
@@ -54,27 +65,82 @@ const VehicleValidationBadge = ({ validationResult, loadingValidation }) => {
     );
   }
 
-  // INVALID / YEAR MISMATCH
-  if (status === 'invalid' || year_valid === false) {
-    const minYear = Array.isArray(suggested_years) && suggested_years.length > 0 ? Math.min(...suggested_years) : production_year_start;
-    const maxYear = Array.isArray(suggested_years) && suggested_years.length > 0 ? Math.max(...suggested_years) : production_year_end;
+  // INVALID (Non-existent vehicle, brand/model mismatch, type mismatch, invalid VIN, or invalid production year)
+  if (
+    status === 'invalid' ||
+    status === 'invalid_vin' ||
+    is_valid === false ||
+    vehicle_exists === false ||
+    type_matches === false ||
+    year_valid === false
+  ) {
+    const normalizedIssue = String(issue_type || '').toLowerCase();
+    const isNonExistentVehicle =
+      vehicle_exists === false ||
+      normalizedIssue === 'nonexistent_brand' ||
+      normalizedIssue === 'nonexistent_model' ||
+      normalizedIssue === 'brand_model_mismatch' ||
+      normalizedIssue === 'gibberish';
+    const isTypeMismatch = type_matches === false || normalizedIssue === 'type_mismatch';
+    const isVinError = status === 'invalid_vin' || normalizedIssue === 'invalid_vin';
+    const isYearMismatch = !isNonExistentVehicle && !isTypeMismatch && !isVinError && (year_valid === false || normalizedIssue === 'invalid_year');
+
+    const title = isVinError
+      ? 'Invalid VIN Format'
+      : isTypeMismatch
+      ? 'Vehicle Type Mismatch'
+      : normalizedIssue === 'brand_model_mismatch'
+      ? 'Brand & Model Mismatch'
+      : isNonExistentVehicle
+      ? 'Vehicle Not Recognized'
+      : isYearMismatch
+      ? 'Production Year Mismatch'
+      : 'Vehicle Verification Failed';
+
+    const fallbackReason = isNonExistentVehicle
+      ? 'This brand and model combination was not found as a real production vehicle. Please double-check the spelling.'
+      : isTypeMismatch
+      ? 'This model does not match the selected vehicle type.'
+      : 'The selected year does not match the known production years of this model.';
+
+    const minYear =
+      isYearMismatch && Array.isArray(suggested_years) && suggested_years.length > 0
+        ? Math.min(...suggested_years)
+        : isYearMismatch
+        ? production_year_start
+        : null;
+    const maxYear =
+      isYearMismatch && Array.isArray(suggested_years) && suggested_years.length > 0
+        ? Math.max(...suggested_years)
+        : isYearMismatch
+        ? production_year_end
+        : null;
 
     return (
       <View style={[styles.card, styles.warningCard]}>
         <View style={styles.warningContent}>
-          <Text style={styles.warningTitle}>Vehicle / Year Mismatch</Text>
-          <Text style={styles.warningReason}>
-            {reason || 'The selected year does not match the historical production bounds of this model.'}
+          <Text style={styles.warningTitle}>{title}</Text>
+          <Text style={[styles.warningReason, { color: theme.text }]}>
+            {reason || fallbackReason}
           </Text>
 
-          {minYear && maxYear && (
+          {suggested_correction ? (
+            <View style={styles.suggestedRangeBox}>
+              <Icon name="lightbulb-outline" size={14} color={ORANGE} />
+              <Text style={[styles.suggestedRangeHighlight, { flex: 1 }]}>
+                {suggested_correction}
+              </Text>
+            </View>
+          ) : null}
+
+          {minYear && maxYear ? (
             <View style={styles.suggestedRangeBox}>
               <Icon name="history" size={14} color={ORANGE} />
-              <Text style={styles.suggestedRangeText}>
+              <Text style={[styles.suggestedRangeText, { color: theme.textSecondary }]}>
                 Known Production Years: <Text style={styles.suggestedRangeHighlight}>{minYear} – {maxYear}</Text>
               </Text>
             </View>
-          )}
+          ) : null}
         </View>
       </View>
     );

@@ -56,8 +56,8 @@ class AdminController extends Controller
     {
         $totalUsers = User::where('role', User::ROLE_USER)->count();
         $activeUsers = User::where('role', User::ROLE_USER)->where('is_active', true)->count();
-        $freeUsers = User::where('subscription_plan', User::SUBSCRIPTION_FREE)->count();
-        $premiumUsers = User::where('subscription_plan', User::SUBSCRIPTION_PREMIUM)->count();
+        $freeUsers = User::where('role', User::ROLE_USER)->where('subscription_plan', User::SUBSCRIPTION_FREE)->count();
+        $premiumUsers = User::where('role', User::ROLE_USER)->where('subscription_plan', User::SUBSCRIPTION_PREMIUM)->count();
         $totalVehicles = \App\Models\Vehicle::count();
         $totalAdmins = User::where('role', User::ROLE_ADMIN)->count();
         $recentUsers = User::where('role', User::ROLE_USER)

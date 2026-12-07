@@ -104,6 +104,7 @@
             <!-- Active Status & Submission Card -->
             <div class="rounded-xl border border-[#222222] bg-[#111111] p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="hidden" name="is_active" value="0">
                     <input type="checkbox" name="is_active" value="1" {{ old('is_active', $shop->is_active) ? 'checked' : '' }} class="h-4 w-4 rounded border-[#222222] bg-[#181818] text-[#F63B05] focus:ring-[#F63B05]">
                     <div>
                         <span class="text-xs font-heading font-bold text-white">Active in Directory</span>

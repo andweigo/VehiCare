@@ -16,6 +16,7 @@ const WINDOW_HEIGHT = 700;
 
 const DiagnosisLimitModal = ({
   visible,
+  limit = 5,
   onClose,
   onCreateAccount,
   onSignIn,
@@ -86,7 +87,7 @@ const DiagnosisLimitModal = ({
             </Text>
 
             <Text style={[styles.title, { color: theme.text }]}>
-              You've used 5 guest diagnoses
+              You've used {limit} guest diagnoses
             </Text>
 
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
@@ -96,7 +97,7 @@ const DiagnosisLimitModal = ({
             <TouchableOpacity
               style={[styles.primaryButton, { backgroundColor: accent }]}
               activeOpacity={0.86}
-              onPress={onCreateAccount}
+              onPress={() => hide(onCreateAccount)}
             >
               <Text style={styles.primaryButtonText}>Create Free Account</Text>
             </TouchableOpacity>
@@ -104,7 +105,7 @@ const DiagnosisLimitModal = ({
             <TouchableOpacity
               style={[styles.secondaryButton, { backgroundColor: theme.subtleFill }]}
               activeOpacity={0.82}
-              onPress={onSignIn}
+              onPress={() => hide(onSignIn)}
             >
               <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
                 Sign In
@@ -114,7 +115,7 @@ const DiagnosisLimitModal = ({
             <TouchableOpacity
               style={styles.maybeLaterButton}
               activeOpacity={0.78}
-              onPress={onMaybeLater || onClose}
+              onPress={() => hide(onMaybeLater || onClose)}
             >
               <Text style={[styles.maybeLaterText, { color: theme.textSecondary }]}>
                 Maybe later

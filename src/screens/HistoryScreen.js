@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -163,6 +163,7 @@ const formatDate = timestamp => {
 const getDateGroup = timestamp => {
   if (!timestamp) return 'Earlier';
   const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return 'Earlier';
   const now = new Date();
   if (date.toDateString() === now.toDateString()) return 'Today';
 
@@ -204,13 +205,40 @@ const normalizeSymptoms = symptoms => {
   return [];
 };
 
+const resolveItemTimestamp = (...candidates) => {
+  for (const val of candidates) {
+    if (!val) continue;
+    const d = new Date(val);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toISOString();
+    }
+  }
+  return null;
+};
+
 const normalizeHistoryItem = item => {
   const normalizedType = normalizeItemType(item?.type);
+  const resolvedCreatedAt = resolveItemTimestamp(
+    item?.createdAt,
+    item?.created_at,
+    item?.performed_at,
+    item?.performedAt,
+    item?.date,
+    item?.timestamp,
+    item?.updatedAt,
+    item?.updated_at,
+  );
+  const resolvedUpdatedAt = resolveItemTimestamp(
+    item?.updatedAt,
+    item?.updated_at,
+    resolvedCreatedAt,
+  );
+
   return {
     ...item,
     id:
       item?.id ||
-      `${normalizedType}-${item?.createdAt || Date.now()}-${Math.random()
+      `${normalizedType}-${resolvedCreatedAt || 'item'}-${Math.random()
         .toString(36)
         .substring(2, 7)}`,
     type: normalizedType,
@@ -231,13 +259,17 @@ const normalizeHistoryItem = item => {
           (normalizedType === 'maintenance'
             ? 'Vehicle maintenance service logged.'
             : 'No summary available.'),
-    createdAt: item?.createdAt || item?.date || new Date().toISOString(),
-    updatedAt: item?.updatedAt || item?.createdAt || new Date().toISOString(),
+    createdAt: resolvedCreatedAt,
+    updatedAt: resolvedUpdatedAt,
     symptoms: normalizeSymptoms(item?.symptoms),
   };
 };
 
-let sessionHistoryCache = null;
+let sessionHistoryCache = { userId: null, items: null };
+
+export const resetHistoryScreenCache = () => {
+  sessionHistoryCache = { userId: null, items: null };
+};
 
 const HistoryScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
@@ -251,8 +283,15 @@ const HistoryScreen = ({ navigation, route }) => {
   const activePillBg = isDark ? STUDIO_PAPER : '#101014';
   const activePillText = isDark ? STUDIO_INK_DARK : '#FFFFFF';
 
-  const [history, setHistory] = useState(() => sessionHistoryCache || []);
+  const currentCacheUserId = user?.id || user?.uid || 'guest';
+  const [history, setHistory] = useState(() =>
+    sessionHistoryCache.userId === currentCacheUserId && Array.isArray(sessionHistoryCache.items)
+      ? sessionHistoryCache.items
+      : [],
+  );
   const [vehicles, setVehicles] = useState([]);
+  const vehiclesRef = useRef([]);
+  const activeVehicleRef = useRef(null);
 
   const initialFilterParam =
     route?.params?.initialFilter ||
@@ -263,7 +302,13 @@ const HistoryScreen = ({ navigation, route }) => {
   const [sort, setSort] = useState('recent');
   const [search, setSearch] = useState('');
 
-  const [loading, setLoading] = useState(() => sessionHistoryCache === null);
+  const [loading, setLoading] = useState(
+    () =>
+      !(
+        sessionHistoryCache.userId === currentCacheUserId &&
+        Array.isArray(sessionHistoryCache.items)
+      ),
+  );
   const showSkeleton = useScreenSkeleton(loading, 'History');
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -406,7 +451,10 @@ const HistoryScreen = ({ navigation, route }) => {
             try {
               const parsedVehicles = JSON.parse(storedVehicles);
               if (Array.isArray(parsedVehicles)) {
-                setVehicles(parsedVehicles);
+                vehiclesRef.current = parsedVehicles;
+                setVehicles(prev =>
+                  prev.length === parsedVehicles.length ? prev : parsedVehicles,
+                );
               }
             } catch (error) {
               console.warn('Failed to parse stored vehicles:', error);
@@ -501,14 +549,21 @@ const HistoryScreen = ({ navigation, route }) => {
                         ? summaryText
                         : 'Vehicle diagnostic consultation',
                     vehicleName: session.vehicleName || 'Vehicle',
-                    createdAt:
-                      session.createdAt ||
-                      session.updatedAt ||
-                      new Date().toISOString(),
-                    updatedAt:
-                      session.updatedAt ||
-                      session.createdAt ||
-                      new Date().toISOString(),
+                    createdAt: resolveItemTimestamp(
+                      session.createdAt,
+                      session.created_at,
+                      firstUserMsg?.createdAt,
+                      firstUserMsg?.timestamp,
+                      session.updatedAt,
+                      session.updated_at,
+                    ),
+                    updatedAt: resolveItemTimestamp(
+                      session.updatedAt,
+                      session.updated_at,
+                      lastAiMsg?.createdAt,
+                      lastUserMsg?.createdAt,
+                      session.createdAt,
+                    ),
                     session_id: sessionKey,
                     messages: session.messages,
                   }),
@@ -518,7 +573,7 @@ const HistoryScreen = ({ navigation, route }) => {
           }
 
           const targetVehicle =
-            activeVehicle || contextActiveVehicle || (vehicles && vehicles[0]) || null;
+            activeVehicleRef.current || contextActiveVehicle || (vehiclesRef.current && vehiclesRef.current[0]) || null;
           const targetVehicleId = targetVehicle?.id ?? targetVehicle?.vehicle_id ?? null;
           const vName = targetVehicle
             ? getVehicleDisplayName(targetVehicle, 'Your Vehicle')
@@ -550,8 +605,22 @@ const HistoryScreen = ({ navigation, route }) => {
 
             if (completedIds.size > 0) {
               const vehicleRecs = getVehicleRecommendations(targetVehicle);
+              const existingMaintTitles = new Set(
+                combinedItems
+                  .filter(it => it.type === 'maintenance' && it.title)
+                  .map(it => String(it.title).trim().toLowerCase()),
+              );
               vehicleRecs.forEach(rec => {
-                if (completedIds.has(String(rec.id))) {
+                const titleNorm = String(rec.title || '').trim().toLowerCase();
+                if (completedIds.has(String(rec.id)) && !existingMaintTitles.has(titleNorm)) {
+                  const matchedAct = Array.isArray(userActivities)
+                    ? userActivities.find(
+                        a =>
+                          String(a?.description || a?.title || '')
+                            .toLowerCase()
+                            .includes(titleNorm),
+                      )
+                    : null;
                   combinedItems.push(
                     normalizeHistoryItem({
                       id: `completed-maint-${rec.id}-${targetVehicleId || 'v'}`,
@@ -561,7 +630,7 @@ const HistoryScreen = ({ navigation, route }) => {
                         rec.description || `Completed routine maintenance for ${vName}.`,
                       vehicleName: vName,
                       vehicleId: targetVehicleId,
-                      createdAt: new Date().toISOString(),
+                      createdAt: matchedAct?.createdAt || rec.completedAt || rec.createdAt || null,
                       category: rec.category,
                       priority: rec.priority,
                       isCompleted: true,
@@ -585,7 +654,7 @@ const HistoryScreen = ({ navigation, route }) => {
         });
 
         if (pageNum === 1) {
-          sessionHistoryCache = uniqueItems;
+          sessionHistoryCache = { userId: currentCacheUserId, items: uniqueItems };
           setHistory(uniqueItems);
         } else {
           setHistory(prev => {
@@ -607,13 +676,12 @@ const HistoryScreen = ({ navigation, route }) => {
     },
     [
       user,
+      currentCacheUserId,
       isAuthenticated,
       filter,
       search,
       sort,
-      activeVehicle,
-      contextActiveVehicle,
-      vehicles,
+      contextActiveVehicle?.id,
     ],
   );
 
@@ -674,12 +742,18 @@ const HistoryScreen = ({ navigation, route }) => {
       result = result.filter(item => getSearchText(item).includes(searchTerm));
     }
 
+    const toMs = value => {
+      if (!value) return 0;
+      const ms = new Date(value).getTime();
+      return Number.isNaN(ms) ? 0 : ms;
+    };
+
     if (sort === 'recent') {
-      result.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      result.sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
     } else if (sort === 'oldest') {
-      result.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+      result.sort((a, b) => toMs(a.createdAt) - toMs(b.createdAt));
     } else if (sort === 'updated') {
-      result.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+      result.sort((a, b) => toMs(b.updatedAt) - toMs(a.updatedAt));
     }
 
     return result;

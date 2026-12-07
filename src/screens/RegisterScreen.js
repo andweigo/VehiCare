@@ -31,6 +31,7 @@ import useToast from '../hooks/useToast';
 import { useTheme } from '../theme/ThemeContext';
 
 import {
+  AUTH_INPUT_LIMITS,
   doPasswordsMatch,
   getPasswordRequirements,
   getPasswordScore,
@@ -562,7 +563,8 @@ const RegisterScreen = ({
       if (
         !emailRegex.test(
           email.trim(),
-        )
+        ) ||
+        email.trim().length > AUTH_INPUT_LIMITS.EMAIL_MAX
       ) {
         if (shouldShakeTerms) {
           triggerTermsWarning();
@@ -575,7 +577,23 @@ const RegisterScreen = ({
             'Invalid Email',
 
           message:
-            'Please enter a valid email address.',
+            email.trim().length > AUTH_INPUT_LIMITS.EMAIL_MAX
+              ? `Email address cannot exceed ${AUTH_INPUT_LIMITS.EMAIL_MAX} characters.`
+              : 'Please enter a valid email address.',
+        });
+
+        return;
+      }
+
+      if (password.length > AUTH_INPUT_LIMITS.PASSWORD_MAX) {
+        if (shouldShakeTerms) {
+          triggerTermsWarning();
+        }
+
+        showToast({
+          type: 'warning',
+          title: 'Password Too Long',
+          message: `Password cannot exceed ${AUTH_INPUT_LIMITS.PASSWORD_MAX} characters.`,
         });
 
         return;
@@ -993,6 +1011,7 @@ const RegisterScreen = ({
               }
               autoCapitalize="words"
               autoCorrect={false}
+              maxLength={AUTH_INPUT_LIMITS.NAME_MAX}
               editable={!isLoading}
             />
           </View>
@@ -1064,6 +1083,7 @@ const RegisterScreen = ({
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
+              maxLength={AUTH_INPUT_LIMITS.EMAIL_MAX}
               editable={!isLoading}
             />
           </View>
@@ -1134,6 +1154,7 @@ const RegisterScreen = ({
                 }
                 autoCapitalize="none"
                 autoCorrect={false}
+                maxLength={AUTH_INPUT_LIMITS.PASSWORD_MAX}
                 editable={!isLoading}
               />
 
@@ -1373,6 +1394,7 @@ const RegisterScreen = ({
                 }
                 autoCapitalize="none"
                 autoCorrect={false}
+                maxLength={AUTH_INPUT_LIMITS.PASSWORD_MAX}
                 editable={!isLoading}
               />
 

@@ -81,57 +81,52 @@ export const SidebarDrawerOverlay = ({ navigationRef }) => {
     return () => backHandler.remove();
   }, [isOpen, closeSidebar]);
 
+  if (!isOpen) {
+    return null;
+  }
+
   return (
-    <Modal
-      visible={isOpen}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={closeSidebar}>
-      <View style={styles.modalRoot}>
-        {/* BACKDROP VISUAL OVERLAY */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.backdrop,
-            { opacity: backdropOpacity },
-          ]}
+    <View style={[StyleSheet.absoluteFill, styles.modalRoot]} pointerEvents="box-none">
+      {/* BACKDROP VISUAL OVERLAY */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.backdrop,
+          { opacity: backdropOpacity },
+        ]}
+      />
+
+      {/* SOLID OPAQUE SIDEBAR DRAWER ON LEFT */}
+      <Animated.View
+        style={[
+          styles.sidebarWrapper,
+          {
+            backgroundColor: theme?.drawerBackground || theme?.surface || '#101014',
+            transform: [{ translateX: sidebarX }],
+          },
+        ]}>
+        <Sidebar
+          navigation={navigationRef}
+          activeScreen={activeScreen}
+          onClose={closeSidebar}
+          topInset={insets.top}
         />
+      </Animated.View>
 
-        {/* SOLID OPAQUE SIDEBAR DRAWER ON LEFT */}
-        <Animated.View
-          style={[
-            styles.sidebarWrapper,
-            {
-              backgroundColor: theme?.drawerBackground || theme?.surface || '#101014',
-              transform: [{ translateX: sidebarX }],
-            },
-          ]}>
-          {isOpen ? (
-            <Sidebar
-              navigation={navigationRef}
-              activeScreen={activeScreen}
-              onClose={closeSidebar}
-              topInset={insets.top}
-            />
-          ) : null}
-        </Animated.View>
-
-        {/* OUTSIDE CONTAINER TAP TARGET ON RIGHT - Tapping anywhere outside the 300px sidebar closes it */}
-        <TouchableOpacity
-          testID="sidebar-outside-dismiss"
-          style={styles.outsideDismissArea}
-          activeOpacity={1}
+      {/* OUTSIDE CONTAINER TAP TARGET ON RIGHT - Tapping anywhere outside the 300px sidebar closes it */}
+      <TouchableOpacity
+        testID="sidebar-outside-dismiss"
+        style={styles.outsideDismissArea}
+        activeOpacity={1}
+        onPress={closeSidebar}
+        accessibilityRole="button"
+        accessibilityLabel="Close Sidebar Menu">
+        <Pressable
+          style={StyleSheet.absoluteFill}
           onPress={closeSidebar}
-          accessibilityRole="button"
-          accessibilityLabel="Close Sidebar Menu">
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={closeSidebar}
-          />
-        </TouchableOpacity>
-      </View>
-    </Modal>
+        />
+      </TouchableOpacity>
+    </View>
   );
 };
 
@@ -139,6 +134,8 @@ const styles = StyleSheet.create({
   modalRoot: {
     flex: 1,
     flexDirection: 'row',
+    zIndex: 9999,
+    elevation: 99,
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
@@ -162,7 +159,12 @@ export const useSidebar = () => {
   const context = useContext(SidebarContext);
 
   if (!context) {
-    throw new Error('useSidebar must be used within SidebarProvider');
+    return {
+      isOpen: false,
+      openSidebar: () => {},
+      closeSidebar: () => {},
+      toggleSidebar: () => {},
+    };
   }
 
   return context;

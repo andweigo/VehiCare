@@ -137,7 +137,7 @@ export const ChatProvider = ({ children }) => {
       const payload = {
         id: session.id,
         vehicle_id: numericVehicleId,
-        title: session.title || 'Ask VehiCare Chat',
+        title: session.title === 'Ask VehiCare Chat' ? 'Ask Revy Chat' : (session.title || 'Ask Revy Chat'),
         type: session.type || 'general',
         status: session.status || 'active',
         messages: (session.messages || []).map(m => ({
@@ -484,14 +484,14 @@ export const ChatProvider = ({ children }) => {
 
     // Derive title from user's first prompt if title is default
     let sessionTitle = activeSess.title;
-    if ((!sessionTitle || sessionTitle === 'Ask VehiCare Chat') && normalizedMsg.role === 'user' && normalizedMsg.text) {
+    if ((!sessionTitle || sessionTitle === 'Ask VehiCare Chat' || sessionTitle === 'Ask Revy Chat') && normalizedMsg.role === 'user' && normalizedMsg.text) {
       const promptText = normalizedMsg.text.trim();
       sessionTitle = promptText.length > 35 ? `${promptText.substring(0, 35)}...` : promptText;
     }
 
     const updatedSession = {
       ...activeSess,
-      title: sessionTitle || 'Ask VehiCare Chat',
+      title: sessionTitle || 'Ask Revy Chat',
       messages: updatedMessages,
       updatedAt: nowIso,
     };
@@ -643,7 +643,11 @@ export const ChatProvider = ({ children }) => {
         const inputType = requestPayload?.input_type
           || requestPayload?.diagnosis?.input_type
           || (requestPayload?.video ? 'video' : requestPayload?.image ? 'image' : requestPayload?.audio ? 'voice' : 'text');
-        const plan = isAuthenticated ? 'free' : 'guest';
+        const plan = !isAuthenticated
+          ? 'guest'
+          : user?.subscription_plan === 'premium' || user?.is_premium
+          ? 'premium'
+          : 'free';
         const errorDetails = getAiErrorMessage({ error, inputType, plan });
         const errorText = errorDetails.message;
         const isRetryable = errorDetails.retryable;

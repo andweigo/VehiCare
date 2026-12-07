@@ -63,7 +63,7 @@ class RepairShopController extends Controller
             return response()->json([
                 'success' => false,
                 'status' => 'error',
-                'message' => 'Failed to fetch nearby repair shops: ' . $e->getMessage(),
+                'message' => 'Failed to fetch nearby repair shops. Please try again shortly.',
                 'data' => [],
             ], 500);
         }

@@ -41,7 +41,7 @@ export const HELP_RESOURCES = [
         bullets: [
           'Add your vehicle profile (Car, Motorcycle, or Bicycle) with year, brand, and model.',
           'Review your vehicle status on the Dashboard home screen.',
-          'Explore Ask VehiCare to test an AI diagnosis when symptoms arise.',
+          'Explore Ask Revy to test an AI diagnosis when symptoms arise.',
           'Set up maintenance reminders in the Maintenance section to stay ahead of scheduled service.',
         ],
       },
@@ -109,7 +109,7 @@ export const HELP_RESOURCES = [
         heading: 'Key Elements on the Dashboard',
         bullets: [
           'Vehicle Profile Card: Displays your active vehicle name, model year, and type. Tapping this card opens the Vehicle Setup details modal.',
-          'Ask VehiCare Action Banner: Instant shortcut to start an AI diagnosis with symptoms, audio, or photos.',
+          'Ask Revy Action Banner: Instant shortcut to start an AI diagnosis with symptoms, audio, or photos.',
           'Action Cards: Quick access to Keep It Maintained, Nearby Repair Shops, Diagnosis consultation, and Smart Recommendations.',
           'Vehicle Health Status: Visual summary of recent diagnostic severity and health indicators.',
           'Recent Activity Feed: Tracks your latest maintenance logs, diagnoses, and completed services.',
@@ -163,7 +163,7 @@ export const HELP_RESOURCES = [
     category: 'ai_diagnostics',
     categoryTitle: 'AI Diagnosis',
     title: 'How to Start an AI Diagnosis',
-    summary: 'Step-by-step instructions for launching an AI diagnostic consultation in Ask VehiCare.',
+    summary: 'Step-by-step instructions for launching an AI diagnostic consultation in Ask Revy.',
     readTime: '4 min read',
     icon: 'medical-services',
     actionScreen: 'AskVehiCare',
@@ -172,7 +172,7 @@ export const HELP_RESOURCES = [
       {
         heading: 'Starting a Consultation',
         bullets: [
-          'Open Ask VehiCare from the Dashboard action tile or the sidebar menu ("Diagnose a Problem").',
+          'Open Ask Revy from the Dashboard action tile or the sidebar menu ("Diagnose a Problem").',
           'VehiCare automatically links the consultation to your current active vehicle profile.',
           'Type a detailed description of what you are experiencing in the text input box.',
           'Optionally attach a clear photo, recorded audio clip, or video demonstrating the issue.',
@@ -194,7 +194,7 @@ export const HELP_RESOURCES = [
     readTime: '4 min read',
     icon: 'edit-note',
     actionScreen: 'AskVehiCare',
-    actionLabel: 'Try in Ask VehiCare',
+    actionLabel: 'Try in Ask Revy',
     sections: [
       {
         heading: 'The Power of Specific Symptoms',
@@ -222,7 +222,7 @@ export const HELP_RESOURCES = [
     readTime: '3 min read',
     icon: 'camera-alt',
     actionScreen: 'AskVehiCare',
-    actionLabel: 'Open Ask VehiCare',
+    actionLabel: 'Open Ask Revy',
     sections: [
       {
         heading: 'Photos',
@@ -255,7 +255,7 @@ export const HELP_RESOURCES = [
     category: 'ai_diagnostics',
     categoryTitle: 'AI Diagnosis',
     title: 'Interpreting Diagnosis Results, Severity & Recommendations',
-    summary: 'How to read possible causes, severity badges (Low, Medium, High), repair advice, and cost ranges.',
+    summary: 'How to read possible causes, severity badges (Low, Moderate, High, Critical), repair advice, and cost ranges.',
     readTime: '4 min read',
     icon: 'insights',
     actionScreen: 'History',
@@ -292,7 +292,7 @@ export const HELP_RESOURCES = [
     readTime: '3 min read',
     icon: 'wifi-off',
     actionScreen: 'AskVehiCare',
-    actionLabel: 'Go to Ask VehiCare',
+    actionLabel: 'Go to Ask Revy',
     sections: [
       {
         heading: 'Common Failure Scenarios & Solutions',
@@ -507,9 +507,9 @@ export const HELP_RESOURCES = [
       {
         heading: 'Plan Comparison',
         bullets: [
-          'Guest Access: 1 temporary local vehicle, limit of 5 AI diagnoses, local-only storage.',
-          'Free Plan: 1 registered vehicle in cloud garage, continuous access to AI diagnostics, maintenance reminders, and history logging.',
-          'Premium Plan: Up to 5 vehicles in cloud garage, multi-vehicle switching, priority diagnostic queue, and advanced repair cost insights.',
+          'Guest Access: 1 temporary local vehicle, limit of 5 AI diagnoses total, local-only storage.',
+          'Free Plan: 1 registered vehicle in cloud garage, 20 monthly Revy consultations, maintenance reminders, and history logging.',
+          'Premium Plan: Up to 5 vehicles in cloud garage, 100 monthly Revy consultations, multi-vehicle switching, deep diagnostic reasoning, and itemized repair cost insights.',
         ],
       },
       {

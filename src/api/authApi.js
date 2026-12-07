@@ -78,6 +78,15 @@ export const setGooglePassword = async password => {
   return response?.data;
 };
 
+export const changePassword = async (currentPassword, newPassword) => {
+  const response = await apiClient.post('/user/change-password', {
+    current_password: currentPassword,
+    password: newPassword,
+    password_confirmation: newPassword,
+  });
+  return response?.data;
+};
+
 export const sendOtp = async (email, purpose = 'registration') => {
   const response = await apiClient.post('/auth/send-otp', {
     email,

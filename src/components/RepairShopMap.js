@@ -113,6 +113,12 @@ const RepairShopMap = ({
   const lastTapTimeRef = useRef(0);
   const initialPinchDistRef = useRef(0);
   const touchStartCountRef = useRef(0);
+  const containerDimensionsRef = useRef(containerDimensions);
+  const isExpandedRef = useRef(isExpanded);
+  const onSetLocationPinRef = useRef(onSetLocationPin);
+  containerDimensionsRef.current = containerDimensions;
+  isExpandedRef.current = isExpanded;
+  onSetLocationPinRef.current = onSetLocationPin;
 
   // PanResponder instance for map canvas touch pan & mobile tap-to-pin interaction
   const panResponderRef = useRef(
@@ -213,8 +219,10 @@ const RepairShopMap = ({
           }
 
           const z = currentZoomRef.current;
-          const containerW = containerDimensions.width || 340;
-          const containerH = isExpanded ? (containerDimensions.height || Dimensions.get('window').height - 100) : 250;
+          const dims = containerDimensionsRef.current || {};
+          const expanded = Boolean(isExpandedRef.current);
+          const containerW = dims.width || 340;
+          const containerH = expanded ? (dims.height || Dimensions.get('window').height - 100) : (dims.height || 250);
 
           const cExactX = lon2tileExact(mapCenterRef.current.longitude, z);
           const cExactY = lat2tileExact(mapCenterRef.current.latitude, z);
@@ -225,16 +233,16 @@ const RepairShopMap = ({
           const tappedLng = tileExact2lon(touchExactX, z);
           const tappedLat = tileExact2lat(touchExactY, z);
 
-          // Notify parent: 📍 Pin IMMEDIATELY appears at tapped coordinates!
-          if (onSetLocationPin) {
-            onSetLocationPin({
+          // Notify parent: Pin immediately appears at tapped coordinates
+          if (onSetLocationPinRef.current) {
+            onSetLocationPinRef.current({
               latitude: tappedLat,
               longitude: tappedLng,
             });
           }
-        } else if ((dx > 4 || dy > 4) && onSetLocationPin) {
+        } else if ((dx > 4 || dy > 4) && onSetLocationPinRef.current) {
           // A moved map selects its new center as the single user location mark.
-          onSetLocationPin({
+          onSetLocationPinRef.current({
             latitude: mapCenterRef.current.latitude,
             longitude: mapCenterRef.current.longitude,
           });

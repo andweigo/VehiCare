@@ -72,6 +72,12 @@ const SendFeedbackScreen = ({ navigation }) => {
       return;
     }
 
+    const resolvedEmail = email.trim() || user?.email || null;
+    if (resolvedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail)) {
+      setErrorMessage('Please enter a valid email address or leave it blank.');
+      return;
+    }
+
     setSubmitting(true);
 
     const feedbackPayload = {
@@ -80,17 +86,13 @@ const SendFeedbackScreen = ({ navigation }) => {
       rating,
       subject: trimmedSubject,
       message: trimmedMessage,
-      email: email.trim() || user?.email || 'anonymous',
+      email: resolvedEmail,
       userId: user?.id || null,
       submittedAt: new Date().toISOString(),
     };
 
     try {
-      try {
-        await apiClient.post('/feedback', feedbackPayload);
-      } catch {
-        // Keep an offline copy when the backend cannot be reached.
-      }
+      await apiClient.post('/feedback', feedbackPayload);
 
       const existing = await AsyncStorage.getItem(STORAGE_KEY);
       const parsed = existing ? JSON.parse(existing) : [];
@@ -100,7 +102,10 @@ const SendFeedbackScreen = ({ navigation }) => {
       setSubmitted(true);
     } catch (err) {
       console.error('Failed to submit feedback:', err);
-      setErrorMessage('Unable to submit feedback right now. Please try again.');
+      setErrorMessage(
+        err?.response?.data?.message ||
+          'Unable to submit feedback right now. Please check your connection and try again.',
+      );
     } finally {
       setSubmitting(false);
     }

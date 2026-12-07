@@ -26,8 +26,16 @@ export const useRealtimeUpdates = (userId, eventCallbacks = {}) => {
       if (!isMounted) return;
       if (typeof unsubscribeFn === 'function') {
         unsubscribeFn();
+        unsubscribeFn = null;
       }
-      unsubscribeFn = await subscribeToPrivateUserChannel(userId, callbacksRef.current);
+      const nextUnsub = await subscribeToPrivateUserChannel(userId, callbacksRef.current);
+      if (!isMounted) {
+        if (typeof nextUnsub === 'function') {
+          nextUnsub();
+        }
+        return;
+      }
+      unsubscribeFn = nextUnsub;
     };
 
     setupSubscription();

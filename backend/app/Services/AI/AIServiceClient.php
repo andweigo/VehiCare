@@ -56,6 +56,7 @@ class AIServiceClient
             'request_id' => $requestId,
             'user_context' => [
                 'id' => $userId,
+                'guest_uuid' => request()?->header('X-Guest-UUID') ?: request()?->input('guest_uuid'),
                 'language' => $vehicleInfo['preferred_language'] ?? 'en',
                 'plan' => $entitlements['plan'] ?? 'free',
             ],
@@ -167,6 +168,62 @@ class AIServiceClient
             null,
             is_array($details) ? $details : null
         );
+    }
+
+    /**
+     * Validate whether a vehicle (especially a custom vehicle) actually exists via the AI microservice.
+     */
+    public function validateVehicle(
+        string $vehicleType,
+        string $brand,
+        string $model,
+        ?int $year = null,
+        ?string $modelNumber = null
+    ): ?array {
+        if ($this->secret === '' || $this->baseUrl === '') {
+            return null;
+        }
+
+        $requestId = 'vehval_' . bin2hex(random_bytes(6));
+        $endpoint = "{$this->baseUrl}/api/validate-vehicle";
+
+        try {
+            $response = Http::timeout(16)
+                ->connectTimeout(8)
+                ->withHeaders([
+                    'Content-Type' => 'application/json',
+                    'Authorization' => "Bearer {$this->secret}",
+                    'X-Request-ID' => $requestId,
+                ])
+                ->post($endpoint, [
+                    'request_id' => $requestId,
+                    'vehicle_type' => $vehicleType,
+                    'brand' => $brand,
+                    'model' => $model,
+                    'year' => $year,
+                    'model_number' => $modelNumber,
+                ]);
+
+            if ($response->successful()) {
+                $json = $response->json();
+                if (is_array($json) && is_array($json['validation'] ?? null)) {
+                    return $json['validation'];
+                }
+            }
+
+            Log::warning('[AIServiceClient] Vehicle validation returned non-success status', [
+                'request_id' => $requestId,
+                'status' => $response->status(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('[AIServiceClient] Vehicle validation request failed', [
+                'request_id' => $requestId,
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
     }
 
     protected function sanitizeHistory(array $history): array

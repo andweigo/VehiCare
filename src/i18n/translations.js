@@ -80,11 +80,14 @@ export const translations = {
     myVehicles: 'My Vehicles',
     vehicleVerified: 'Vehicle Verified',
     verifyingVehicle: 'Verifying vehicle profile...',
-    askVehiCare: 'Ask VehiCare AI',
+    askVehiCare: 'Ask Revy',
     askVehiCareSubtitle: 'Intelligent Automotive Assistant',
     diagnoseIssue: 'Diagnose Vehicle Issue',
     enterSymptoms: 'Describe vehicle symptoms or noise...',
     askVehiCareInput: 'Ask Revy',
+    createFreeAccount: 'Create Free Account',
+    signIn: 'Sign In',
+    upgradeToPremium: 'Upgrade to Premium',
 
     // Toasts
     languageUpdated: 'Language Updated',
@@ -172,11 +175,14 @@ export const translations = {
     myVehicles: 'Aking Mga Sasakyan',
     vehicleVerified: 'Kumpirmadong Sasakyan',
     verifyingVehicle: 'Sinusuri ang impormasyon ng sasakyan...',
-    askVehiCare: 'Magtanong sa VehiCare AI',
+    askVehiCare: 'Magtanong kay Revy',
     askVehiCareSubtitle: 'Matalinong Katuwang sa Sasakyan',
     diagnoseIssue: 'Suriin ang Sira ng Sasakyan',
     enterSymptoms: 'Ilarawan ang tunog o problema ng sasakyan...',
     askVehiCareInput: 'Magtanong kay Revy',
+    createFreeAccount: 'Gumawa ng Libreng Account',
+    signIn: 'Mag-sign In',
+    upgradeToPremium: 'Mag-upgrade sa Premium',
 
     // Toasts
     languageUpdated: 'Na-update ang Wika',
@@ -264,11 +270,14 @@ export const translations = {
     myVehicles: 'My Vehicles',
     vehicleVerified: 'Vehicle Verified',
     verifyingVehicle: 'Verifying vehicle profile...',
-    askVehiCare: 'Ask VehiCare AI',
+    askVehiCare: 'Ask Revy',
     askVehiCareSubtitle: 'Intelligent Automotive Assistant',
     diagnoseIssue: 'Diagnose Vehicle Problem',
     enterSymptoms: 'Describe ang symptoms o ingay ng sasakyan...',
     askVehiCareInput: 'Ask Revy',
+    createFreeAccount: 'Gumawa ng Free Account',
+    signIn: 'Sign In',
+    upgradeToPremium: 'Mag-upgrade sa Premium',
 
     // Toasts
     languageUpdated: 'Updated na ang Language',

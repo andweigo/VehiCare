@@ -18,6 +18,7 @@ import {
   normalizeKey,
 } from '../utils/maintenanceUtils';
 import activityService from '../services/activity.service';
+import { isAutoLogEnabled, isOfflineCacheEnabled } from '../services/appPreferencesService';
 
 const DEFAULT_HEALTH_STATUS = {
   label: 'No maintenance activity yet',
@@ -807,21 +808,23 @@ export const useMaintenanceRecommendationsInternal = () => {
       DeviceEventEmitter.emit('vehicleHealthChanged');
 
       const isDiag = typeof item === 'object' && item.source === 'diagnostic';
-      activityService.addActivity({
-        type: 'maintenance_completed',
-        title: isDiag ? 'Diagnostic Maintenance Completed' : 'Maintenance Completed',
-        description: isDiag
-          ? `Completed "${title}" based on a recent diagnosis.`
-          : `Marked "${title}" as completed.`,
-        vehicleId: activeVehicleId,
-        vehicleName: vehicleProfile?.name || vehicleProfile?.make || 'Active Vehicle',
-        userId,
-        metadata: {
-          maintenanceId: id,
-          diagnosisId: typeof item === 'object' ? item.diagnosisId : null,
-          categoryId: typeof item === 'object' ? mapItemToCategoryId(item, vehicleProfile) : null,
-        },
-      });
+      if (isAutoLogEnabled()) {
+        activityService.addActivity({
+          type: 'maintenance_completed',
+          title: isDiag ? 'Diagnostic Maintenance Completed' : 'Maintenance Completed',
+          description: isDiag
+            ? `Completed "${title}" based on a recent diagnosis.`
+            : `Marked "${title}" as completed.`,
+          vehicleId: activeVehicleId,
+          vehicleName: vehicleProfile?.name || vehicleProfile?.make || 'Active Vehicle',
+          userId,
+          metadata: {
+            maintenanceId: id,
+            diagnosisId: typeof item === 'object' ? item.diagnosisId : null,
+            categoryId: typeof item === 'object' ? mapItemToCategoryId(item, vehicleProfile) : null,
+          },
+        });
+      }
 
       return true;
     },
@@ -833,30 +836,134 @@ export const useMaintenanceRecommendationsInternal = () => {
     async itemOrId => {
       if (!itemOrId) return;
       const id = typeof itemOrId === 'object' ? itemOrId.id : itemOrId;
-      const title = typeof itemOrId === 'object' ? itemOrId.title : null;
+      const title = typeof itemOrId === 'object' ? (itemOrId.title || itemOrId.what_to_do || null) : null;
+      const normId = id ? normalizeKey(String(id)) : null;
       const normKey = title
         ? normalizeKey(title)
         : (typeof itemOrId === 'string' ? normalizeKey(itemOrId) : null);
+      const normWhatKey =
+        typeof itemOrId === 'object' && itemOrId.what_to_do
+          ? normalizeKey(itemOrId.what_to_do)
+          : null;
 
-      if (isAuthenticated && activeVehicleId && title) {
-        const record = maintenanceRecords
-          .filter(entry => String(entry.title || '').trim().toLowerCase() === String(title).trim().toLowerCase() && entry.status === 'completed')
-          .sort((a, b) => new Date(b.performed_at || b.created_at || 0).getTime() - new Date(a.performed_at || a.created_at || 0).getTime())[0];
-        if (record?.id) {
-          try {
-            await vehicleApi.updateMaintenanceRecord(record.id, { status: 'pending', performed_at: null });
-          } catch (error) {
-            Alert.alert('Could not reopen task', 'The completed maintenance record could not be updated. Please try again.');
-            return false;
-          }
-        }
-      }
+      const matchedCompletedRecord =
+        isAuthenticated && activeVehicleId && title
+          ? maintenanceRecords
+              .filter(
+                entry =>
+                  entry.status === 'completed' &&
+                  (String(entry.title || '').trim().toLowerCase() ===
+                    String(title).trim().toLowerCase() ||
+                    (normKey && normalizeKey(entry.title) === normKey) ||
+                    (normWhatKey && normalizeKey(entry.title) === normWhatKey)),
+              )
+              .sort(
+                (a, b) =>
+                  new Date(b.performed_at || b.created_at || 0).getTime() -
+                  new Date(a.performed_at || a.created_at || 0).getTime(),
+              )[0]
+          : null;
 
+      const keysToRemove = new Set(
+        [
+          id != null ? String(id) : null,
+          normId,
+          normKey,
+          normWhatKey,
+          matchedCompletedRecord?.id != null ? String(matchedCompletedRecord.id) : null,
+        ].filter(Boolean),
+      );
+
+      // Optimistically update local completion state, maintenance records, and service history
+      // so the UI (and synchronous callers) reflect the undo immediately.
       setLocalCompletedIds(prev => {
-        const next = prev.filter(key => key !== String(id) && key !== normKey);
+        const next = prev.filter(key => {
+          if (keysToRemove.has(String(key))) return false;
+          const nk = normalizeKey(key);
+          return !(nk && keysToRemove.has(nk));
+        });
         saveCompletedState(next);
         return next;
       });
+
+      if (matchedCompletedRecord?.id || normKey || normWhatKey) {
+        setMaintenanceRecords(prev => {
+          const nextMaint = (Array.isArray(prev) ? prev : []).map(entry => {
+            const isMatch =
+              (matchedCompletedRecord?.id &&
+                String(entry.id) === String(matchedCompletedRecord.id)) ||
+              (entry.status === 'completed' &&
+                ((normKey && normalizeKey(entry.title) === normKey) ||
+                  (normWhatKey && normalizeKey(entry.title) === normWhatKey)));
+            return isMatch
+              ? { ...entry, status: 'pending', performed_at: null }
+              : entry;
+          });
+          if (activeVehicleId && vehicleDataMemoryCache.has(activeVehicleId)) {
+            const prevSnap = vehicleDataMemoryCache.get(activeVehicleId);
+            vehicleDataMemoryCache.set(activeVehicleId, {
+              ...prevSnap,
+              maintenanceRecords: nextMaint,
+            });
+          }
+          return nextMaint;
+        });
+
+        setServiceHistory(prev => {
+          const nextServices = (Array.isArray(prev) ? prev : []).filter(entry => {
+            const isMatch =
+              (matchedCompletedRecord?.id &&
+                String(entry.id) === String(matchedCompletedRecord.id)) ||
+              (normKey && normalizeKey(entry.title) === normKey) ||
+              (normWhatKey && normalizeKey(entry.title) === normWhatKey);
+            return !isMatch;
+          });
+          if (activeVehicleId && vehicleDataMemoryCache.has(activeVehicleId)) {
+            const prevSnap = vehicleDataMemoryCache.get(activeVehicleId);
+            vehicleDataMemoryCache.set(activeVehicleId, {
+              ...prevSnap,
+              serviceHistory: nextServices,
+            });
+          }
+          return nextServices;
+        });
+      }
+
+      if (
+        matchedCompletedRecord?.id &&
+        !String(matchedCompletedRecord.id).startsWith('local-maint-') &&
+        !String(matchedCompletedRecord.id).startsWith('completed-') &&
+        typeof vehicleApi?.updateMaintenanceRecord === 'function'
+      ) {
+        try {
+          await vehicleApi.updateMaintenanceRecord(matchedCompletedRecord.id, {
+            status: 'pending',
+            performed_at: null,
+          });
+        } catch (error) {
+          // Roll back optimistic state on backend failure
+          setLocalCompletedIds(prev => {
+            const restored = Array.from(
+              new Set([...prev, String(id), ...(normKey ? [normKey] : [])]),
+            );
+            saveCompletedState(restored);
+            return restored;
+          });
+          setMaintenanceRecords(prev =>
+            (Array.isArray(prev) ? prev : []).map(entry =>
+              String(entry.id) === String(matchedCompletedRecord.id)
+                ? matchedCompletedRecord
+                : entry,
+            ),
+          );
+          Alert.alert(
+            'Could not reopen task',
+            'The completed maintenance record could not be updated. Please try again.',
+          );
+          return false;
+        }
+      }
+
       DeviceEventEmitter.emit('vehicleHealthChanged');
 
       activityService.addActivity({
@@ -867,6 +974,7 @@ export const useMaintenanceRecommendationsInternal = () => {
         vehicleName: vehicleProfile?.name || vehicleProfile?.make || 'Active Vehicle',
         userId,
       });
+      return true;
     },
     [saveCompletedState, activeVehicleId, vehicleProfile, userId, isAuthenticated, maintenanceRecords],
   );
@@ -877,10 +985,20 @@ export const useMaintenanceRecommendationsInternal = () => {
     [allRecommendations, isRecommendationCompleted],
   );
 
-  // History Items for Active Vehicle
+  // History Items for Active Vehicle (deduplicated so a recommendation and its logged record aren't double-counted)
   const historyItems = useMemo(() => {
     const completedRecs = allRecommendations.filter(item => isRecommendationCompleted(item));
-    const merged = [...completedRecs, ...effectiveServiceHistory];
+    const seenTitleKeys = new Set(
+      completedRecs.map(item => normalizeKey(item.title)).filter(Boolean),
+    );
+    const extraServiceHistory = (effectiveServiceHistory || []).filter(entry => {
+      const k = normalizeKey(entry?.title);
+      if (!k) return true;
+      if (seenTitleKeys.has(k)) return false;
+      seenTitleKeys.add(k);
+      return true;
+    });
+    const merged = [...completedRecs, ...extraServiceHistory];
 
     merged.sort((a, b) => {
       const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -1053,10 +1171,8 @@ export const useMaintenanceRecommendationsInternal = () => {
     }
 
     if (activeUnresolvedDiags.length === 0) {
-      const bonus = Math.min(6, completedCount * 2);
-      const baseScore = Math.min(100, 94 + bonus);
-      if (overdueMaintenanceTasks.length === 0) return baseScore;
-      return Math.max(65, baseScore - overdueMaintenanceTasks.length * 6);
+      if (overdueMaintenanceTasks.length === 0) return 100;
+      return Math.max(65, 100 - overdueMaintenanceTasks.length * 6);
     }
 
     let penalty = 0;

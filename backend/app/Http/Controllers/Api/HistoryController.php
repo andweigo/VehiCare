@@ -262,29 +262,33 @@ class HistoryController extends Controller
         // 5. Service Referrals
         if (in_array($type, ['all', 'referral'], true) && Schema::hasTable('service_referrals')) {
             $refQuery = ServiceReferral::where('user_id', $user->id)
-                ->with(['vehicle.vehicleBrand', 'vehicle.vehicleModel', 'vehicle.vehicleYear']);
+                ->with(['diagnostic.vehicle.vehicleBrand', 'diagnostic.vehicle.vehicleModel', 'diagnostic.vehicle.vehicleYear']);
 
             if ($vehicleId) {
-                $refQuery->where('vehicle_id', $vehicleId);
+                $refQuery->whereHas('diagnostic', function ($dq) use ($vehicleId) {
+                    $dq->where('vehicle_id', $vehicleId);
+                });
             }
 
             if ($search !== '') {
-                $refQuery->where(function ($q) use ($search) {
-                    $q->where('shop_name', 'like', "%{$search}%")
-                      ->orWhere('reason', 'like', "%{$search}%");
+                $searchPattern = \App\Support\SqlSafe::likeContains($search);
+                $refQuery->where(function ($q) use ($searchPattern) {
+                    $q->where('shop_name', 'like', $searchPattern)
+                      ->orWhere('notes', 'like', $searchPattern);
                 });
             }
 
             foreach ($refQuery->get() as $ref) {
-                $vehicleData = $getVehicleData($ref->vehicle);
+                $refVehicle = $ref->diagnostic?->vehicle;
+                $vehicleData = $getVehicleData($refVehicle);
                 $items->push([
                     'id' => "referral:{$ref->id}",
                     'raw_id' => (string) $ref->id,
                     'type' => 'referral',
                     'title' => $ref->shop_name ? "Referral: {$ref->shop_name}" : 'Shop Referral',
-                    'summary' => $ref->reason ?: 'Recommended repair shop referral.',
+                    'summary' => $ref->notes ?: 'Recommended repair shop referral.',
                     'vehicle' => $vehicleData,
-                    'vehicle_id' => $ref->vehicle_id,
+                    'vehicle_id' => $refVehicle?->id,
                     'vehicleName' => $vehicleData['name'] ?? null,
                     'shop_name' => $ref->shop_name,
                     'shop_address' => $ref->shop_address,
@@ -384,7 +388,7 @@ class HistoryController extends Controller
         if ($type === 'referral' && Schema::hasTable('service_referrals')) {
             $record = ServiceReferral::where('id', $cleanId)
                 ->where('user_id', $user->id)
-                ->with(['vehicle.vehicleBrand', 'vehicle.vehicleModel', 'vehicle.vehicleYear'])
+                ->with(['diagnostic.vehicle.vehicleBrand', 'diagnostic.vehicle.vehicleModel', 'diagnostic.vehicle.vehicleYear'])
                 ->first();
 
             if (! $record) {

@@ -5,6 +5,6 @@ import { diagnosisRateLimiter } from '../middleware/rate-limit.middleware.js';
 
 const router = Router();
 
-router.post('/diagnosis', diagnosisRateLimiter, internalAuthMiddleware, handleDiagnosis);
+router.post('/diagnosis', internalAuthMiddleware, diagnosisRateLimiter, handleDiagnosis);
 
 export default router;

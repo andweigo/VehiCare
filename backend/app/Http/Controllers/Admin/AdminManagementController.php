@@ -137,7 +137,9 @@ class AdminManagementController extends Controller
                             ->orWhere('revoked_by', $admin->id);
                     })->exists())
                 || (Schema::hasTable('announcements')
-                    && DB::table('announcements')->where('created_by', $admin->id)->exists())) {
+                    && DB::table('announcements')->where('created_by', $admin->id)->exists())
+                || (Schema::hasTable('announcement_deliveries')
+                    && DB::table('announcement_deliveries')->where('user_id', $admin->id)->exists())) {
                 return 'referenced';
             }
 

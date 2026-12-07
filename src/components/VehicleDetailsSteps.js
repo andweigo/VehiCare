@@ -1,6 +1,7 @@
 import {
     ActivityIndicator,
     Pressable,
+    ScrollView,
     StyleSheet,
     Text,
     TextInput,
@@ -61,6 +62,95 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
   } = handlers;
 
   const isBicycleType = String(vehicleType || '').toLowerCase().includes('bicycle');
+
+  const trimmedBrand = String(brandSearch || '').trim();
+  const trimmedModel = String(modelSearch || '').trim();
+  const trimmedYear = String(yearSearch || '').trim();
+
+  const hasExactBrandMatch =
+    Boolean(brandId) ||
+    (trimmedBrand.length > 0 &&
+      filteredBrands.some(
+        item => String(item?.name || '').trim().toLowerCase() === trimmedBrand.toLowerCase(),
+      ));
+
+  const hasExactModelMatch =
+    Boolean(modelId) ||
+    (trimmedModel.length > 0 &&
+      filteredModels.some(
+        item => String(item?.name || '').trim().toLowerCase() === trimmedModel.toLowerCase(),
+      ));
+
+  const hasExactYearMatch =
+    Boolean(yearId) ||
+    (trimmedYear.length > 0 &&
+      filteredYears.some(item => String(item?.year || '').trim() === trimmedYear));
+
+  const showInstantBrandCustomCta =
+    !isCustomVehicle && !loadingBrands && trimmedBrand.length > 0 && !hasExactBrandMatch;
+
+  const showInstantModelCustomCta =
+    !isCustomVehicle && Boolean(brandId) && !loadingModels && trimmedModel.length > 0 && !hasExactModelMatch;
+
+  const showInstantYearCustomCta =
+    !isCustomVehicle && Boolean(modelId) && !loadingYears && trimmedYear.length > 0 && !hasExactYearMatch;
+
+  const renderInstantCustomBanner = ({ label, prefill, keySuffix }) => {
+    if (isFreePlanAtLimit) {
+      return (
+        <TouchableOpacity
+          key={`upgrade-${keySuffix}`}
+          style={[
+            styles.instantCustomBanner,
+            {
+              backgroundColor: theme.accentSoft,
+              borderColor: theme.accent,
+            },
+          ]}
+          onPress={onUpgradePress}
+          activeOpacity={0.82}
+        >
+          <MaterialCommunityIcons name="crown-outline" size={18} color={theme.accent} />
+          <View style={styles.instantCustomTextWrap}>
+            <Text style={[styles.instantCustomTitle, { color: theme.accent }]}>
+              Adding an additional custom vehicle requires Premium. Upgrade Plan →
+            </Text>
+            <Text style={[styles.instantCustomSubtitle, { color: theme.textSecondary }]}>
+              Tap to upgrade your plan →
+            </Text>
+          </View>
+        </TouchableOpacity>
+      );
+    }
+
+    return (
+      <TouchableOpacity
+        key={`custom-${keySuffix}`}
+        style={[
+          styles.instantCustomBanner,
+          {
+            backgroundColor: theme.accentSoft,
+            borderColor: theme.accent,
+          },
+        ]}
+        onPress={() => openCustomVehicleModal?.(prefill)}
+        activeOpacity={0.82}
+      >
+        <View style={[styles.instantCustomIconBadge, { backgroundColor: theme.accent }]}>
+          <MaterialCommunityIcons name="plus" size={16} color="#FFFFFF" />
+        </View>
+        <View style={styles.instantCustomTextWrap}>
+          <Text style={[styles.instantCustomTitle, { color: theme.text }]} numberOfLines={2}>
+            {label}
+          </Text>
+          <Text style={[styles.instantCustomSubtitle, { color: theme.textSecondary }]}>
+            Not in the dropdown? Add custom vehicle & verify with Revy AI
+          </Text>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={20} color={theme.accent} />
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <>
@@ -170,54 +260,55 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
               </TouchableOpacity>
             </View>
 
+            {showInstantBrandCustomCta && activeDropdown !== 'brand' && (
+              <View style={styles.instantCustomInlineWrap}>
+                {renderInstantCustomBanner({
+                  keySuffix: 'brand-inline',
+                  label: `Add "${trimmedBrand}" as a custom vehicle`,
+                  prefill: {
+                    brand: trimmedBrand,
+                    model: trimmedModel,
+                    year: trimmedYear,
+                  },
+                })}
+              </View>
+            )}
+
             {activeDropdown === 'brand' && (
               <View style={[styles.dropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {showInstantBrandCustomCta &&
+                  renderInstantCustomBanner({
+                    keySuffix: 'brand-dropdown',
+                    label: `Add "${trimmedBrand}" as a custom vehicle`,
+                    prefill: {
+                      brand: trimmedBrand,
+                      model: trimmedModel,
+                      year: trimmedYear,
+                    },
+                  })}
                 {loadingBrands ? (
                   <DropdownLoading text="Loading brands..." />
                 ) : brandsError ? (
                   <Text style={[styles.noResults, { color: theme.textSecondary }]}>{brandsError}</Text>
                 ) : filteredBrands.length > 0 ? (
-                  filteredBrands.map(item => (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}
-                      onPress={() => handleBrandSelect(item)}>
-                      <Text style={[styles.dropdownText, { color: theme.text }]}>{item.name}</Text>
-                    </TouchableOpacity>
-                  ))
+                  <ScrollView
+                    style={styles.dropdownScroll}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="always"
+                  >
+                    {filteredBrands.map(item => (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}
+                        onPress={() => handleBrandSelect(item)}>
+                        <Text style={[styles.dropdownText, { color: theme.text }]}>{item.name}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 ) : (
-                  <View style={[styles.customSuggestionBox, { backgroundColor: theme.surface }]}>
-                    <Text style={[styles.noResults, { color: theme.textSecondary }]}>
-                      No matching brand
-                    </Text>
-                    {isFreePlanAtLimit ? (
-                      <TouchableOpacity
-                        style={[styles.customSuggestionAction, { borderTopColor: theme.border }]}
-                        onPress={onUpgradePress}
-                      >
-                        <Text style={[styles.customSuggestionText, { color: theme.accent }]}>
-                          Adding an additional custom vehicle requires Premium. Upgrade Plan →
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <TouchableOpacity
-                        style={[styles.customSuggestionAction, { borderTopColor: theme.border }]}
-                        onPress={() =>
-                          openCustomVehicleModal?.({
-                            brand: brandSearch,
-                            model: modelSearch,
-                            year: yearSearch,
-                          })
-                        }
-                      >
-                        <Text style={[styles.customSuggestionText, { color: theme.accent }]}>
-                          {brandSearch?.trim()
-                            ? `Add "${brandSearch.trim()}" as a custom vehicle`
-                            : 'Add as a custom vehicle'}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                  <Text style={[styles.noResults, { color: theme.textSecondary }]}>
+                    No matching brand in list
+                  </Text>
                 )}
               </View>
             )}
@@ -246,6 +337,9 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
                   (Boolean(brandId) || isCustomVehicle) &&
                   !loadingModels
                 }
+                onFocus={() => {
+                  if (brandId && !isCustomVehicle) openDropdown('model');
+                }}
                 onChangeText={handleModelChange}
               />
 
@@ -271,54 +365,55 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
               )}
             </View>
 
+            {showInstantModelCustomCta && activeDropdown !== 'model' && (
+              <View style={styles.instantCustomInlineWrap}>
+                {renderInstantCustomBanner({
+                  keySuffix: 'model-inline',
+                  label: `Add "${[trimmedBrand, trimmedModel].filter(Boolean).join(' ')}" as a custom vehicle`,
+                  prefill: {
+                    brand: trimmedBrand,
+                    model: trimmedModel,
+                    year: trimmedYear,
+                  },
+                })}
+              </View>
+            )}
+
             {activeDropdown === 'model' && brandId && (
               <View style={[styles.dropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {showInstantModelCustomCta &&
+                  renderInstantCustomBanner({
+                    keySuffix: 'model-dropdown',
+                    label: `Add "${[trimmedBrand, trimmedModel].filter(Boolean).join(' ')}" as a custom vehicle`,
+                    prefill: {
+                      brand: trimmedBrand,
+                      model: trimmedModel,
+                      year: trimmedYear,
+                    },
+                  })}
                 {loadingModels ? (
                   <DropdownLoading text="Loading models..." />
                 ) : modelsError ? (
                   <Text style={[styles.noResults, { color: theme.textSecondary }]}>{modelsError}</Text>
                 ) : filteredModels.length > 0 ? (
-                  filteredModels.map(item => (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}
-                      onPress={() => handleModelSelect(item)}>
-                      <Text style={[styles.dropdownText, { color: theme.text }]}>{item.name}</Text>
-                    </TouchableOpacity>
-                  ))
+                  <ScrollView
+                    style={styles.dropdownScroll}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="always"
+                  >
+                    {filteredModels.map(item => (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}
+                        onPress={() => handleModelSelect(item)}>
+                        <Text style={[styles.dropdownText, { color: theme.text }]}>{item.name}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 ) : (
-                  <View style={[styles.customSuggestionBox, { backgroundColor: theme.surface }]}>
-                    <Text style={[styles.noResults, { color: theme.textSecondary }]}>
-                      No matching model
-                    </Text>
-                    {isFreePlanAtLimit ? (
-                      <TouchableOpacity
-                        style={[styles.customSuggestionAction, { borderTopColor: theme.border }]}
-                        onPress={onUpgradePress}
-                      >
-                        <Text style={[styles.customSuggestionText, { color: theme.accent }]}>
-                          Adding an additional custom vehicle requires Premium. Upgrade Plan →
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <TouchableOpacity
-                        style={[styles.customSuggestionAction, { borderTopColor: theme.border }]}
-                        onPress={() =>
-                          openCustomVehicleModal?.({
-                            brand: brandSearch,
-                            model: modelSearch,
-                            year: yearSearch,
-                          })
-                        }
-                      >
-                        <Text style={[styles.customSuggestionText, { color: theme.accent }]}>
-                          {modelSearch?.trim()
-                            ? `Add "${modelSearch.trim()}" as a custom vehicle`
-                            : 'Add as a custom vehicle'}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                  <Text style={[styles.noResults, { color: theme.textSecondary }]}>
+                    No matching model in list
+                  </Text>
                 )}
               </View>
             )}
@@ -348,6 +443,9 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
                   (Boolean(modelId) || isCustomVehicle) &&
                   !loadingYears
                 }
+                onFocus={() => {
+                  if (modelId && !isCustomVehicle) openDropdown('year');
+                }}
                 onChangeText={handleYearChange}
                 maxLength={4}
               />
@@ -374,24 +472,54 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
               )}
             </View>
 
+            {showInstantYearCustomCta && activeDropdown !== 'year' && (
+              <View style={styles.instantCustomInlineWrap}>
+                {renderInstantCustomBanner({
+                  keySuffix: 'year-inline',
+                  label: `Add "${[trimmedYear, trimmedBrand, trimmedModel].filter(Boolean).join(' ')}" as a custom vehicle`,
+                  prefill: {
+                    brand: trimmedBrand,
+                    model: trimmedModel,
+                    year: trimmedYear,
+                  },
+                })}
+              </View>
+            )}
+
             {activeDropdown === 'year' && modelId && (
               <View style={[styles.dropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {showInstantYearCustomCta &&
+                  renderInstantCustomBanner({
+                    keySuffix: 'year-dropdown',
+                    label: `Add "${[trimmedYear, trimmedBrand, trimmedModel].filter(Boolean).join(' ')}" as a custom vehicle`,
+                    prefill: {
+                      brand: trimmedBrand,
+                      model: trimmedModel,
+                      year: trimmedYear,
+                    },
+                  })}
                 {loadingYears ? (
                   <DropdownLoading text="Loading years..." />
                 ) : yearsError ? (
                   <Text style={[styles.noResults, { color: theme.textSecondary }]}>{yearsError}</Text>
                 ) : filteredYears.length > 0 ? (
-                  filteredYears.slice(0, 10).map(item => (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}
-                      onPress={() => handleYearSelect(item)}>
-                      <Text style={[styles.dropdownText, { color: theme.text }]}>{item.year}</Text>
-                    </TouchableOpacity>
-                  ))
+                  <ScrollView
+                    style={styles.dropdownScroll}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="always"
+                  >
+                    {filteredYears.map(item => (
+                      <TouchableOpacity
+                        key={item.id ?? item.year}
+                        style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}
+                        onPress={() => handleYearSelect(item)}>
+                        <Text style={[styles.dropdownText, { color: theme.text }]}>{item.year}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 ) : (
                   <Text style={[styles.noResults, { color: theme.textSecondary }]}>
-                    No matching year
+                    No matching year in list
                   </Text>
                 )}
               </View>
@@ -426,16 +554,22 @@ const VehicleDetailsSteps = ({ vehicleDetails, handlers }) => {
 
           <Pressable
             style={[styles.otherButton, { backgroundColor: theme.surface, borderColor: theme.accent }]}
-            onPress={() =>
+            onPress={() => {
+              if (isFreePlanAtLimit) {
+                onUpgradePress?.();
+                return;
+              }
               openCustomVehicleModal?.({
                 brand: brandSearch,
                 model: modelSearch,
                 year: yearSearch,
-              })
-            }
+              });
+            }}
             android_ripple={{ color: theme.border }}>
-            <Text style={[styles.otherButtonText, { color: theme.text }]}> 
-              My vehicle is not listed
+            <Text style={[styles.otherButtonText, { color: theme.text }]}>
+              {isFreePlanAtLimit
+                ? 'Upgrade to Premium to add another vehicle'
+                : 'My vehicle is not listed'}
             </Text>
           </Pressable>
 
@@ -632,6 +766,42 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     marginTop: 6,
     overflow: 'hidden',
+  },
+  dropdownScroll: {
+    maxHeight: 220,
+  },
+  instantCustomInlineWrap: {
+    marginTop: 8,
+  },
+  instantCustomBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+    margin: 8,
+  },
+  instantCustomIconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  instantCustomTextWrap: {
+    flex: 1,
+  },
+  instantCustomTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 13.5,
+    lineHeight: 18,
+  },
+  instantCustomSubtitle: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
+    marginTop: 2,
   },
   dropdownItem: {
     paddingHorizontal: 16,

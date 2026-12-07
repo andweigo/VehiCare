@@ -38,15 +38,16 @@ class PaymentStatusUpdated implements ShouldBroadcastNow
     {
         if (! $this->payment) {
             $user = $this->stateData['user'] ?? null;
+            $isPremium = ($user?->subscription_plan ?? 'free') === 'premium';
             return [
                 'payment_id' => null,
                 'user_id' => $this->userId,
-                'plan' => $user?->subscription_plan ?? 'premium',
-                'billing_cycle' => $user?->subscription_cycle ?? 'monthly',
+                'plan' => $user?->subscription_plan ?? 'free',
+                'billing_cycle' => $isPremium ? ($user?->subscription_cycle ?? 'monthly') : null,
                 'amount' => 0.0,
                 'payment_method' => 'manual',
                 'reference_number' => null,
-                'status' => 'approved',
+                'status' => $isPremium ? 'approved' : 'revoked',
                 'rejection_reason' => null,
                 'refund_status' => 'not_applicable',
                 'refund_amount' => null,

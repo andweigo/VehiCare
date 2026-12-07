@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import vehicleApi from '../api/vehicleApi';
 import activityService from '../services/activity.service';
 import { useAuth } from '../context/AuthContext';
@@ -298,6 +298,10 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
   const [activeDropdown, setActiveDropdown] =
     useState(null);
 
+  const brandsReqIdRef = useRef(0);
+  const modelsReqIdRef = useRef(0);
+  const yearsReqIdRef = useRef(0);
+
   /*
    * =========================
    * LOAD VEHICLE TYPES
@@ -437,6 +441,10 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         return;
       }
 
+      const reqId = ++brandsReqIdRef.current;
+      modelsReqIdRef.current += 1;
+      yearsReqIdRef.current += 1;
+
       try {
         setLoadingBrands(true);
         setBrandsError(null);
@@ -446,6 +454,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         }
 
         const response = await vehicleApi.getBrands(typeId);
+        if (reqId !== brandsReqIdRef.current) return;
 
         if (!Array.isArray(response)) {
           console.warn('Brands response is not an array:', response);
@@ -454,6 +463,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           setBrands(response);
         }
       } catch (error) {
+        if (reqId !== brandsReqIdRef.current) return;
         console.error(
           'Failed to load vehicle brands:',
           error,
@@ -467,7 +477,9 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         setBrandsError(errorMessage);
         setBrands([]);
       } finally {
-        setLoadingBrands(false);
+        if (reqId === brandsReqIdRef.current) {
+          setLoadingBrands(false);
+        }
       }
     } catch (error) {
       console.error('Unexpected error in setVehicleType:', error);
@@ -528,6 +540,9 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         return;
       }
 
+      const reqId = ++modelsReqIdRef.current;
+      yearsReqIdRef.current += 1;
+
       try {
         setLoadingModels(true);
         setModelsError(null);
@@ -537,6 +552,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         }
 
         const response = await vehicleApi.getModels(selectedBrandId);
+        if (reqId !== modelsReqIdRef.current) return;
 
         if (!Array.isArray(response)) {
           console.warn('Models response is not an array:', response);
@@ -545,6 +561,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           setModels(response);
         }
       } catch (error) {
+        if (reqId !== modelsReqIdRef.current) return;
         console.error(
           'Failed to load vehicle models:',
           error,
@@ -558,7 +575,9 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         setModelsError(errorMessage);
         setModels([]);
       } finally {
-        setLoadingModels(false);
+        if (reqId === modelsReqIdRef.current) {
+          setLoadingModels(false);
+        }
       }
     } catch (error) {
       console.error('Unexpected error in setBrand:', error);
@@ -611,6 +630,8 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         return;
       }
 
+      const reqId = ++yearsReqIdRef.current;
+
       try {
         setLoadingYears(true);
         setYearsError(null);
@@ -621,6 +642,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
 
         const getYearsFn = vehicleApi.getValidatedYears || vehicleApi.getYears;
         const response = await getYearsFn(selectedModelId);
+        if (reqId !== yearsReqIdRef.current) return;
 
         if (!Array.isArray(response)) {
           console.warn('Years response is not an array:', response);
@@ -629,6 +651,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           setYears(response);
         }
       } catch (error) {
+        if (reqId !== yearsReqIdRef.current) return;
         console.error(
           'Failed to load vehicle years:',
           error,
@@ -642,7 +665,9 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         setYearsError(errorMessage);
         setYears([]);
       } finally {
-        setLoadingYears(false);
+        if (reqId === yearsReqIdRef.current) {
+          setLoadingYears(false);
+        }
       }
     } catch (error) {
       console.error('Unexpected error in setModel:', error);
@@ -684,34 +709,47 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
     customBrand,
     customModel,
     customYear,
+    preValidatedResult = null,
+    options = {},
   ) => {
-    const normalizedBrand = String(customBrand || '').trim();
-    const normalizedModel = String(customModel || '').trim();
-    const normalizedYear = String(customYear || '').trim();
+    const normalizedBrand = options.preserveRaw ? String(customBrand ?? '') : String(customBrand || '').trim();
+    const normalizedModel = options.preserveRaw ? String(customModel ?? '') : String(customModel || '').trim();
+    const normalizedYear = options.preserveRaw ? String(customYear ?? '') : String(customYear || '').trim();
 
     setIsCustomVehicle(true);
-    setBrandState(normalizedBrand);
+    setBrandState(normalizedBrand.trim());
     setBrandId(null);
     setBrandSearch(normalizedBrand);
 
-    setModelState(normalizedModel);
+    setModelState(normalizedModel.trim());
     setModelId(null);
     setModelSearch(normalizedModel);
 
-    setYearState(normalizedYear);
+    setYearState(normalizedYear.trim());
     setYearId(null);
     setYearSearch(normalizedYear);
 
     setActiveDropdown(null);
 
-    validateCurrentVehicle({
-      brand: normalizedBrand,
-      model: normalizedModel,
-      year: normalizedYear,
-      customBrand: normalizedBrand,
-      customModel: normalizedModel,
-      customYear: normalizedYear,
-    });
+    if (preValidatedResult && typeof preValidatedResult === 'object') {
+      setValidationResult(preValidatedResult);
+      return;
+    }
+
+    if (options.skipValidation) {
+      return;
+    }
+
+    if (normalizedBrand.trim() && normalizedModel.trim() && /^\d{4}$/.test(normalizedYear.trim())) {
+      validateCurrentVehicle({
+        brand: normalizedBrand.trim(),
+        model: normalizedModel.trim(),
+        year: normalizedYear.trim(),
+        customBrand: normalizedBrand.trim(),
+        customModel: normalizedModel.trim(),
+        customYear: normalizedYear.trim(),
+      });
+    }
   };
 
   /*
@@ -805,11 +843,20 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
         setSavingVehicle(true);
         setSaveError(null);
 
-        // Perform AI vehicle validation check before saving
+        // Perform AI vehicle existence & consistency validation before saving
         const vCheck = await validateCurrentVehicle();
-        if (vCheck && (vCheck.status === 'invalid' || vCheck.status === 'invalid_vin' || vCheck.year_valid === false)) {
+        if (
+          vCheck &&
+          (vCheck.status === 'invalid' ||
+            vCheck.status === 'invalid_vin' ||
+            vCheck.is_valid === false ||
+            vCheck.vehicle_exists === false ||
+            vCheck.type_matches === false ||
+            vCheck.year_valid === false)
+        ) {
           setSaveError(
-            vCheck.reason || 'The selected vehicle or model-year combination is invalid according to vehicle production records.'
+            vCheck.reason ||
+              'This vehicle could not be verified as a real production model. Please double-check the brand, model, and year.'
           );
           setSavingVehicle(false);
           return null;

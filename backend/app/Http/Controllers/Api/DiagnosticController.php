@@ -297,14 +297,14 @@ class DiagnosticController extends Controller
             'analysis_depth' => 'nullable|string|in:quick,balanced,deep',
             'is_alternate_vehicle' => 'nullable',
             'input_type' => 'nullable|string|in:text,image,voice,video,audio',
-            'image_base64' => ['nullable', 'string', 'max:' . ((int) $mediaLimits['max_image_mb'] * 1400)],
+            'image_base64' => ['nullable', 'string', 'max:' . ((int) $mediaLimits['max_image_mb'] * 1400 * 1024)],
             'image_mime' => 'nullable|string|starts_with:image/',
             'image' => ['nullable', 'image', 'max:' . ((int) $mediaLimits['max_image_mb'] * 1024)],
-            'video_base64' => ['nullable', 'string', 'max:' . ((int) $mediaLimits['max_video_mb'] * 1400)],
+            'video_base64' => ['nullable', 'string', 'max:' . ((int) $mediaLimits['max_video_mb'] * 1400 * 1024)],
             'video_mime' => 'nullable|string',
             'video_duration' => ['nullable', 'numeric', 'min:0', 'max:' . (int) $usageStats['video']['max_duration_seconds']],
             'video' => ['nullable', 'file', 'mimes:mp4,mov,m4v,3gp', 'max:' . ((int) $mediaLimits['max_video_mb'] * 1024)],
-            'audio_base64' => ['nullable', 'string', 'max:' . ((int) $mediaLimits['max_audio_mb'] * 1400)],
+            'audio_base64' => ['nullable', 'string', 'max:' . ((int) $mediaLimits['max_audio_mb'] * 1400 * 1024)],
             'audio_mime' => 'nullable|string|starts_with:audio/',
             'audio_duration' => ['nullable', 'numeric', 'min:0', 'max:' . (int) $usageStats['media']['max_audio_sec']],
             'audio' => ['nullable', 'file', 'mimes:mp3,wav,m4a,aac,mp4,3gp,amr,ogg,oga', 'max:' . ((int) $mediaLimits['max_audio_mb'] * 1024)],
@@ -780,10 +780,20 @@ class DiagnosticController extends Controller
                 $vehicleInfo['step_context'] = $stepContext;
             }
 
-            // 2. Fast local database cache lookup for text diagnoses (skip for action proposals/onboarding/step-clarification and non-balanced depth overrides)
-            if ($analysis === null && $stepContext === null && $inputType === 'text' && empty($mediaBase64) && empty($validated['history']) && $analysisDepth === 'balanced') {
+            // 2. Fast local database cache lookup for non-personalized Free/Guest text diagnoses only
+            // Never read/write shared DB cache for Premium users or personalized historical context (prevents cross-user history_insights leak & tier mismatch).
+            $isCacheEligible = $analysis === null
+                && $stepContext === null
+                && $inputType === 'text'
+                && empty($mediaBase64)
+                && empty($validated['history'])
+                && $analysisDepth === 'balanced'
+                && ($entitlements['plan'] ?? 'free') !== 'premium'
+                && empty($historicalContext);
+
+            if ($isCacheEligible) {
                 $cached = $this->cacheService->find($vehicleInfo, $validated['symptoms']);
-                if ($cached !== null) {
+                if ($cached !== null && empty($cached['history_insights']) && empty($cached['repair_guidance']) && empty($cached['cost_breakdown'])) {
                     $analysis = $cached;
                     $aiSource = 'cache';
                 }
@@ -854,11 +864,26 @@ class DiagnosticController extends Controller
             if ($intentType === 'action_proposal') {
                 $action = $analysis['action'] ?? null;
                 $params = (array) ($analysis['parameters'] ?? []);
-                $requiresConfirmation = (bool) ($analysis['requires_confirmation'] ?? true);
+                // Server-side read-only allowlist: never let LLM auto-execute state-mutating actions without confirmation
+                $readOnlyActions = [
+                    'get_vehicle_details',
+                    'get_all_user_vehicles',
+                    'get_upcoming_maintenance',
+                    'get_maintenance_history',
+                    'summarize_vehicle_expenses',
+                    'calculate_vehicle_priority',
+                    'rank_user_vehicles',
+                    'generate_proactive_briefing',
+                    'generate_maintenance_plan',
+                ];
+                $isSafeReadOnly = is_string($action) && in_array($action, $readOnlyActions, true);
+                $requiresConfirmation = $isSafeReadOnly
+                    ? (bool) ($analysis['requires_confirmation'] ?? false)
+                    : true;
 
                 $actionResult = null;
                 $responseText = $analysis['response'] ?? 'I have prepared this vehicle care action for you.';
-                if (!$requiresConfirmation && $user && $action) {
+                if (!$requiresConfirmation && $isSafeReadOnly && $user && $action) {
                     try {
                         $actionResult = $this->actionService->execute($user, $action, $params);
                     } catch (\Throwable $actionException) {
@@ -1062,8 +1087,18 @@ class DiagnosticController extends Controller
                 }
             }
 
-            // Store successful text diagnosis in database cache for instant future retrieval
-            if ($aiSource !== 'cache' && $inputType === 'text' && empty($mediaBase64) && empty($validated['history']) && ($analysis['status'] ?? null) === 'diagnosis_ready') {
+            // Store non-personalized Free/Guest balanced text diagnosis in database cache (never cache Premium/personalized output)
+            if (
+                $aiSource !== 'cache'
+                && $inputType === 'text'
+                && empty($mediaBase64)
+                && empty($validated['history'])
+                && $analysisDepth === 'balanced'
+                && ($entitlements['plan'] ?? 'free') !== 'premium'
+                && empty($historicalContext)
+                && empty($analysis['history_insights'])
+                && ($analysis['status'] ?? null) === 'diagnosis_ready'
+            ) {
                 $this->cacheService->store($vehicleInfo, $validated['symptoms'], $analysis);
             }
 
@@ -1099,6 +1134,14 @@ class DiagnosticController extends Controller
                     'symptoms' => $diagnostic->symptoms,
                     'input_type' => $diagnostic->input_type,
                     'summary' => $diagnostic->summary,
+                    'whats_happening' => $analysis['whats_happening'] ?? null,
+                    'safety_guidance' => $analysis['safety_guidance'] ?? null,
+                    'safe_diy_checks' => $analysis['safe_diy_checks'] ?? [],
+                    'mechanic_guidance' => $analysis['mechanic_guidance'] ?? null,
+                    'follow_up_ack' => $analysis['follow_up_ack'] ?? null,
+                    'diagnostic_progress' => $analysis['diagnostic_progress'] ?? null,
+                    'reported' => $analysis['reported'] ?? [],
+                    'observed' => $analysis['observed'] ?? [],
                     'confidence' => $analysis['confidence'] ?? $diagnostic->confidence,
                     'severity' => $diagnostic->severity,
                     'urgency' => $diagnostic->urgency,
@@ -1158,8 +1201,9 @@ class DiagnosticController extends Controller
                 ],
             ], $isAiServiceError ? $e->httpStatus : 503);
         } finally {
-            // Delete temp video file if uploaded
-            if ($inputType === 'video' && $tempStoredPath && Storage::disk('public')->exists($tempStoredPath)) {
+            // Delete temp video file, or orphaned uploaded image that was never saved to a Diagnostic record
+            $shouldDeleteImage = $inputType === 'image' && ! isset($diagnostic);
+            if (($inputType === 'video' || $shouldDeleteImage) && $tempStoredPath && Storage::disk('public')->exists($tempStoredPath)) {
                 Storage::disk('public')->delete($tempStoredPath);
             }
         }

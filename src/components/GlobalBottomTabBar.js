@@ -162,6 +162,7 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
       }
 
       const tryNavigate = (attempt = 0) => {
+        if (!isAuthenticated) return;
         if (navigationRef?.isReady?.()) {
           navigationRef.navigate('Notifications', {
             openNotificationId: notifId,

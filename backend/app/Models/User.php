@@ -119,8 +119,8 @@ class User extends Authenticatable
     public function receivesBroadcastNotificationsOn(): string
     {
         return $this->isAdmin()
-            ? 'private-admin.' . $this->getKey()
-            : 'private-user.' . $this->getKey();
+            ? 'admin.' . $this->getKey()
+            : 'user.' . $this->getKey();
     }
 
     public function vehicleAllowance(): int

@@ -234,7 +234,6 @@ export class QueueService {
 
     try {
       if (signal && signal.aborted) {
-        this.metrics.clientCancellations++;
         const err = new Error('Client cancelled request before execution started.');
         err.code = 'CLIENT_CANCELLED';
         err.statusCode = 499;

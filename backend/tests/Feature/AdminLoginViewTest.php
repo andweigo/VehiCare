@@ -13,8 +13,8 @@ class AdminLoginViewTest extends TestCase
         $response = $this->get(route('admin.login'));
 
         $response->assertStatus(200);
-        $response->assertSee('Administrator Sign In');
-        $response->assertSee('VehiCare Console');
+        $response->assertSee('Admin sign in');
+        $response->assertSee('VehiCare');
     }
 
     public function test_admin_logo_endpoint_returns_success(): void

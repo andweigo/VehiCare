@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { getLegalConsentStatus } from '../api/legalApi';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
+import { LEGAL_VERSIONS } from '../data/legalDocuments';
 
 import AboutScreen from '../screens/AboutScreen';
 import ActivityScreen from '../screens/ActivityScreen';
@@ -13,6 +15,7 @@ import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import HelpArticleScreen from '../screens/HelpArticleScreen';
 import HelpSupportScreen from '../screens/HelpSupportScreen';
 import HistoryScreen from '../screens/HistoryScreen';
+import LegalConsentUpdateScreen from '../screens/LegalConsentUpdateScreen';
 import LoginScreen from '../screens/LoginScreen';
 import MaintenanceCategoryScreen from '../screens/MaintenanceCategoryScreen';
 import MaintenanceGuideScreen from '../screens/MaintenanceGuideScreen';
@@ -209,8 +212,79 @@ const renderAppScreens = () => (
 );
 
 const AppNavigator = () => {
-  const { isAuthenticated, loading: authLoading, isGuest, isNewRegistration, logoutSignal } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    loading: authLoading,
+    isGuest,
+    isNewRegistration,
+    logout,
+    pendingAuthRedirect,
+    consumePendingAuthRedirect,
+  } = useAuth();
   const { activeVehicle, vehicles, loading: vehicleLoading, pendingVehicle } = useVehicle();
+
+  const [legalConsentState, setLegalConsentState] = useState({
+    required: false,
+    currentVersions: null,
+    versionMismatch: false,
+    statusError: false,
+  });
+
+  const checkLegalConsent = async () => {
+    if (!isAuthenticated || !user || user.role === 'admin' || typeof getLegalConsentStatus !== 'function') {
+      setLegalConsentState({
+        required: false,
+        currentVersions: null,
+        versionMismatch: false,
+        statusError: false,
+      });
+      return;
+    }
+
+    try {
+      const status = await getLegalConsentStatus();
+      if (status && status.accepted_current_versions === false) {
+        const currentVersions = status.current_versions || null;
+        const versionMismatch = Boolean(
+          currentVersions &&
+            ((currentVersions.terms_version &&
+              currentVersions.terms_version !== LEGAL_VERSIONS.terms) ||
+              (currentVersions.privacy_version &&
+                currentVersions.privacy_version !== LEGAL_VERSIONS.privacy)),
+        );
+        setLegalConsentState({
+          required: true,
+          currentVersions,
+          versionMismatch,
+          statusError: false,
+        });
+      } else {
+        setLegalConsentState({
+          required: false,
+          currentVersions: status?.current_versions || null,
+          versionMismatch: false,
+          statusError: false,
+        });
+      }
+    } catch (_) {
+      // Never lock users out on offline/transient network check errors
+    }
+  };
+
+  useEffect(() => {
+    checkLegalConsent();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, user?.id]);
+
+  useEffect(() => {
+    if (isAuthenticated && !isNewRegistration && !legalConsentState.required && pendingAuthRedirect?.name) {
+      const timer = setTimeout(() => {
+        consumePendingAuthRedirect?.();
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [isAuthenticated, isNewRegistration, legalConsentState.required, pendingAuthRedirect, consumePendingAuthRedirect]);
 
   const [initialBootstrapDone, setInitialBootstrapDone] = useState(false);
   useEffect(() => {
@@ -256,14 +330,46 @@ const AppNavigator = () => {
   // to signed-out atomically replaces the native stack instead of popping
   // Profile/Settings and flashing Dashboard underneath.
   const authFlowKey = isAuthenticated
-    ? (isNewRegistration ? 'auth-onboarding' : 'auth')
+    ? legalConsentState.required
+      ? 'auth-legal'
+      : isNewRegistration
+      ? 'auth-onboarding'
+      : 'auth'
     : isGuest
     ? 'guest'
     : 'signed-out';
 
+  const ALLOWED_REDIRECT_ROUTES = new Set([
+    'Dashboard',
+    'AskVehiCare',
+    'Vehicles',
+    'MyVehicles',
+    'ManagePlan',
+    'Premium',
+    'Subscription',
+    'Maintenance',
+    'SmartRecommendations',
+    'VehicleHealth',
+    'History',
+    'Notifications',
+    'Profile',
+    'Settings',
+    'RepairShops',
+  ]);
+
+  const resolvedAuthInitialRoute =
+    isAuthenticated &&
+    !legalConsentState.required &&
+    !isNewRegistration &&
+    pendingAuthRedirect?.name &&
+    ALLOWED_REDIRECT_ROUTES.has(pendingAuthRedirect.name)
+      ? pendingAuthRedirect.name
+      : undefined;
+
   return (
     <Stack.Navigator
       key={authFlowKey}
+      initialRouteName={resolvedAuthInitialRoute}
       screenOptions={{
         headerShown: false,
         animation: 'fade',
@@ -272,6 +378,27 @@ const AppNavigator = () => {
       }}
     >
       {isAuthenticated ? (
+        legalConsentState.required ? (
+          <>
+            <Stack.Screen name="LegalConsentUpdate">
+              {props => (
+                <LegalConsentUpdateScreen
+                  {...props}
+                  currentVersions={legalConsentState.currentVersions}
+                  versionMismatch={legalConsentState.versionMismatch}
+                  statusError={legalConsentState.statusError}
+                  onAccepted={() =>
+                    setLegalConsentState(prev => ({ ...prev, required: false }))
+                  }
+                  onRetry={checkLegalConsent}
+                  onLogout={logout}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Terms" component={TermsScreen} />
+            <Stack.Screen name="Privacy" component={PrivacyScreen} />
+          </>
+        ) :
         /* ==========================================================
            AUTHENTICATED FLOW
            Guarantees Login, Register, and Welcome are NOT in history.

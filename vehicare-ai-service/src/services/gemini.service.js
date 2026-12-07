@@ -286,16 +286,20 @@ const withTimeout = async (operation, timeoutMs, code, message, externalSignal =
   let timeoutId;
 
   let abortListener = null;
+  let abortPromise = null;
   if (externalSignal) {
     if (externalSignal.aborted) {
       throw makeError('CLIENT_CANCELLED', 'Client cancelled the request.', 499, false);
     }
-    abortListener = () => {
-      if (settled) return;
-      settled = true;
-      controller.abort();
-    };
-    externalSignal.addEventListener('abort', abortListener, { once: true });
+    abortPromise = new Promise((_, reject) => {
+      abortListener = () => {
+        if (settled) return;
+        settled = true;
+        controller.abort();
+        reject(makeError('CLIENT_CANCELLED', 'Client cancelled the request.', 499, false));
+      };
+      externalSignal.addEventListener('abort', abortListener, { once: true });
+    });
   }
 
   const timeoutPromise = new Promise((_, reject) => {
@@ -318,8 +322,12 @@ const withTimeout = async (operation, timeoutMs, code, message, externalSignal =
       return result;
     });
 
+  const racers = abortPromise
+    ? [guardedOperation, timeoutPromise, abortPromise]
+    : [guardedOperation, timeoutPromise];
+
   try {
-    return await Promise.race([guardedOperation, timeoutPromise]);
+    return await Promise.race(racers);
   } catch (error) {
     if (externalSignal?.aborted) {
       throw makeError('CLIENT_CANCELLED', 'Client cancelled the request.', 499, false);

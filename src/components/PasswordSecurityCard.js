@@ -18,6 +18,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { setGooglePassword } from '../api/authApi';
 import { useAuth } from '../context/AuthContext';
 import useToast from '../hooks/useToast';
+import { changePassword as changeBackendPassword } from '../api/authApi';
 import {
   reauthenticateWithEmail,
   updatePassword as updateFirebasePassword,
@@ -170,8 +171,14 @@ const PasswordSecurityCard = ({ visible, onClose, navigation }) => {
       if (authMode === 'google') {
         await setGooglePassword(newPassword);
       } else {
-        await reauthenticateWithEmail(currentPassword);
-        await updateFirebasePassword(newPassword);
+        await changeBackendPassword(currentPassword, newPassword);
+        try {
+          await reauthenticateWithEmail(currentPassword);
+          await updateFirebasePassword(newPassword);
+        } catch (fbErr) {
+          // Backend password is authoritative for Laravel login; log non-fatal Firebase sync error
+          console.warn('[PasswordSecurityCard] Firebase password sync warning:', fbErr?.message);
+        }
       }
 
       showToast({

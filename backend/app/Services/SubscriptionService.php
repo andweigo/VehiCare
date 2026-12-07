@@ -59,45 +59,50 @@ class SubscriptionService
             ]);
         }
 
-        // Restriction Check 1: User cannot submit payment if a previous payment is pending verification
-        $pendingPayment = Payment::where('user_id', $user->id)
-            ->where('status', Payment::STATUS_PENDING)
-            ->first();
-
-        if ($pendingPayment) {
-            throw ValidationException::withMessages([
-                'payment' => ["Your previous payment ({$pendingPayment->reference_number}) is currently awaiting verification. Please wait for review."],
-            ]);
-        }
-
-        // Restriction Check 2: User cannot submit payment if a previous refund is currently processing
-        $processingRefund = Payment::where('user_id', $user->id)
-            ->where('status', Payment::STATUS_REJECTED)
-            ->where('refund_status', Payment::REFUND_PROCESSING)
-            ->first();
-
-        if ($processingRefund) {
-            throw ValidationException::withMessages([
-                'payment' => ["Your previous payment refund ({$processingRefund->reference_number}) is currently in progress. Please wait until your refund is completed before submitting another payment."],
-            ]);
-        }
-
         $amount = Payment::getPriceForCycle($normalizedCycle);
-        if ($referenceNumber && trim($referenceNumber) !== '') {
-            $trimmedRef = trim($referenceNumber);
-            if (Payment::where('reference_number', $trimmedRef)->exists()) {
+
+        $payment = DB::transaction(function () use ($user, $normalizedPlan, $normalizedCycle, $normalizedMethod, $amount, $referenceNumber) {
+            $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            // Restriction Check 1: User cannot submit payment if a previous payment is pending verification
+            $pendingPayment = Payment::where('user_id', $lockedUser->id)
+                ->where('status', Payment::STATUS_PENDING)
+                ->lockForUpdate()
+                ->first();
+
+            if ($pendingPayment) {
                 throw ValidationException::withMessages([
-                    'payment' => ["The payment reference number '{$trimmedRef}' has already been submitted. Please check your transaction receipt and enter a unique reference number."],
+                    'payment' => ["Your previous payment ({$pendingPayment->reference_number}) is currently awaiting verification. Please wait for review."],
                 ]);
             }
-            $finalReference = $trimmedRef;
-        } else {
-            $finalReference = $this->generateUniqueReference();
-        }
 
-        $payment = DB::transaction(function () use ($user, $normalizedPlan, $normalizedCycle, $normalizedMethod, $amount, $finalReference) {
+            // Restriction Check 2: User cannot submit payment if a previous refund is currently processing
+            $processingRefund = Payment::where('user_id', $lockedUser->id)
+                ->where('status', Payment::STATUS_REJECTED)
+                ->where('refund_status', Payment::REFUND_PROCESSING)
+                ->lockForUpdate()
+                ->first();
+
+            if ($processingRefund) {
+                throw ValidationException::withMessages([
+                    'payment' => ["Your previous payment refund ({$processingRefund->reference_number}) is currently in progress. Please wait until your refund is completed before submitting another payment."],
+                ]);
+            }
+
+            if ($referenceNumber && trim($referenceNumber) !== '') {
+                $trimmedRef = trim($referenceNumber);
+                if (Payment::where('reference_number', $trimmedRef)->lockForUpdate()->exists()) {
+                    throw ValidationException::withMessages([
+                        'payment' => ["The payment reference number '{$trimmedRef}' has already been submitted. Please check your transaction receipt and enter a unique reference number."],
+                    ]);
+                }
+                $finalReference = $trimmedRef;
+            } else {
+                $finalReference = $this->generateUniqueReference();
+            }
+
             $payment = Payment::create([
-                'user_id' => $user->id,
+                'user_id' => $lockedUser->id,
                 'plan' => $normalizedPlan,
                 'billing_cycle' => $normalizedCycle,
                 'amount' => $amount,
@@ -108,7 +113,7 @@ class SubscriptionService
                 'submitted_at' => Carbon::now(),
             ]);
 
-            $user->notify(new PaymentSubmittedNotification($payment));
+            $lockedUser->notify(new PaymentSubmittedNotification($payment));
 
             return $payment;
         });
@@ -243,6 +248,13 @@ class SubscriptionService
         }
 
         $rejectedPayment = DB::transaction(function () use ($payment, $admin, $reason) {
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if (! $payment->isPending()) {
+                throw ValidationException::withMessages([
+                    'payment' => ["Cannot reject payment with status '{$payment->status}'."],
+                ]);
+            }
+
             $now = Carbon::now();
 
             $payment->update([
@@ -291,6 +303,13 @@ class SubscriptionService
         }
 
         $refundedPayment = DB::transaction(function () use ($payment, $admin) {
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if (! $payment->isRejected() || ! $payment->isRefundProcessing()) {
+                throw ValidationException::withMessages([
+                    'payment' => ['Refund can only be completed for rejected payments that are currently processing.'],
+                ]);
+            }
+
             $now = Carbon::now();
 
             $payment->update([

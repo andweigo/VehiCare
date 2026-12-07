@@ -17,6 +17,7 @@ import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
 import useToast from '../hooks/useToast';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
+import { AUTH_INPUT_LIMITS } from '../utils/passwordValidation';
 import { useTheme } from '../theme/ThemeContext';
 
 const LoginScreen = ({ navigation, route }) => {
@@ -31,7 +32,7 @@ const LoginScreen = ({ navigation, route }) => {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const { login, loginGoogle } = useAuth();
+  const { login, loginGoogle, setPendingAuthRedirect } = useAuth();
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const getLoginErrorPayload = (err) => {
@@ -178,6 +179,24 @@ const LoginScreen = ({ navigation, route }) => {
       return;
     }
 
+    if (email.trim().length > AUTH_INPUT_LIMITS.EMAIL_MAX) {
+      showToast({
+        type: 'warning',
+        title: 'Email Too Long',
+        message: `Email address cannot exceed ${AUTH_INPUT_LIMITS.EMAIL_MAX} characters.`,
+      });
+      return;
+    }
+
+    if (password.length > AUTH_INPUT_LIMITS.PASSWORD_MAX) {
+      showToast({
+        type: 'warning',
+        title: 'Password Too Long',
+        message: `Password cannot exceed ${AUTH_INPUT_LIMITS.PASSWORD_MAX} characters.`,
+      });
+      return;
+    }
+
     if (typeof login !== 'function') {
       showToast({
         type: 'error',
@@ -188,6 +207,9 @@ const LoginScreen = ({ navigation, route }) => {
     }
 
     setLoading(true);
+    if (redirectTo?.name && redirectTo.name !== 'VehicleDetails') {
+      setPendingAuthRedirect?.(redirectTo);
+    }
     try {
       const result = await login(email.trim(), password);
 
@@ -244,6 +266,9 @@ const LoginScreen = ({ navigation, route }) => {
     }
 
     setGoogleLoading(true);
+    if (redirectTo?.name && redirectTo.name !== 'VehicleDetails') {
+      setPendingAuthRedirect?.(redirectTo);
+    }
     try {
       const result = await loginGoogle();
 
@@ -345,6 +370,7 @@ const LoginScreen = ({ navigation, route }) => {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
+              maxLength={AUTH_INPUT_LIMITS.EMAIL_MAX}
               editable={!isLoading}
             />
           </View>
@@ -370,6 +396,7 @@ const LoginScreen = ({ navigation, route }) => {
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               autoCorrect={false}
+              maxLength={AUTH_INPUT_LIMITS.PASSWORD_MAX}
               editable={!isLoading}
             />
             <TouchableOpacity

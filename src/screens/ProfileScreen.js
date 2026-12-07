@@ -549,7 +549,7 @@ const ProfileScreen = ({ navigation }) => {
               Subscription
             </Text>
             <Text style={[styles.studioPlanName, { color: theme.text }]}>
-              {isPremium ? 'Premium Plan' : 'Free Plan'}
+              {!user ? 'Guest Mode' : isPremium ? 'Premium Plan' : 'Free Plan'}
             </Text>
             <Text
               style={[

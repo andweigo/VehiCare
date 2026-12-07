@@ -20,7 +20,9 @@ import PaymentModal from '../components/PaymentModal';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
 import SubscriptionReceiptModal from '../components/SubscriptionReceiptModal';
+import { useAIUsage } from '../context/AIUsageContext';
 import { useAuth } from '../context/AuthContext';
+import { useSidebar } from '../context/SidebarContext';
 import useCustomModal from '../hooks/useCustomModal';
 import useRealtimeUpdates from '../hooks/useRealtimeUpdates';
 import {
@@ -52,6 +54,8 @@ const ManagePlanScreen = ({ navigation }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
   const { user, refreshUser } = useAuth();
+  const { openSidebar } = useSidebar();
+  const { refreshUsage } = useAIUsage();
   const { modalState, showModal } = useCustomModal();
 
   const surfaceBg = isDark ? '#16161B' : '#FFFFFF';
@@ -195,6 +199,7 @@ const ManagePlanScreen = ({ navigation }) => {
             typeof refreshUserRef.current === 'function'
           ) {
             await refreshUserRef.current();
+            refreshUsage?.().catch?.(() => {});
           }
         }
 
@@ -291,6 +296,19 @@ const ManagePlanScreen = ({ navigation }) => {
   });
 
   const handleSelectPlan = cycle => {
+    if (isGuest) {
+      showModal({
+        title: 'Sign In Required',
+        message:
+          'Please sign in or create a free VehiCare account before upgrading to Premium.',
+        type: 'info',
+        primaryLabel: 'Sign In',
+        secondaryLabel: 'Cancel',
+        onPrimaryPress: () => navigation.navigate('Login'),
+      });
+      return;
+    }
+
     if (restrictionState === 'pending_verification') {
       showModal({
         title: 'Payment Pending Verification',
@@ -466,9 +484,7 @@ const ManagePlanScreen = ({ navigation }) => {
       >
         <SplitScreenHeader
           onBack={() => navigation.goBack()}
-          onMenu={() =>
-            navigation.openDrawer?.() || navigation.getParent()?.openDrawer?.()
-          }
+          onMenu={openSidebar}
           topLabel="Manage"
           bottomLabel="plan"
         />

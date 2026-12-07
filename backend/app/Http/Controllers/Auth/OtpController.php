@@ -84,8 +84,19 @@ class OtpController extends Controller
             'purpose' => ['required', 'string', 'in:registration,password_reset'],
         ]);
 
+        $normalizedEmail = strtolower(trim($validated['email']));
+        if ($validated['purpose'] === OtpService::PURPOSE_PASSWORD_RESET) {
+            $exists = User::where('email', $normalizedEmail)->exists();
+            if (! $exists) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No account found with this email address.',
+                ], 404);
+            }
+        }
+
         $result = $this->otpService->resendOtp(
-            $validated['email'],
+            $normalizedEmail,
             $validated['purpose']
         );
 
@@ -99,9 +110,19 @@ class OtpController extends Controller
     public function resetPassword(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email', 'max:255'],
+            'email' => ['required', 'email', 'max:254'],
             'code' => ['required', 'string', 'size:6'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'max:72',
+                'confirmed',
+                'regex:/[A-Z]/',
+                'regex:/[a-z]/',
+                'regex:/[0-9]/',
+                'regex:/[^A-Za-z0-9]/',
+            ],
         ]);
 
         $email = strtolower(trim($validated['email']));
@@ -131,12 +152,27 @@ class OtpController extends Controller
                 ->orderByDesc('id')
                 ->first();
 
-            if ($unverifiedOtp && ! $unverifiedOtp->isExpired() && Hash::check($code, $unverifiedOtp->code_hash)) {
-                $unverifiedOtp->update([
-                    'verified_at' => now(),
-                    'expires_at' => now()->addMinutes(15),
-                ]);
-                $verifiedOtp = $unverifiedOtp->fresh();
+            if ($unverifiedOtp && ! $unverifiedOtp->isExpired()) {
+                if (($unverifiedOtp->attempts ?? 0) >= 5) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Too many failed verification attempts. Please request a new code.',
+                    ], 429);
+                }
+
+                if (Hash::check($code, $unverifiedOtp->code_hash)) {
+                    $unverifiedOtp->update([
+                        'verified_at' => now(),
+                        'expires_at' => now()->addMinutes(15),
+                    ]);
+                    $verifiedOtp = $unverifiedOtp->fresh();
+                } else {
+                    $unverifiedOtp->increment('attempts');
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'The provided verification code is invalid.',
+                    ], 400);
+                }
             } else {
                 return response()->json([
                     'success' => false,
@@ -181,9 +217,10 @@ class OtpController extends Controller
             $firebaseSyncPending = true;
         }
 
-        // 2. Update Laravel database password
+        // 2. Update Laravel database password & revoke existing Sanctum tokens
         $user->password = Hash::make($newPassword);
         $user->save();
+        $user->tokens()->delete();
 
         // 3. Invalidate verified OTP so it cannot be reused (single-use)
         $verifiedOtp->delete();

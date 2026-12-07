@@ -45,7 +45,7 @@ class SubscriptionController extends Controller
             'pending_count' => Payment::where('status', Payment::STATUS_PENDING)->count(),
             'refund_processing_count' => Payment::where('status', Payment::STATUS_REJECTED)->where('refund_status', Payment::REFUND_PROCESSING)->count(),
             'approved_count' => Payment::where('status', Payment::STATUS_APPROVED)->count(),
-            'premium_users' => User::where('subscription_plan', User::SUBSCRIPTION_PREMIUM)->count(),
+            'premium_users' => User::where('role', User::ROLE_USER)->where('subscription_plan', User::SUBSCRIPTION_PREMIUM)->count(),
         ];
 
         $users = User::where('role', User::ROLE_USER)

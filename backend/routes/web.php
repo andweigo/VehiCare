@@ -38,6 +38,7 @@ Route::get('/admin/login', [AdminController::class, 'loginView'])
     ->name('admin.login');
 
 Route::post('/admin/login', [AdminController::class, 'login'])
+    ->middleware('throttle:admin-login')
     ->name('admin.login.submit');
 
 Route::get('/admin/logo.png', static function () {

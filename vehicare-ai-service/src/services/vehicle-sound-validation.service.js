@@ -35,7 +35,7 @@ const parseJsonObject = raw => {
   }
 };
 
-export const classifyVehicleSound = async ({ mediaBase64, mediaMime, requestId }) => {
+export const classifyVehicleSound = async ({ mediaBase64, mediaMime, requestId, clientSignal = null }) => {
   const result = await callGemini({
     prompt: CLASSIFICATION_PROMPT,
     mediaBase64,
@@ -44,6 +44,7 @@ export const classifyVehicleSound = async ({ mediaBase64, mediaMime, requestId }
     requestType: 'diagnostic',
     inputType: 'audio',
     totalBudgetMs: resolveTotalBudgetMs('audio', true),
+    clientSignal,
   });
 
   const parsed = RESULT_SCHEMA.safeParse(parseJsonObject(result?.text));

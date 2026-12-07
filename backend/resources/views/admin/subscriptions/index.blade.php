@@ -110,19 +110,27 @@
                                 <td class="text-right whitespace-nowrap">
                                     <div class="inline-flex items-center justify-end gap-3">
                                         @if($payment->status === 'pending')
-                                            <form action="{{ route('admin.payments.approve', $payment->id) }}" method="POST" onsubmit="return confirm('Approve payment {{ $payment->reference_number }} and activate Premium for {{ $payment->user?->name }}?');">
+                                            <form action="{{ route('admin.payments.approve', $payment->id) }}" method="POST"
+                                                  data-confirm="Approve payment {{ $payment->reference_number }} and activate Premium for {{ $payment->user?->name ?? 'this user' }}?"
+                                                  onsubmit="return confirm(this.dataset.confirm);">
                                                 @csrf
                                                 <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-success);">
                                                     Approve
                                                 </button>
                                             </form>
                                             <button type="button"
-                                                    onclick="openRejectModal({{ $payment->id }}, '{{ $payment->reference_number }}', '{{ $payment->user?->name }}', '₱{{ number_format((float) $payment->amount, 2) }}')"
+                                                    data-payment-id="{{ $payment->id }}"
+                                                    data-ref="{{ $payment->reference_number }}"
+                                                    data-user="{{ $payment->user?->name ?? 'User' }}"
+                                                    data-amount="₱{{ number_format((float) $payment->amount, 2) }}"
+                                                    onclick="openRejectModal(this.dataset.paymentId, this.dataset.ref, this.dataset.user, this.dataset.amount)"
                                                     class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">
                                                 Reject
                                             </button>
                                         @elseif($payment->status === 'rejected' && $payment->refund_status === 'processing')
-                                            <form action="{{ route('admin.payments.complete-refund', $payment->id) }}" method="POST" onsubmit="return confirm('Complete simulated refund of ₱{{ number_format((float) $payment->amount, 2) }} for {{ $payment->reference_number }}?');">
+                                            <form action="{{ route('admin.payments.complete-refund', $payment->id) }}" method="POST"
+                                                  data-confirm="Complete simulated refund of ₱{{ number_format((float) $payment->amount, 2) }} for {{ $payment->reference_number }}?"
+                                                  onsubmit="return confirm(this.dataset.confirm);">
                                                 @csrf
                                                 <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-accent-ink);">
                                                     Complete refund
@@ -292,17 +300,18 @@
                 }
 
                 let actionsHtml = `<span class="text-xs" style="color: var(--vc-ink-muted);">—</span>`;
+                const safeId = Number(p.id) || 0;
                 if (p.status === 'pending') {
                     actionsHtml = `
-                        <form action="/admin/payments/${p.id}/approve" method="POST" onsubmit="return confirm('Approve payment ${ref} and activate Premium for ${userName}?');">
+                        <form action="/admin/payments/${safeId}/approve" method="POST" data-confirm="Approve payment ${ref} and activate Premium for ${userName}?" onsubmit="return confirm(this.dataset.confirm);">
                             <input type="hidden" name="_token" value="${csrfToken}">
                             <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-success);">Approve</button>
                         </form>
-                        <button type="button" onclick="openRejectModal(${p.id}, '${ref}', '${userName}', '₱${amount}')" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">Reject</button>
+                        <button type="button" data-payment-id="${safeId}" data-ref="${ref}" data-user="${userName}" data-amount="₱${amount}" onclick="openRejectModal(this.dataset.paymentId, this.dataset.ref, this.dataset.user, this.dataset.amount)" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">Reject</button>
                     `;
                 } else if (p.status === 'rejected' && p.refund_status === 'processing') {
                     actionsHtml = `
-                        <form action="/admin/payments/${p.id}/complete-refund" method="POST" onsubmit="return confirm('Complete simulated refund of ₱${amount} for ${ref}?');">
+                        <form action="/admin/payments/${safeId}/complete-refund" method="POST" data-confirm="Complete simulated refund of ₱${amount} for ${ref}?" onsubmit="return confirm(this.dataset.confirm);">
                             <input type="hidden" name="_token" value="${csrfToken}">
                             <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-accent-ink);">Complete refund</button>
                         </form>

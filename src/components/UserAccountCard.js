@@ -19,8 +19,8 @@ import {
 } from '../utils/profilePhoto';
 
 const UserAccountCard = ({
-  username = 'Andrei Obligar',
-  email = 'andrei@gmail.com',
+  username = 'VehiCare User',
+  email = '',
   handle = '@vehicare',
   plan = 'FREE',
   avatar,

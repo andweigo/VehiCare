@@ -125,11 +125,19 @@ const ReportProblemScreen = ({ navigation }) => {
     };
 
     try {
-      try {
-        await apiClient.post('/report-problem', reportPayload);
-      } catch (apiErr) {
-        console.warn('Backend /report-problem response:', apiErr?.message);
-      }
+      await apiClient.post('/feedback', {
+        category: 'bug_report',
+        subject: `[${category}] ${trimmedTitle}`.slice(0, 180),
+        message: [
+          trimmedDesc,
+          trimmedSteps ? `\n\nSteps to reproduce:\n${trimmedSteps}` : '',
+          `\n\nDevice: ${Platform.OS} ${String(Platform.Version)} · App 1.0.0`,
+          screenshotUri ? '\nScreenshot attached locally.' : '',
+        ]
+          .filter(Boolean)
+          .join(''),
+        email: user?.email || null,
+      });
 
       const existing = await AsyncStorage.getItem(STORAGE_KEY);
       const parsed = existing ? JSON.parse(existing) : [];
@@ -140,7 +148,10 @@ const ReportProblemScreen = ({ navigation }) => {
       setSubmitted(true);
     } catch (err) {
       console.error('Failed to submit problem report:', err);
-      setErrorMessage('Unable to submit your bug report right now. Please try again.');
+      setErrorMessage(
+        err?.response?.data?.message ||
+          'Unable to submit your bug report right now. Please check your connection and try again.',
+      );
     } finally {
       setSubmitting(false);
     }
