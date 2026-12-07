@@ -35,6 +35,11 @@
                style="border-color: {{ $tab === 'pending' ? 'var(--vc-accent)' : 'transparent' }}; color: {{ $tab === 'pending' ? 'var(--vc-ink)' : 'var(--vc-ink-muted)' }};">
                 Pending (<span id="tabPendingCount">{{ $stats['pending_count'] }}</span>)
             </a>
+            <a href="{{ route('admin.subscriptions.index', ['tab' => 'cancellations']) }}"
+               class="pb-2.5 -mb-px border-b-2 font-medium transition-colors"
+               style="border-color: {{ $tab === 'cancellations' ? 'var(--vc-accent)' : 'transparent' }}; color: {{ $tab === 'cancellations' ? 'var(--vc-ink)' : 'var(--vc-ink-muted)' }};">
+                Cancellations (<span id="tabCancellationsCount">{{ $stats['cancellations_count'] ?? 0 }}</span>)
+            </a>
             <a href="{{ route('admin.subscriptions.index', ['tab' => 'refund_processing']) }}"
                class="pb-2.5 -mb-px border-b-2 font-medium transition-colors"
                style="border-color: {{ $tab === 'refund_processing' ? 'var(--vc-accent)' : 'transparent' }}; color: {{ $tab === 'refund_processing' ? 'var(--vc-ink)' : 'var(--vc-ink-muted)' }};">
@@ -87,11 +92,6 @@
                                         <p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">
                                             Reason: {{ $payment->cancellation_reason }}
                                         </p>
-                                    @elseif($payment->cancellation_status === 'declined')
-                                        <span class="vc-dot" style="color: var(--vc-ink-muted);">Cancel declined</span>
-                                        <p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">
-                                            {{ $payment->cancellation_admin_note }}
-                                        </p>
                                     @elseif($payment->cancellation_status === 'approved')
                                         <span class="vc-dot" style="color: var(--vc-danger);">Cancelled by user</span>
                                         <p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">
@@ -108,6 +108,11 @@
                                         <span class="vc-dot" style="color: var(--vc-danger);">Rejected</span>
                                     @else
                                         <span class="vc-dot" style="color: var(--vc-warning);">Pending</span>
+                                    @endif
+                                    @if($payment->cancellation_status === 'declined')
+                                        <p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">
+                                            Cancel declined: {{ $payment->cancellation_admin_note }}
+                                        </p>
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap">
@@ -241,7 +246,7 @@
     </div>
 
     <script>
-        const currentTab = '{{ $tab }}';
+        const currentTab = @json($tab);
         let isModalOpen = false;
 
         function openRejectModal(id, ref, user, amount) {
@@ -286,6 +291,7 @@
 
                     if (document.getElementById('tabAllCount')) document.getElementById('tabAllCount').innerText = data.stats.total_payments;
                     if (document.getElementById('tabPendingCount')) document.getElementById('tabPendingCount').innerText = data.stats.pending_count;
+                    if (document.getElementById('tabCancellationsCount') && data.stats.cancellations_count !== undefined) document.getElementById('tabCancellationsCount').innerText = data.stats.cancellations_count;
                     if (document.getElementById('tabRefundProcessingCount')) document.getElementById('tabRefundProcessingCount').innerText = data.stats.refund_processing_count;
                     if (document.getElementById('tabApprovedCount')) document.getElementById('tabApprovedCount').innerText = data.stats.approved_count;
 
@@ -318,13 +324,12 @@
                 const cycle = p.billing_cycle ? (p.billing_cycle.charAt(0).toUpperCase() + p.billing_cycle.slice(1)) : 'Monthly';
                 const method = escapeHtml((p.payment_method || 'CARD').toUpperCase());
                 const ref = escapeHtml(p.reference_number || '');
-                const submittedDate = p.submitted_at ? new Date(p.submitted_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                const timestampSource = p.submitted_at || p.created_at;
+                const submittedDate = timestampSource ? new Date(timestampSource).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
                 let statusHtml = `<span class="vc-dot" style="color: var(--vc-warning);">Pending</span>`;
                 if (p.cancellation_status === 'requested') {
                     statusHtml = `<span class="vc-dot" style="color: var(--vc-warning);">Cancel requested</span><p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">Reason: ${escapeHtml(p.cancellation_reason || '')}</p>`;
-                } else if (p.cancellation_status === 'declined') {
-                    statusHtml = `<span class="vc-dot" style="color: var(--vc-ink-muted);">Cancel declined</span><p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">${escapeHtml(p.cancellation_admin_note || '')}</p>`;
                 } else if (p.cancellation_status === 'approved') {
                     statusHtml = `<span class="vc-dot" style="color: var(--vc-danger);">Cancelled by user</span><p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">Reason: ${escapeHtml(p.cancellation_reason || '')}</p>`;
                 } else if (p.subscription_revoked_at) {
@@ -333,6 +338,9 @@
                     statusHtml = `<span class="vc-dot" style="color: var(--vc-success);">Approved</span>`;
                 } else if (p.status === 'rejected') {
                     statusHtml = `<span class="vc-dot" style="color: var(--vc-danger);">Rejected</span>`;
+                }
+                if (p.cancellation_status === 'declined') {
+                    statusHtml += `<p class="mt-0.5 max-w-xs text-[10.5px] whitespace-normal" style="color: var(--vc-ink-muted);">Cancel declined: ${escapeHtml(p.cancellation_admin_note || '')}</p>`;
                 }
 
                 let refundHtml = `<span style="color: var(--vc-ink-muted);">—</span>`;

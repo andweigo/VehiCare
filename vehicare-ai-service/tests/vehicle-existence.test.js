@@ -20,7 +20,10 @@ const run = async () => {
   assert.strictEqual(detectObviousInvalidInput('BMW', 'M3'), null, 'Should allow real short acronym BMW');
   assert.strictEqual(detectObviousInvalidInput('KTM', 'Duke 390'), null, 'Should allow real short acronym KTM');
   assert.strictEqual(detectObviousInvalidInput('CFMoto', '450SR'), null, 'Should allow CFMoto 450SR');
-  console.log('[PASS] Deterministic gibberish filter rejects fake inputs and allows real short acronyms');
+  assert.strictEqual(detectObviousInvalidInput('Ford', 'Territory'), null, 'Should allow Ford Territory (top-row QWERTY letters)');
+  assert.strictEqual(detectObviousInvalidInput('Isuzu', 'Trooper'), null, 'Should allow Isuzu Trooper (top-row QWERTY letters)');
+  assert.strictEqual(detectObviousInvalidInput('Hyundai', 'Porter'), null, 'Should allow Hyundai Porter (top-row QWERTY letters)');
+  console.log('[PASS] Deterministic gibberish filter rejects fake inputs and allows real vehicles');
 
   try {
     // 2. Non-existent model must NEVER blame the year

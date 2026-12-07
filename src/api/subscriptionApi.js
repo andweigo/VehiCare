@@ -32,9 +32,17 @@ export const requestPaymentCancellation = async (paymentId, reason) => {
   return response.data;
 };
 
+export const cancelActiveSubscription = async reason => {
+  const response = await apiClient.post('/subscription/cancel', {
+    reason,
+  });
+  return response.data;
+};
+
 export default {
   subscribePlan,
   getSubscriptionStatus,
   getPaymentHistory,
   requestPaymentCancellation,
+  cancelActiveSubscription,
 };

@@ -178,9 +178,7 @@ class VehicleValidationService
 
         $mashPatterns = [
             '/^(.)\1{2,}$/i',
-            '/^[qwertyuiop]{6,}$/i',
-            '/^[asdfghjkl]{5,}$/i',
-            '/^[zxcvbnm]{5,}$/i',
+            '/(?:qwerty|qwert|werty|asdfg|sdfgh|dfghj|fghjk|ghjkl|zxcvb|xcvbn|cvbnm|qazwsx|wsxedc)/i',
         ];
 
         foreach ($mashPatterns as $rx) {

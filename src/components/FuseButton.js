@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   face: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

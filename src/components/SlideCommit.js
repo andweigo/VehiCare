@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   labelOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 56,

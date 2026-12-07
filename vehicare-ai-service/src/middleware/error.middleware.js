@@ -64,7 +64,7 @@ export const errorHandlerMiddleware = (err, req, res, next) => {
     .replace(/AIza[0-9A-Za-z_-]{25,45}/g, '[REDACTED]')
     .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
     .replace(/key=[^&\s]+/gi, 'key=[REDACTED]')
-    .replace(/Gemini/gi, 'VehiCare AI');
+    .replace(/Gemini/gi, 'Revy');
 
   const isOperational = statusCode < 500 || Boolean(err.statusCode && err.code);
 

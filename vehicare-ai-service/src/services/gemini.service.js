@@ -373,7 +373,8 @@ const uploadMedia = async ({ ai, bytes, mimeType, mediaType, requestId, requestD
     : config.gemini.mediaProcessingTimeoutMs;
   const uploadTimeoutMs = Math.min(config.gemini.mediaProcessingTimeoutMs, remainingForMediaMs);
   const ext = mimeType.includes('/') ? mimeType.split('/')[1].replace(/[^a-zA-Z0-9]/g, '') : 'tmp';
-  const tempFilePath = path.join(os.tmpdir(), `vehicare_${requestId || Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`);
+  const safeRequestId = String(requestId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+  const tempFilePath = path.join(os.tmpdir(), `vehicare_${safeRequestId}_${Math.random().toString(36).slice(2, 8)}.${ext}`);
 
   let uploadedFile;
   try {

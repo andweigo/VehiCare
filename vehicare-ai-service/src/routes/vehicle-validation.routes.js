@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { internalAuthMiddleware } from '../middleware/auth.middleware.js';
+import { diagnosisRateLimiter } from '../middleware/rate-limit.middleware.js';
 import { validateVehicleExistence } from '../services/vehicle-existence.service.js';
 import logger from '../utils/logger.js';
 
@@ -15,7 +16,7 @@ const vehicleValidationSchema = z.object({
   request_id: z.string().trim().max(100).optional(),
 });
 
-router.post('/validate-vehicle', internalAuthMiddleware, async (req, res) => {
+router.post('/validate-vehicle', internalAuthMiddleware, diagnosisRateLimiter, async (req, res) => {
   const requestId = req.headers['x-request-id'] || req.body?.request_id || `vehval_${Date.now()}`;
 
   const parsed = vehicleValidationSchema.safeParse(req.body || {});

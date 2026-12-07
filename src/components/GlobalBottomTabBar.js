@@ -71,17 +71,19 @@ const ROUTE_TO_TAB = {
 const GlobalBottomTabBar = ({ navigationRef }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { activeScreen, isOpen: sidebarOpen } = useSidebar();
   const insets = useSafeAreaInsets();
   const [unread, setUnread] = useState(0);
   const [inAppToast, setInAppToast] = useState(null);
   const mountedRef = useRef(false);
   const currentUserIdRef = useRef(user?.id);
+  const isAuthenticatedRef = useRef(Boolean(isAuthenticated));
   const inFlightRef = useRef(null);
   const loadUnreadRef = useRef(null);
   const handlePushOpenRef = useRef(null);
   currentUserIdRef.current = user?.id;
+  isAuthenticatedRef.current = Boolean(isAuthenticated);
 
   const activeTab = ROUTE_TO_TAB[activeScreen] || null;
   const isVisible = TAB_VISIBLE_ROUTES.has(activeScreen);
@@ -162,7 +164,7 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
       }
 
       const tryNavigate = (attempt = 0) => {
-        if (!isAuthenticated) return;
+        if (!isAuthenticatedRef.current) return;
         if (navigationRef?.isReady?.()) {
           navigationRef.navigate('Notifications', {
             openNotificationId: notifId,

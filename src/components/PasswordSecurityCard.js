@@ -247,7 +247,7 @@ const PasswordSecurityCard = ({ visible, onClose, navigation }) => {
           <Pressable style={styles.backdrop} onPress={closeModal} />
 
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior="padding"
             style={styles.keyboardWrap}
           >
             <View
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   keyboardWrap: {
     width: '100%',

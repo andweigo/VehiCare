@@ -8,6 +8,7 @@ use App\Models\Diagnostic;
 use App\Models\MaintenanceRecord;
 use App\Models\RepairRecord;
 use App\Models\ServiceReferral;
+use App\Support\SqlSafe;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -56,11 +57,12 @@ class HistoryController extends Controller
             }
 
             if ($search !== '') {
-                $diagQuery->where(function ($q) use ($search) {
-                    $q->where('symptoms', 'like', "%{$search}%")
-                      ->orWhere('summary', 'like', "%{$search}%")
-                      ->orWhere('urgency', 'like', "%{$search}%")
-                      ->orWhere('severity', 'like', "%{$search}%");
+                $likePattern = SqlSafe::likeContains($search);
+                $diagQuery->where(function ($q) use ($likePattern) {
+                    $q->where('symptoms', 'like', $likePattern)
+                      ->orWhere('summary', 'like', $likePattern)
+                      ->orWhere('urgency', 'like', $likePattern)
+                      ->orWhere('severity', 'like', $likePattern);
                 });
             }
 
@@ -121,10 +123,11 @@ class HistoryController extends Controller
             }
 
             if ($search !== '') {
-                $chatQuery->where(function ($q) use ($search) {
-                    $q->where('title', 'like', "%{$search}%")
-                      ->orWhereHas('messages', function ($mq) use ($search) {
-                          $mq->where('text', 'like', "%{$search}%");
+                $likePattern = SqlSafe::likeContains($search);
+                $chatQuery->where(function ($q) use ($likePattern) {
+                    $q->where('title', 'like', $likePattern)
+                      ->orWhereHas('messages', function ($mq) use ($likePattern) {
+                          $mq->where('text', 'like', $likePattern);
                       });
                 });
             }
@@ -190,10 +193,11 @@ class HistoryController extends Controller
             }
 
             if ($search !== '') {
-                $maintQuery->where(function ($q) use ($search) {
-                    $q->where('title', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%")
-                      ->orWhere('service_type', 'like', "%{$search}%");
+                $likePattern = SqlSafe::likeContains($search);
+                $maintQuery->where(function ($q) use ($likePattern) {
+                    $q->where('title', 'like', $likePattern)
+                      ->orWhere('description', 'like', $likePattern)
+                      ->orWhere('service_type', 'like', $likePattern);
                 });
             }
 
@@ -229,11 +233,12 @@ class HistoryController extends Controller
             }
 
             if ($search !== '') {
-                $repairQuery->where(function ($q) use ($search) {
-                    $q->where('title', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%")
-                      ->orWhere('problem', 'like', "%{$search}%")
-                      ->orWhere('solution', 'like', "%{$search}%");
+                $likePattern = SqlSafe::likeContains($search);
+                $repairQuery->where(function ($q) use ($likePattern) {
+                    $q->where('title', 'like', $likePattern)
+                      ->orWhere('description', 'like', $likePattern)
+                      ->orWhere('problem', 'like', $likePattern)
+                      ->orWhere('solution', 'like', $likePattern);
                 });
             }
 

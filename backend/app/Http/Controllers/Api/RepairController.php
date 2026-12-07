@@ -123,7 +123,11 @@ class RepairController extends Controller
         }
 
         $validated = $request->validate([
-            'diagnostic_id' => 'nullable|integer|exists:diagnostics,id',
+            'diagnostic_id' => [
+                'nullable',
+                'integer',
+                \Illuminate\Validation\Rule::exists('diagnostics', 'id')->where('user_id', $user->id),
+            ],
             'title' => 'sometimes|required|string|max:255',
             'description' => 'nullable|string',
             'problem' => 'nullable|string',

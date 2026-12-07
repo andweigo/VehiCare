@@ -267,7 +267,7 @@ const ProfileScreen = ({ navigation }) => {
             onPress={() => setEditModalVisible(false)}
           />
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior="padding"
             style={styles.sheetKeyboardWrap}
           >
             <View

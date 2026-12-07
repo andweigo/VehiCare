@@ -1,4 +1,5 @@
 import { callGemini } from './gemini.service.js';
+import { queueService } from './queue.service.js';
 import logger from '../utils/logger.js';
 
 const PLACEHOLDER_TERMS = new Set([
@@ -11,9 +12,7 @@ const PLACEHOLDER_TERMS = new Set([
 
 const KEYBOARD_MASH_PATTERNS = [
   /^(.)\1{2,}$/i, // "aaa", "1111", "xxxx"
-  /^[qwertyuiop]{6,}$/i,
-  /^[asdfghjkl]{5,}$/i,
-  /^[zxcvbnm]{5,}$/i,
+  /(?:qwerty|qwert|werty|ertyu|rtyui|tyuio|yuiop|asdfg|asdf|sdfgh|dfghj|fghjk|ghjkl|zxcvb|zxcv|xcvbn|cvbnm|poiuyt|lkjhg|mnbvc)/i,
 ];
 
 const KNOWN_SHORT_BRANDS = new Set([
@@ -237,7 +236,7 @@ export const normalizeVehicleValidationResponse = (raw, { vehicleType, brand, mo
     issueType = 'type_mismatch';
   } else if (numericYear !== null) {
     if (suggestedYears.length > 0 && !suggestedYears.includes(numericYear)) {
-      if (prodStart && prodEnd && (numericYear < prodStart || numericYear > prodEnd)) {
+      if (prodStart && prodEnd && (numericYear < prodStart || numericYear > prodEnd + 1)) {
         yearValid = false;
       } else if (!prodStart || !prodEnd) {
         yearValid = false;
@@ -378,14 +377,19 @@ export const validateVehicleExistence = async ({
     modelNumber,
   });
 
-  const geminiResult = await callGemini({
-    prompt,
-    requestId: requestId || `vehval_${Date.now()}`,
-    requestType: 'conversation',
-    inputType: 'text',
-    analysisDepth: 'quick',
-    totalBudgetMs: 14000,
-  });
+  const effectiveRequestId = requestId || `vehval_${Date.now()}`;
+  const geminiResult = await queueService.enqueue(
+    () => callGemini({
+      prompt,
+      requestId: effectiveRequestId,
+      requestType: 'conversation',
+      inputType: 'text',
+      analysisDepth: 'quick',
+      totalBudgetMs: 14000,
+    }),
+    effectiveRequestId,
+    { requestType: 'vehicle_validation' },
+  );
 
   const parsed = extractJsonObject(geminiResult?.text);
   if (!parsed) {
@@ -393,26 +397,10 @@ export const validateVehicleExistence = async ({
       brand: cleanBrand,
       model: cleanModel,
     });
-    return {
-      is_valid: true,
-      vehicle_exists: true,
-      brand_exists: true,
-      model_exists: true,
-      type_matches: true,
-      year_valid: true,
-      issue_type: 'none',
-      status: 'validation_unavailable',
-      confidence: 0.5,
-      vehicle_type: cleanType,
-      brand: cleanBrand,
-      model: cleanModel,
-      requested_year: numericYear,
-      production_year_start: null,
-      production_year_end: null,
-      suggested_years: [],
-      suggested_correction: null,
-      reason: 'Vehicle verification could not parse AI response.',
-    };
+    const parseErr = new Error('Vehicle verification could not parse AI response.');
+    parseErr.code = 'VEHICLE_VALIDATION_PARSE_FAILED';
+    parseErr.statusCode = 503;
+    throw parseErr;
   }
 
   return normalizeVehicleValidationResponse(parsed, {

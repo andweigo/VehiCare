@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   mapCanvas: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#E5E7EB',
   },
   tileImage: {

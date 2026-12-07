@@ -118,7 +118,7 @@ class RepairShopService
         $type = strtolower(trim((string) $vehicleType));
 
         if ($type === '') {
-            return 'car';
+            return 'all';
         }
 
         if (in_array($type, ['all', 'any', 'general', 'all vehicle types', 'all_vehicles', 'all_vehicle_types'], true)) {

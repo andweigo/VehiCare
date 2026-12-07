@@ -90,7 +90,7 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
     [item, vehicleProfile],
   );
 
-  const steps = guide?.steps || [];
+  const steps = useMemo(() => guide?.steps || [], [guide]);
   const totalSteps = steps.length;
 
   const alreadyCompleted = useMemo(

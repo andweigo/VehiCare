@@ -24,8 +24,112 @@ import { queueService } from './queue.service.js';
 import { classifyVehicleSound } from './vehicle-sound-validation.service.js';
 
 // Bumped when prompt policy changes so previously cached answers (for example
-// answers generated before Revy persona & adaptive input-language matching) are never reused.
-const PROMPT_POLICY_VERSION = 'diagnosis-v4';
+// answers generated before Revy persona, anti-hallucination grounding, & adaptive language) are never reused.
+const PROMPT_POLICY_VERSION = 'diagnosis-v5';
+
+const OBD_CODE_REGEX = /\b[PBCU][0-3][0-9A-F]{3}\b/gi;
+
+const resolveUserQueueKey = (userContext) => {
+  if (userContext?.id) return `user_${userContext.id}`;
+  if (userContext?.guest_uuid) return `guest_${String(userContext.guest_uuid).trim()}`;
+  return null;
+};
+
+const scrubFabricatedObdCodes = (text, allowedCodes) => {
+  if (typeof text !== 'string' || !text) return { text, stripped: [] };
+  const stripped = [];
+  const cleaned = text.replace(OBD_CODE_REGEX, (match) => {
+    const upper = match.toUpperCase();
+    if (allowedCodes.has(upper)) return match;
+    stripped.push(upper);
+    return 'an OBD-II trouble code (verify with a scanner)';
+  });
+  return { text: cleaned, stripped };
+};
+
+export const applyAntiHallucinationGuard = (
+  diagnosticData,
+  { symptoms = '', history = [], hasMedia = false, diagnosticState = null } = {},
+) => {
+  if (!diagnosticData || typeof diagnosticData !== 'object') {
+    return { data: diagnosticData, strippedCodes: [], confidenceCapped: false };
+  }
+
+  const contextPieces = [
+    String(symptoms || ''),
+    ...(Array.isArray(history) ? history.map((h) => String(h?.content || h?.text || '')) : []),
+    ...(Array.isArray(diagnosticState?.assessments)
+      ? diagnosticState.assessments.map((a) => String(a?.summary || ''))
+      : []),
+  ];
+  const allowedCodes = new Set();
+  for (const piece of contextPieces) {
+    const matches = piece.match(OBD_CODE_REGEX);
+    if (matches) {
+      for (const code of matches) allowedCodes.add(code.toUpperCase());
+    }
+  }
+
+  const strippedCodes = [];
+  const scrubField = (val) => {
+    const res = scrubFabricatedObdCodes(val, allowedCodes);
+    if (res.stripped.length) strippedCodes.push(...res.stripped);
+    return res.text;
+  };
+
+  const next = { ...diagnosticData };
+  if (typeof next.summary === 'string') next.summary = scrubField(next.summary);
+  if (typeof next.response === 'string') next.response = scrubField(next.response);
+  if (typeof next.problem === 'string') next.problem = scrubField(next.problem);
+
+  if (Array.isArray(next.possible_causes)) {
+    next.possible_causes = next.possible_causes.map((item) => {
+      if (typeof item === 'string') return scrubField(item);
+      if (!item || typeof item !== 'object') return item;
+      return {
+        ...item,
+        cause: typeof item.cause === 'string' ? scrubField(item.cause) : item.cause,
+        explanation: typeof item.explanation === 'string' ? scrubField(item.explanation) : item.explanation,
+        reason: typeof item.reason === 'string' ? scrubField(item.reason) : item.reason,
+      };
+    });
+  }
+
+  if (Array.isArray(next.recommended_actions)) {
+    next.recommended_actions = next.recommended_actions.map((act) => (typeof act === 'string' ? scrubField(act) : act));
+  }
+
+  // Cap overconfident diagnoses when the user provided only a very brief symptom with no media or history
+  let confidenceCapped = false;
+  const trimmedSymptoms = String(symptoms || '').trim();
+  const hasPriorHistory = Array.isArray(history) && history.length > 0;
+  const hasPriorAssessments = Array.isArray(diagnosticState?.assessments) && diagnosticState.assessments.length > 0;
+
+  if (
+    !hasMedia
+    && !hasPriorHistory
+    && !hasPriorAssessments
+    && trimmedSymptoms.length > 0
+    && trimmedSymptoms.length < 25
+    && next.confidence
+    && typeof next.confidence === 'object'
+    && Number(next.confidence.score) >= 75
+  ) {
+    confidenceCapped = true;
+    next.confidence = {
+      ...next.confidence,
+      score: 50,
+      level: 'LOW',
+      reason: `${next.confidence.reason ? `${next.confidence.reason} ` : ''}Confidence is limited because only a brief description was provided without media or inspection data.`,
+    };
+  }
+
+  return {
+    data: next,
+    strippedCodes: [...new Set(strippedCodes)],
+    confidenceCapped,
+  };
+};
 
 const normalizeSuggestedActions = (items) => {
   if (!Array.isArray(items)) return [];
@@ -109,8 +213,9 @@ const runDiagnosisPipeline = async (payload) => {
 
   // Audio is always validated before cache lookup, deduplication, text
   // fallback, or diagnosis generation. A cached diagnosis can never bypass
-  // the vehicle-sound gate.
-  if (inputType === 'audio') {
+  // the vehicle-sound gate. Skip only on an internal language-correction retry
+  // since the exact same clip already passed validation on the initial attempt.
+  if (inputType === 'audio' && !userContext?.language_retry) {
     if (!mediaBase64) {
       const error = new Error('Record and attach a vehicle sound before requesting audio analysis.');
       error.code = 'AUDIO_VALIDATION_REJECTED';
@@ -125,7 +230,7 @@ const runDiagnosisPipeline = async (payload) => {
 
     // Keep the classifier inside the same concurrency queue as diagnosis calls.
     // It still runs before cache and deduplication, so neither can bypass it.
-    const audioUserKey = userContext?.id ? `user_${userContext.id}` : null;
+    const audioUserKey = resolveUserQueueKey(userContext);
     const audioPlanTier = (entitlements?.plan || userContext?.plan || 'free').toLowerCase();
     const validation = await queueService.enqueue(
       () => classifyVehicleSound({ mediaBase64, mediaMime, requestId, clientSignal: payload?.clientSignal }),
@@ -239,32 +344,10 @@ const runDiagnosisPipeline = async (payload) => {
     };
   }
 
-  // 3. IN-FLIGHT DEDUPLICATION LOOKUP
-  if (dedupService.has(cacheKey)) {
-    logger.info('AI_INFLIGHT_HIT', requestId, { key: cacheKey });
-    const dedupStartTime = Date.now();
-    try {
-      const result = await dedupService.get(cacheKey);
-      const totalDurationMs = Date.now() - startTime;
-      logger.info('AI_REQUEST_COMPLETED', requestId, {
-        cacheHit: false,
-        inFlightHit: true,
-        queueWaitMs: 0,
-        geminiDurationMs: Date.now() - dedupStartTime,
-        totalDurationMs,
-        model: result?.model || getGeminiModelName(),
-        fallbackUsed: false,
-      });
-      return result;
-    } catch (err) {
-      // If shared promise failed, fall through to main pipeline
-      logger.warn('AI_INFLIGHT_FAILED_RETRYING', requestId, { error: err.message });
-    }
-  }
-
-  // 4. EXECUTE PIPELINE WITH DEDUPLICATION & CONCURRENCY QUEUE
-  // When executing a shared cacheable request, isolate Caller A's abort signal from the
-  // shared in-flight promise so disconnecting Caller A never aborts Caller B.
+  // 3. EXECUTE PIPELINE WITH IN-FLIGHT DEDUPLICATION & CONCURRENCY QUEUE
+  // dedupService.execute() coalesces concurrent identical requests, records inFlightHits,
+  // and isolates Caller A's abort signal from the shared in-flight promise so disconnecting
+  // Caller A never aborts Caller B.
   const sharedSignal = cacheKey ? null : payload?.clientSignal;
   const diagnosisPhaseStartTime = Date.now();
 
@@ -273,7 +356,7 @@ const runDiagnosisPipeline = async (payload) => {
 
     try {
       // 5. Enter Concurrency Queue
-      const diagUserKey = userContext?.id ? `user_${userContext.id}` : null;
+      const diagUserKey = resolveUserQueueKey(userContext);
       const diagPlanTier = (entitlements?.plan || userContext?.plan || 'free').toLowerCase();
 
       const geminiResult = await queueService.enqueue(async () => {
@@ -782,8 +865,21 @@ const runDiagnosisPipeline = async (payload) => {
             diagnosticData.possible_causes = [];
           }
 
-          // Apply Safety Rules
+          // Apply Safety Rules & Anti-Hallucination Grounding Guard
           diagnosticData = applySafetyRules(diagnosticData, symptoms);
+          const guardResult = applyAntiHallucinationGuard(diagnosticData, {
+            symptoms,
+            history,
+            hasMedia: Boolean(mediaBase64),
+            diagnosticState,
+          });
+          diagnosticData = guardResult.data;
+          if (guardResult.strippedCodes.length > 0 || guardResult.confidenceCapped) {
+            logger.warn('AI_ANTI_HALLUCINATION_GUARD_APPLIED', requestId, {
+              strippedCodes: guardResult.strippedCodes,
+              confidenceCapped: guardResult.confidenceCapped,
+            });
+          }
           diagnosticData.suggested_actions = normalizeSuggestedActions(jsonObject.suggested_actions);
           finalDiagnosisData = diagnosticData;
         }
@@ -811,7 +907,7 @@ const runDiagnosisPipeline = async (payload) => {
       if (mediaFallbackUsed) {
         finalDiagnosisData.media_fallback = true;
         finalDiagnosisData.media_notice = mediaErrorNotice;
-        if (type !== 'conversation') {
+        if (finalDiagnosisData.type !== 'conversation') {
           finalDiagnosisData.clarification_questions = [
             {
               question: 'Media analysis could not be completed. Could you describe the symptoms or sounds in more detail?',

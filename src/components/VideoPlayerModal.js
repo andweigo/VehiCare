@@ -33,12 +33,7 @@ const VideoPlayerModal = ({ visible, videoUri, onClose, title = 'Video clip' }) 
       onRequestClose={onClose}
     >
       <StatusBar barStyle="light-content" backgroundColor="#0D0D10" />
-      <View
-        style={[
-          styles.backdrop,
-          { paddingTop: Platform.OS === 'android' ? insets.top : 0 },
-        ]}
-      >
+      <View style={styles.backdrop}>
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
           <View style={styles.header}>
             <Text style={styles.title} numberOfLines={1}>

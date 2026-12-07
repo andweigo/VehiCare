@@ -14,8 +14,8 @@
         <div class="rounded-xl border border-[#222222] bg-[#111111] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
                 <p class="text-[10px] font-heading font-bold uppercase text-[#666666]">Submitted By</p>
-                <h1 class="text-lg font-heading font-bold text-white mt-0.5">{{ $request->user->name }}</h1>
-                <p class="text-xs text-[#A1A1AA]">{{ $request->user->email }} &bull; Submitted {{ optional($request->submitted_at)->format('M d, Y H:i') }}</p>
+                <h1 class="text-lg font-heading font-bold text-white mt-0.5">{{ $request->user?->name ?? 'Deleted User' }}</h1>
+                <p class="text-xs text-[#A1A1AA]">{{ $request->user?->email ?? '—' }} &bull; Submitted {{ optional($request->submitted_at)->format('M d, Y H:i') }}</p>
             </div>
             <div>
                 @if($request->status === 'pending')

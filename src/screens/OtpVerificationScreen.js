@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  InteractionManager,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -90,12 +91,28 @@ const OtpVerificationScreen = ({ route, navigation }) => {
     setToast(null);
   }, []);
 
-  // Focus input automatically on mount
+  const focusOtpInput = useCallback(() => {
+    if (!inputRef.current) return;
+    if (inputRef.current.isFocused?.()) {
+      inputRef.current.blur();
+      setTimeout(() => inputRef.current?.focus(), 40);
+    } else {
+      inputRef.current.focus();
+    }
+  }, []);
+
+  // Focus input safely after screen transition completes
   useEffect(() => {
-    const t = setTimeout(() => {
-      inputRef.current?.focus();
-    }, 400);
-    return () => clearTimeout(t);
+    let focusTimer = null;
+    const interaction = InteractionManager.runAfterInteractions(() => {
+      focusTimer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 150);
+    });
+    return () => {
+      interaction?.cancel?.();
+      if (focusTimer) clearTimeout(focusTimer);
+    };
   }, []);
 
   // Cooldown timer
@@ -318,7 +335,6 @@ const OtpVerificationScreen = ({ route, navigation }) => {
 
     if (cleaned.length === 6) {
       Keyboard.dismiss();
-      handleVerify(cleaned);
     }
   };
 
@@ -341,6 +357,7 @@ const OtpVerificationScreen = ({ route, navigation }) => {
           title: 'Code Sent',
           message: 'A new 6-digit verification code has been sent to your email.',
         });
+        setTimeout(() => focusOtpInput(), 120);
       } else {
         const cd = response?.cooldown_seconds || response?.cooldown;
         if (cd) setCooldown(Math.ceil(cd));
@@ -423,25 +440,31 @@ const OtpVerificationScreen = ({ route, navigation }) => {
             <Text style={{ color: BRAND, fontFamily: 'Inter_18pt-SemiBold' }}>{email}</Text>
           </Text>
 
-          {/* OTP BOXES DISPLAY */}
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => inputRef.current?.focus()}
-            style={styles.otpContainer}
-          >
-            {renderOtpBoxes()}
-          </TouchableOpacity>
+          {/* OTP BOXES WITH FULL-SURFACE TRANSPARENT INPUT OVERLAY */}
+          <View style={styles.otpFieldWrap}>
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={focusOtpInput}
+              style={styles.otpContainer}
+            >
+              {renderOtpBoxes()}
+            </TouchableOpacity>
 
-          {/* HIDDEN REAL TEXTINPUT */}
-          <TextInput
-            ref={inputRef}
-            value={otp}
-            onChangeText={handleTextChange}
-            keyboardType="number-pad"
-            maxLength={6}
-            style={styles.hiddenInput}
-            caretHidden
-          />
+            <TextInput
+              ref={inputRef}
+              value={otp}
+              onChangeText={handleTextChange}
+              keyboardType="number-pad"
+              textContentType="oneTimeCode"
+              autoComplete="sms-otp"
+              maxLength={6}
+              editable={!loading}
+              style={styles.overlayInput}
+              caretHidden
+              underlineColorAndroid="transparent"
+              accessibilityLabel="6-digit verification code"
+            />
+          </View>
 
           {/* CODE EXPIRATION STATUS */}
           {isCodeExpired ? (
@@ -569,10 +592,13 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     marginBottom: 10,
   },
+  otpFieldWrap: {
+    position: 'relative',
+    marginVertical: 24,
+  },
   otpContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginVertical: 24,
     gap: 8,
   },
   otpBox: {
@@ -587,11 +613,11 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_24pt-Bold',
     fontSize: 22,
   },
-  hiddenInput: {
-    position: 'absolute',
-    opacity: 0,
-    width: 1,
-    height: 1,
+  overlayInput: {
+    ...StyleSheet.absoluteFill,
+    opacity: 0.01,
+    zIndex: 2,
+    color: 'transparent',
   },
   button: {
     height: 54,

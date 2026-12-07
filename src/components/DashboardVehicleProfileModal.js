@@ -723,7 +723,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdropTouchable: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sheetContainer: {
     width: '100%',

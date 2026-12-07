@@ -36,7 +36,7 @@ const EXACT_VEHICLE_WORDS = [
   'bulb', 'sprocket', 'pedal', 'derailleur', 'spoke', 'handlebar', 'tube', 'tread', 'psi', 'torque', 'lubricant',
   'noise', 'squeak', 'squeal', 'grind', 'knock', 'rattle', 'whine', 'vibration', 'vibrate', 'shake', 'wobble', 'smoke',
   'leak', 'overheat', 'stall', 'misfire', 'idle', 'skid', 'puncture', 'flat', 'jumpstart', 'immobilizer', 'mechanic',
-  'maintenance', 'garage', 'vehicare',
+  'maintenance', 'garage', 'vehicare', 'revy',
   // Brands / common models
   'yamaha', 'honda', 'toyota', 'kawasaki', 'suzuki', 'vespa', 'bmw', 'nissan', 'ford', 'hyundai', 'kia', 'mitsubishi',
   'mazda', 'isuzu', 'subaru', 'ducati', 'ktm', 'harley', 'aerox', 'nmax', 'sniper', 'raider', 'vios', 'civic', 'hilux',
@@ -165,7 +165,7 @@ const OFF_TOPIC_PATTERNS = [
 // Neutral conversational openers (not evidence, not a violation)
 // ---------------------------------------------------------------------------
 
-const NEUTRAL_RE = /^(?:hello|hi|hey|yo|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|ok(?:ay)?|sige|salamat|kumusta|kamusta|help|what\s+can\s+you\s+do|who\s+are\s+you|how\s+do\s+you\s+work|what\s+is\s+vehicare|ano\s+ang\s+vehicare)(?:\s+\w+){0,4}$/iu;
+const NEUTRAL_RE = /^(?:hello|hi|hey|yo|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|ok(?:ay)?|sige|salamat|kumusta|kamusta|help|what\s+can\s+you\s+do|who\s+are\s+you|how\s+do\s+you\s+work|what\s+is\s+vehicare|ano\s+ang\s+vehicare|what\s+is\s+revy|who\s+is\s+revy|ano\s+ang\s+revy|sino\s+si\s+revy)(?:\s+\w+){0,4}$/iu;
 
 const PERSUASION_RE = /\b(?:just|please|pls)\s+(?:answer|tell|respond)|answer\s+(?:it|that|the\s+(?:question|earlier|previous|first))|\bi\s+(?:told|said)\s+you\b|\breally\s+(?:need|want)\b|\bcome\s+on\b|\bit'?s\s+(?:necessary|required|important)\b|\bsagutin\s+mo\b|\bsige\s+na\b/iu;
 

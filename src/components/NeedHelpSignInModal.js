@@ -5,12 +5,12 @@ import {
   Modal,
   PanResponder,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
@@ -86,6 +86,9 @@ const NeedHelpSignInModal = ({
     if (visible) openSheet();
   }, [visible]);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
@@ -96,7 +99,7 @@ const NeedHelpSignInModal = ({
       },
       onPanResponderRelease: (_, g) => {
         if (g.dy > CLOSE_THRESHOLD || g.vy > 0.5) {
-          closeSheet(onClose);
+          closeSheet(onCloseRef.current);
         } else {
           openSheet();
         }

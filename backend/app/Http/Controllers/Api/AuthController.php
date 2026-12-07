@@ -432,7 +432,21 @@ class AuthController extends Controller
         }
 
         if (array_key_exists('avatar', $validated)) {
-            $user->avatar = $validated['avatar'];
+            $rawAvatar = $validated['avatar'] !== null ? trim((string) $validated['avatar']) : null;
+            if ($rawAvatar !== null && $rawAvatar !== '') {
+                $isAllowedAvatar = str_starts_with($rawAvatar, 'avatar:')
+                    || str_starts_with($rawAvatar, 'data:image/')
+                    || (bool) preg_match('#^https?://#i', $rawAvatar)
+                    || str_starts_with(ltrim($rawAvatar, '/'), "avatars/{$user->id}/")
+                    || str_starts_with(ltrim($rawAvatar, '/'), "storage/avatars/{$user->id}/");
+
+                if (! $isAllowedAvatar) {
+                    throw ValidationException::withMessages([
+                        'avatar' => ['Invalid avatar format or path.'],
+                    ]);
+                }
+            }
+            $user->avatar = $rawAvatar !== '' ? $rawAvatar : null;
         }
 
         if (array_key_exists('phone_number', $validated)) {
@@ -537,6 +551,18 @@ class AuthController extends Controller
 
         $user->password = Hash::make($validated['password']);
         $user->save();
+
+        // Best-effort Firebase password sync for Firebase-linked accounts
+        if (! empty($user->firebase_uid)) {
+            try {
+                app(FirebaseService::class)->updateUserPassword($user, $validated['password']);
+            } catch (\Throwable $e) {
+                Log::warning('[AuthController] Firebase password sync skipped on changePassword', [
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
 
         // Revoke other active tokens while preserving the current session token
         $currentTokenId = $user->currentAccessToken()?->id;
@@ -719,7 +745,7 @@ class AuthController extends Controller
         }
 
         $avatarDiskPath = $this->resolvePublicDiskPath($user->avatar ?? null);
-        if ($avatarDiskPath !== null) {
+        if ($avatarDiskPath !== null && str_starts_with($avatarDiskPath, "avatars/{$userId}/")) {
             $publicFilesToDelete[] = $avatarDiskPath;
         }
 

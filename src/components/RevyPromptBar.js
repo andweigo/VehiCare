@@ -975,10 +975,10 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   sparkWash: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sparksLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     overflow: 'hidden',
   },
   sparkDot: {

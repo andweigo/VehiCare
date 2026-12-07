@@ -244,8 +244,17 @@ const AppNavigator = () => {
 
     try {
       const status = await getLegalConsentStatus();
+      const resolvedCurrentVersions =
+        status?.current_versions ||
+        (status?.terms_version || status?.privacy_version
+          ? {
+              terms_version: status.terms_version,
+              privacy_version: status.privacy_version,
+              effective_date: status.effective_date,
+            }
+          : null);
       if (status && status.accepted_current_versions === false) {
-        const currentVersions = status.current_versions || null;
+        const currentVersions = resolvedCurrentVersions;
         const versionMismatch = Boolean(
           currentVersions &&
             ((currentVersions.terms_version &&
@@ -262,7 +271,7 @@ const AppNavigator = () => {
       } else {
         setLegalConsentState({
           required: false,
-          currentVersions: status?.current_versions || null,
+          currentVersions: resolvedCurrentVersions,
           versionMismatch: false,
           statusError: false,
         });

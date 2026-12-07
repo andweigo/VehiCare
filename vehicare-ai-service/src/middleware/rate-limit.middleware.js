@@ -7,6 +7,13 @@ export const globalBurstLimiter = rateLimit({
   max: 180,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    const userId = req.body?.user_context?.id || req.headers['x-user-id'];
+    if (userId) return `user_${String(userId).trim()}`;
+    const guestUuid = req.body?.user_context?.guest_uuid || req.headers['x-guest-uuid'];
+    if (guestUuid) return `guest_${String(guestUuid).trim()}`;
+    return req.ip || 'anonymous';
+  },
   handler: (req, res) => {
     logger.warn('AI_GLOBAL_RATE_LIMITED', req.headers['x-request-id'] || null, {
       ip: req.ip,

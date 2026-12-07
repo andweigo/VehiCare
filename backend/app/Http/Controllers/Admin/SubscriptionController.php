@@ -19,7 +19,9 @@ class SubscriptionController extends Controller
 
     public function index(Request $request)
     {
-        $tab = $request->get('tab', 'all');
+        $allowedTabs = ['all', 'pending', 'cancellations', 'refund_processing', 'approved', 'rejected'];
+        $rawTab = (string) $request->get('tab', 'all');
+        $tab = in_array($rawTab, $allowedTabs, true) ? $rawTab : 'all';
 
         $paymentsQuery = Payment::with([
             'user:id,name,email',
@@ -27,8 +29,16 @@ class SubscriptionController extends Controller
             'subscriptionRevokedBy:id,name',
         ])->orderByDesc('created_at');
 
+        $hasCancelColumn = \Illuminate\Support\Facades\Schema::hasColumn('payments', 'cancellation_status');
+
         if ($tab === 'pending') {
             $paymentsQuery->where('status', Payment::STATUS_PENDING);
+        } elseif ($tab === 'cancellations') {
+            if ($hasCancelColumn) {
+                $paymentsQuery->where('cancellation_status', Payment::CANCEL_REQUESTED);
+            } else {
+                $paymentsQuery->whereRaw('1 = 0');
+            }
         } elseif ($tab === 'refund_processing') {
             $paymentsQuery->where('status', Payment::STATUS_REJECTED)
                 ->where('refund_status', Payment::REFUND_PROCESSING);
@@ -43,16 +53,13 @@ class SubscriptionController extends Controller
         $stats = [
             'total_payments' => Payment::count(),
             'pending_count' => Payment::where('status', Payment::STATUS_PENDING)->count(),
+            'cancellations_count' => $hasCancelColumn
+                ? Payment::where('cancellation_status', Payment::CANCEL_REQUESTED)->count()
+                : 0,
             'refund_processing_count' => Payment::where('status', Payment::STATUS_REJECTED)->where('refund_status', Payment::REFUND_PROCESSING)->count(),
             'approved_count' => Payment::where('status', Payment::STATUS_APPROVED)->count(),
             'premium_users' => User::where('role', User::ROLE_USER)->where('subscription_plan', User::SUBSCRIPTION_PREMIUM)->count(),
         ];
-
-        $users = User::where('role', User::ROLE_USER)
-            ->withCount('vehicles')
-            ->orderByDesc('subscription_plan')
-            ->orderByDesc('created_at')
-            ->get();
 
         if ($request->wantsJson() || $request->ajax() || $request->header('X-Live-Poll')) {
             return response()->json([
@@ -63,7 +70,7 @@ class SubscriptionController extends Controller
             ]);
         }
 
-        return view('admin.subscriptions.index', compact('payments', 'users', 'stats', 'tab'));
+        return view('admin.subscriptions.index', compact('payments', 'stats', 'tab'));
     }
 
     public function approve(Request $request, $id)
@@ -73,14 +80,16 @@ class SubscriptionController extends Controller
 
         $this->subscriptionService->approvePayment($payment, $admin);
 
-        return back()->with('status', "Payment {$payment->reference_number} has been APPROVED and Premium activated for {$payment->user->name}.");
+        $subscriberName = $payment->user?->name ?? ('User #' . $payment->user_id);
+
+        return back()->with('status', "Payment {$payment->reference_number} has been APPROVED and Premium activated for {$subscriberName}.");
     }
 
     public function reject(Request $request, $id)
     {
         $request->validate([
             'rejection_reason_preset' => ['required', 'string'],
-            'custom_rejection_reason' => ['nullable', 'string', 'max:255'],
+            'custom_rejection_reason' => ['required_if:rejection_reason_preset,Other', 'nullable', 'string', 'max:255'],
         ]);
 
         $reason = $request->input('rejection_reason_preset');

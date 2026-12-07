@@ -105,15 +105,11 @@ class AIAssistantActionService
 
         $modelNumber = $isBicycle ? ($vinRaw ?: null) : ($vinRaw ?: null);
 
-        return DB::transaction(function () use ($user, $rawType, $brand, $model, $year, $modelNumber) {
+        return DB::transaction(function () use ($user, $rawType, $brand, $model, $year, $modelNumber, $params) {
             $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $lockedUser->checkSubscriptionStatus();
             $allowance = $lockedUser->vehicleAllowance();
             $isPremium = $lockedUser->isPremium();
-
-            if ($lockedUser->vehicles()->whereNotNull('archived_at')->exists()) {
-                $lockedUser->vehicles()->whereNotNull('archived_at')->delete();
-            }
 
             $countToCheck = $lockedUser->vehicles()->whereNull('archived_at')->count();
 
@@ -190,6 +186,7 @@ class AIAssistantActionService
         $approvedCorrection = \App\Models\VehicleCorrectionRequest::where('user_id', $user->id)
             ->where('vehicle_id', $vehicle->id)
             ->where('status', 'approved')
+            ->whereNull('completed_at')
             ->where(function ($q) {
                 $q->whereNull('edit_expires_at')->orWhere('edit_expires_at', '>', now());
             })
@@ -204,17 +201,31 @@ class AIAssistantActionService
             ];
         }
 
+        $allowedFields = is_array($approvedCorrection->requested_fields) ? $approvedCorrection->requested_fields : [];
+        $allowAll = empty($allowedFields);
+        $isFieldAllowed = static function (array $candidates) use ($allowedFields, $allowAll): bool {
+            if ($allowAll) {
+                return true;
+            }
+            foreach ($candidates as $c) {
+                if (in_array($c, $allowedFields, true)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
         $updates = [];
-        if (!empty($params['brand']) || !empty($params['custom_brand'])) {
+        if ((!empty($params['brand']) || !empty($params['custom_brand'])) && $isFieldAllowed(['vehicle_brand_id', 'custom_brand', 'brand'])) {
             $updates['custom_brand'] = trim($params['brand'] ?? $params['custom_brand']);
         }
-        if (!empty($params['model']) || !empty($params['custom_model'])) {
+        if ((!empty($params['model']) || !empty($params['custom_model'])) && $isFieldAllowed(['vehicle_model_id', 'custom_model', 'model'])) {
             $updates['custom_model'] = trim($params['model'] ?? $params['custom_model']);
         }
-        if (!empty($params['year']) || !empty($params['custom_year'])) {
+        if ((!empty($params['year']) || !empty($params['custom_year'])) && $isFieldAllowed(['vehicle_year_id', 'custom_year', 'year'])) {
             $updates['custom_year'] = trim($params['year'] ?? $params['custom_year']);
         }
-        if (array_key_exists('vin', $params) || array_key_exists('model_number', $params)) {
+        if ((array_key_exists('vin', $params) || array_key_exists('model_number', $params)) && $isFieldAllowed(['model_number', 'vin'])) {
             $vinVal = strtoupper(trim((string) ($params['vin'] ?? $params['model_number'] ?? '')));
             $typeName = strtolower((string) ($vehicle->vehicleType?->name ?? 'car'));
             $isBicycle = str_contains($typeName, 'bicycle') || ($typeName === 'bike');
@@ -231,12 +242,16 @@ class AIAssistantActionService
         if (empty($updates)) {
             return [
                 'success' => false,
-                'message' => 'No changes were provided to update.',
+                'message' => 'No approved changes were provided to update.',
                 'code' => 'NO_UPDATES_PROVIDED',
             ];
         }
 
         $vehicle->update($updates);
+        $approvedCorrection->update([
+            'status' => 'completed',
+            'completed_at' => now(),
+        ]);
         $vehicle->load(['vehicleType', 'vehicleBrand', 'vehicleModel', 'vehicleYear']);
 
         return [

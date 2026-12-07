@@ -129,6 +129,9 @@ class AdminManagementController extends Controller
                 if (Schema::hasColumn('payments', 'subscription_revoked_by')) {
                     $query->orWhere('subscription_revoked_by', $admin->id);
                 }
+                if (Schema::hasColumn('payments', 'cancellation_resolved_by')) {
+                    $query->orWhere('cancellation_resolved_by', $admin->id);
+                }
             })->exists()
                 || DB::table('vehicle_correction_requests')->where('approved_by', $admin->id)->exists()
                 || (Schema::hasTable('manual_premium_grants')

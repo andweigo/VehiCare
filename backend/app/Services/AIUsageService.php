@@ -49,6 +49,7 @@ class AIUsageService
             $limit = (int) $limitsConfig['limit'];
             $remaining = max(0, $limit - $usedCount);
             $resetAt = Carbon::now()->endOfMonth()->toIso8601String();
+            $vehicleAllowance = $user->vehicleAllowance();
 
             return [
                 'authenticated' => true,
@@ -60,6 +61,12 @@ class AIUsageService
                 'period' => 'monthly',
                 'reset_at' => $resetAt,
                 'exhausted' => $remaining <= 0,
+                'vehicle_allowance' => $vehicleAllowance,
+                'vehicle_limit' => $vehicleAllowance,
+                'entitlements' => [
+                    'max_saved_vehicles' => $vehicleAllowance,
+                    'vehicle_allowance' => $vehicleAllowance,
+                ],
                 'video' => [
                     'max_size_mb' => (int) ($limitsConfig['max_video_mb'] ?? 15),
                     'max_duration_seconds' => (int) ($limitsConfig['max_video_sec'] ?? 30),

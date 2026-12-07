@@ -1496,7 +1496,7 @@ const styles = StyleSheet.create({
    */
 
   loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
 
     opacity: 0.94,
 

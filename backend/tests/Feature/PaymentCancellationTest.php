@@ -198,4 +198,53 @@ class PaymentCancellationTest extends TestCase
             'vehicle_limit' => User::VEHICLE_LIMIT_PREMIUM,
         ]);
     }
+
+    public function test_user_can_cancel_active_paid_subscription_via_cancel_endpoint(): void
+    {
+        Notification::fake();
+        Event::fake();
+
+        $admin = $this->makeAccount(User::ROLE_ADMIN);
+        $user = $this->makeAccount();
+        $payment = $this->createPendingPayment($user);
+
+        app(SubscriptionService::class)->approvePayment($payment, $admin);
+        Sanctum::actingAs($user->fresh());
+
+        $response = $this->postJson('/api/subscription/cancel', [
+            'reason' => 'Cancelling my active monthly subscription',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('cancelled_immediately', false)
+            ->assertJsonPath('payment.cancellation_status', Payment::CANCEL_REQUESTED);
+    }
+
+    public function test_user_can_cancel_active_manual_premium_subscription_directly(): void
+    {
+        Notification::fake();
+        Event::fake();
+
+        $admin = $this->makeAccount(User::ROLE_ADMIN);
+        $user = $this->makeAccount();
+
+        app(SubscriptionService::class)->grantManualPremium($user, $admin, 'monthly', 'Promo grant');
+        Sanctum::actingAs($user->fresh());
+
+        $response = $this->postJson('/api/subscription/cancel', [
+            'reason' => 'No longer need the promotional premium plan',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('cancelled_immediately', true);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'subscription_plan' => User::SUBSCRIPTION_FREE,
+            'subscription_status' => User::SUBSCRIPTION_STATUS_NONE,
+            'vehicle_limit' => User::VEHICLE_LIMIT_FREE,
+        ]);
+    }
 }

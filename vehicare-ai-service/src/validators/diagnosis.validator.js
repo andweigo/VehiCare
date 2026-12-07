@@ -101,7 +101,6 @@ export const diagnosisInputSchema = z.object({
   user_context: z.preprocess(
     ensureObject,
     z.object({
-      id: z.number().optional().nullable(),
       id: z.union([z.number(), z.string()]).optional().nullable(),
       guest_uuid: z.string().max(120).optional().nullable(),
       language: z.string().optional().default('en'),

@@ -124,6 +124,33 @@ class SubscriptionController extends Controller
     }
 
     /**
+     * Cancel the authenticated user's currently active Premium subscription.
+     */
+    public function cancelActiveSubscription(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        $result = $this->subscriptionService->cancelActiveSubscription(
+            $request->user(),
+            $validated['reason']
+        );
+
+        $state = $this->subscriptionService->getSubscriptionState($request->user());
+
+        return response()->json([
+            'status' => 'success',
+            'message' => $result['message'],
+            'cancelled_immediately' => $result['cancelled_immediately'],
+            'payment' => $result['payment'],
+            'restriction_state' => $state['restriction_state'],
+            'can_submit_payment' => $state['can_submit_payment'],
+            'user' => $state['user'],
+        ]);
+    }
+
+    /**
      * Get payment history for authenticated user.
      */
     public function payments(Request $request): JsonResponse

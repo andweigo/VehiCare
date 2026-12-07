@@ -20,19 +20,19 @@ class VehicleValidationController extends Controller
      */
     public function validate(Request $request): JsonResponse
     {
-        try {
-            $validated = $request->validate([
-                'vehicle_type' => 'nullable|string|max:100',
-                'brand' => 'nullable|string|max:150',
-                'model' => 'nullable|string|max:150',
-                'year' => 'nullable',
-                'custom_brand' => 'nullable|string|max:150',
-                'custom_model' => 'nullable|string|max:150',
-                'custom_year' => 'nullable',
-                'model_number' => 'nullable|string|max:150',
-                'vin' => 'nullable|string|max:150',
-            ]);
+        $validated = $request->validate([
+            'vehicle_type' => 'nullable|string|max:100',
+            'brand' => 'nullable|string|max:150',
+            'model' => 'nullable|string|max:150',
+            'year' => 'nullable',
+            'custom_brand' => 'nullable|string|max:150',
+            'custom_model' => 'nullable|string|max:150',
+            'custom_year' => 'nullable',
+            'model_number' => 'nullable|string|max:150',
+            'vin' => 'nullable|string|max:150',
+        ]);
 
+        try {
             $result = $this->validationService->validateVehicle($validated);
 
             return response()->json([

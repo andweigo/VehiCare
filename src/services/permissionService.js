@@ -62,7 +62,7 @@ export const PERMISSION_STATUS = {
  * @param {object} options
  * @param {boolean} options.showSettingsDialog - Whether to show an alert directing to settings if permanently denied
  */
-export const requestNotificationPermission = async ({ showSettingsDialog = false } = {}) => {
+export const requestNotificationPermission = async ({ showSettingsDialog } = {}) => {
   if (Platform.OS !== 'android') {
     return { status: PERMISSION_STATUS.GRANTED, isGranted: true };
   }
@@ -96,8 +96,9 @@ export const requestNotificationPermission = async ({ showSettingsDialog = false
     }
 
     const isNeverAskAgain = granted === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
+    const shouldShowDialog = showSettingsDialog === true || (showSettingsDialog === undefined && isNeverAskAgain);
 
-    if (showSettingsDialog || isNeverAskAgain) {
+    if (shouldShowDialog) {
       showPermissionModal({
         badgeLabel: 'NOTIFICATIONS',
         icon: 'notifications',
@@ -151,8 +152,9 @@ export const requestCameraPermission = async ({ showSettingsDialog = true } = {}
     }
 
     const isNeverAskAgain = granted === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
+    const shouldShowDialog = showSettingsDialog === true || (showSettingsDialog === undefined && isNeverAskAgain);
 
-    if (showSettingsDialog) {
+    if (shouldShowDialog) {
       showPermissionModal({
         badgeLabel: 'CAMERA ACCESS',
         icon: 'camera-alt',
@@ -206,8 +208,9 @@ export const requestMicrophonePermission = async ({ showSettingsDialog = true } 
     }
 
     const isNeverAskAgain = granted === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
+    const shouldShowDialog = showSettingsDialog === true || (showSettingsDialog === undefined && isNeverAskAgain);
 
-    if (showSettingsDialog) {
+    if (shouldShowDialog) {
       showPermissionModal({
         badgeLabel: 'MICROPHONE ACCESS',
         icon: 'mic',

@@ -39,7 +39,7 @@ class EntitlementService
         $plan = is_string($userOrPlan) ? strtolower(trim($userOrPlan)) : $this->resolvePlan($userOrPlan);
 
         $vehicleCount = $userOrPlan instanceof User
-            ? ($plan === self::PLAN_PREMIUM ? $userOrPlan->vehicles()->count() : $userOrPlan->activeVehicles()->count())
+            ? $userOrPlan->activeVehicles()->count()
             : 0;
         $vehicleAllowance = $userOrPlan instanceof User
             ? $userOrPlan->vehicleAllowance()

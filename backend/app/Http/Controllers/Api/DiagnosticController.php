@@ -277,6 +277,13 @@ class DiagnosticController extends Controller
     public function store(Request $request)
     {
         $user = Auth::guard('sanctum')->user() ?? Auth::user();
+        if ($user && $user->is_active === false) {
+            $user->currentAccessToken()?->delete();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Your account has been suspended. Please contact support.',
+            ], 403);
+        }
         $guestUuid = $request->header('X-Guest-UUID') ?: $request->input('guest_uuid');
         $isGeminiConfigured = !empty(config('services.gemini.api_key'));
 

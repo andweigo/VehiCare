@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     elevation: 99,
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
   sidebarWrapper: {

@@ -81,7 +81,11 @@ class AIServiceClient
                     : 'balanced',
                 'input_type' => $inputType,
                 'media_base64' => $mediaBase64,
-                'media_mime' => $mediaMime ?: 'image/jpeg',
+                'media_mime' => $mediaMime ?: match (strtolower((string) $inputType)) {
+                    'audio', 'voice' => 'audio/mp4',
+                    'video' => 'video/mp4',
+                    default => 'image/jpeg',
+                },
                 'history' => $history,
                 'step_context' => !empty($stepContext) ? $stepContext : null,
             ],

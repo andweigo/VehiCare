@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import {
+  cancelActiveSubscription,
   getPaymentHistory,
   getSubscriptionStatus,
   requestPaymentCancellation,
@@ -93,7 +94,8 @@ const ManagePlanScreen = ({ navigation }) => {
   const [cancelError, setCancelError] = useState('');
 
   const pendingPayment =
-    restrictionState === 'pending_verification' && activePayment?.status === 'pending'
+    (restrictionState === 'pending_verification' || restrictionState === 'cancellation_requested') &&
+    activePayment?.status === 'pending'
       ? activePayment
       : null;
   const paidPayment = isPremium
@@ -109,29 +111,45 @@ const ManagePlanScreen = ({ navigation }) => {
     ? paymentHistory.find(p => p.cancellation_status === 'declined') || null
     : null;
 
-  const openCancelRequest = (kind, payment) => {
+  const openCancelRequest = (kind, payment = null) => {
     setCancelError('');
     setCancelTarget({ kind, payment });
   };
 
   const handleSubmitCancel = async reason => {
-    if (!cancelTarget?.payment?.id || cancelSubmitting) return;
+    if (!cancelTarget || cancelSubmitting) return;
     setCancelSubmitting(true);
     setCancelError('');
     try {
-      await requestPaymentCancellation(cancelTarget.payment.id, reason);
       const kind = cancelTarget.kind;
+      let res;
+      if (cancelTarget.payment?.id) {
+        res = await requestPaymentCancellation(cancelTarget.payment.id, reason);
+      } else {
+        res = await cancelActiveSubscription(reason);
+      }
       setCancelTarget(null);
       await loadSubscriptionData({ refreshAuth: true });
-      showModal({
-        title: 'Cancellation Request Sent',
-        message:
-          kind === 'subscription'
-            ? 'An admin will review your reason and decide on your refund. Your Premium plan stays active until then.'
-            : 'An admin will review your reason and decide on your refund. We will update this screen as soon as they respond.',
-        type: 'info',
-        primaryLabel: 'Got it',
-      });
+      if (res?.cancelled_immediately) {
+        showModal({
+          title: 'Subscription Cancelled',
+          message:
+            res?.message ||
+            'Your Premium subscription has been cancelled and your account is now on the Free plan.',
+          type: 'info',
+          primaryLabel: 'Got it',
+        });
+      } else {
+        showModal({
+          title: 'Cancellation Request Sent',
+          message:
+            kind === 'subscription'
+              ? 'An admin will review your reason and decide on your refund. Your Premium plan stays active until then.'
+              : 'An admin will review your reason and decide on your refund. We will update this screen as soon as they respond.',
+          type: 'info',
+          primaryLabel: 'Got it',
+        });
+      }
     } catch (error) {
       const validationErrors = error?.response?.data?.errors;
       const firstValidationError = validationErrors
@@ -153,10 +171,12 @@ const ManagePlanScreen = ({ navigation }) => {
   const isMonthlyDisabled =
     isCurrentMonthly ||
     restrictionState === 'pending_verification' ||
+    restrictionState === 'cancellation_requested' ||
     restrictionState === 'refund_processing';
   const isYearlyDisabled =
     isCurrentYearly ||
     restrictionState === 'pending_verification' ||
+    restrictionState === 'cancellation_requested' ||
     restrictionState === 'refund_processing';
 
   const currentVehicleLimit = vehicleLimit;
@@ -310,6 +330,7 @@ const ManagePlanScreen = ({ navigation }) => {
     if (
       isGuest ||
       (restrictionState !== 'pending_verification' &&
+        restrictionState !== 'cancellation_requested' &&
         restrictionState !== 'refund_processing')
     ) {
       return undefined;
@@ -534,6 +555,7 @@ const ManagePlanScreen = ({ navigation }) => {
 
   const cycleActionLabel = cycle => {
     if (isSubmitting && selectedCycle === cycle) return 'Processing…';
+    if (restrictionState === 'cancellation_requested') return 'Cancelling';
     if (restrictionState === 'pending_verification') return 'Pending';
     if (restrictionState === 'refund_processing') return 'Refunding';
     return 'Select';
@@ -556,7 +578,9 @@ const ManagePlanScreen = ({ navigation }) => {
         />
 
         {/* WORKFLOW RESTRICTION STRIPS */}
-        {restrictionState === 'pending_verification' && activePayment ? (
+        {(restrictionState === 'pending_verification' ||
+          (restrictionState === 'cancellation_requested' && activePayment?.status === 'pending')) &&
+        activePayment ? (
           <View
             testID="pending-verification-status"
             style={[
@@ -917,7 +941,7 @@ const ManagePlanScreen = ({ navigation }) => {
                 <Text style={[styles.manageSub, { color: '#F59E0B', marginTop: 10 }]}>
                   Cancellation requested — waiting for admin to review your refund.
                 </Text>
-              ) : paidPayment && !paidPayment.cancellation_status ? (
+              ) : !paidPayment?.cancellation_status ? (
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => openCancelRequest('subscription', paidPayment)}
@@ -1030,7 +1054,7 @@ const ManagePlanScreen = ({ navigation }) => {
       <CancelRequestModal
         visible={Boolean(cancelTarget)}
         kind={cancelTarget?.kind}
-        referenceNumber={cancelTarget?.payment?.reference_number}
+        referenceNumber={cancelTarget?.payment?.reference_number || ''}
         submitting={cancelSubmitting}
         errorMessage={cancelError}
         onSubmit={handleSubmitCancel}
@@ -1040,16 +1064,6 @@ const ManagePlanScreen = ({ navigation }) => {
             setCancelError('');
           }
         }}
-      />
-
-      <CancelRequestModal
-        visible={Boolean(cancelTarget)}
-        kind={cancelTarget?.kind}
-        referenceNumber={cancelTarget?.payment?.reference_number || ''}
-        submitting={cancelSubmitting}
-        errorMessage={cancelError}
-        onSubmit={handleSubmitCancel}
-        onClose={() => !cancelSubmitting && setCancelTarget(null)}
       />
 
       <CustomModal {...modalState} />

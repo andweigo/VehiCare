@@ -22,6 +22,7 @@ class AnnouncementAdminController extends Controller
             ->paginate(5)
             ->withQueryString();
         $activeUsers = User::query()
+            ->where('role', User::ROLE_USER)
             ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
@@ -42,6 +43,7 @@ class AnnouncementAdminController extends Controller
                 'integer',
                 'distinct',
                 Rule::exists('users', 'id')->where(fn ($query) => $query
+                    ->where('role', User::ROLE_USER)
                     ->where('is_active', true)),
             ],
         ]);

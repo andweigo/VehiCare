@@ -59,6 +59,9 @@ class VehicleCorrectionRequestController extends Controller
                 }
 
                 $vehicle = $correctionRequest->vehicle;
+                if (! $vehicle) {
+                    throw new \RuntimeException('The associated vehicle no longer exists.');
+                }
                 $allowedFields = array_values(array_filter(
                     (array) $correctionRequest->requested_fields,
                     static fn ($field) => is_string($field) && $field !== ''
@@ -83,7 +86,7 @@ class VehicleCorrectionRequestController extends Controller
                 $correctionRequest->save();
 
                 // Step 5: Send notification to user & record admin audit trail
-                $correctionRequest->user->notify(new VehicleCorrectionRequestApproved($correctionRequest));
+                $correctionRequest->user?->notify(new VehicleCorrectionRequestApproved($correctionRequest));
                 app(AdminActionAuditService::class)->record(
                     $request->user(),
                     'vehicle_correction_approved',

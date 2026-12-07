@@ -760,7 +760,7 @@ export const ChatProvider = ({ children }) => {
       }
       inFlightRequestsRef.current.delete(sessionId);
     }
-  }, [addMessageToSession, removeMessageFromSession, token, isAuthenticated]);
+  }, [addMessageToSession, removeMessageFromSession, token, isAuthenticated, user?.subscription_plan, user?.is_premium]);
 
   const cancelDiagnosticRequest = useCallback((sessionId) => {
     const targetSessionId = sessionId || currentSessionId;

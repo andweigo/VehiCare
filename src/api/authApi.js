@@ -41,7 +41,10 @@ export const login = async (email, password) => {
 
 export const logout = async (tokenOverride = null) => {
   const config = tokenOverride
-    ? { headers: { Authorization: `Bearer ${tokenOverride}` } }
+    ? {
+        headers: { Authorization: `Bearer ${tokenOverride}` },
+        authTokenSnapshot: tokenOverride,
+      }
     : undefined;
   const response = await apiClient.post('/logout', {}, config);
 

@@ -51,11 +51,14 @@ class OtpService
             }
         }
 
-        // Invalidate previous unverified OTP codes for email + purpose
-        OtpCode::where('email', $normalizedEmail)
-            ->where('purpose', $purpose)
-            ->whereNull('verified_at')
-            ->delete();
+        // Invalidate previous OTP codes for email + purpose
+        // For password_reset, also clear abandoned verified OTPs so a new code isn't shadowed.
+        $invalidateQuery = OtpCode::where('email', $normalizedEmail)
+            ->where('purpose', $purpose);
+        if ($purpose !== 'password_reset') {
+            $invalidateQuery->whereNull('verified_at');
+        }
+        $invalidateQuery->delete();
 
         // Generate 6-digit numeric OTP
         $rawCode = (string) random_int(100000, 999999);

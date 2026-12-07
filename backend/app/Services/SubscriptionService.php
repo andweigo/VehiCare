@@ -89,6 +89,20 @@ class SubscriptionService
                 ]);
             }
 
+            // Restriction Check 3: User cannot submit payment while a cancellation request is awaiting admin review
+            if (\Illuminate\Support\Facades\Schema::hasColumn('payments', 'cancellation_status')) {
+                $pendingCancellation = Payment::where('user_id', $lockedUser->id)
+                    ->where('cancellation_status', Payment::CANCEL_REQUESTED)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($pendingCancellation) {
+                    throw ValidationException::withMessages([
+                        'payment' => ["Your cancellation request for payment ({$pendingCancellation->reference_number}) is currently awaiting admin review. Please wait until it is resolved before submitting another payment."],
+                    ]);
+                }
+            }
+
             if ($referenceNumber && trim($referenceNumber) !== '') {
                 $trimmedRef = trim($referenceNumber);
                 if (Payment::where('reference_number', $trimmedRef)->lockForUpdate()->exists()) {
@@ -562,10 +576,23 @@ class SubscriptionService
                 ]);
             }
 
+            $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            $latestApprovedPaymentId = Payment::where('user_id', $lockedUser->id)
+                ->where('status', Payment::STATUS_APPROVED)
+                ->orderByDesc('verified_at')
+                ->orderByDesc('id')
+                ->value('id');
+
+            $hasActivePaidSubscription = $lockedUser->subscription_plan === User::SUBSCRIPTION_PREMIUM
+                && ($lockedUser->subscription_expires_at === null || $lockedUser->subscription_expires_at->isFuture());
+
             $cancellable = $payment->isPending()
                 || ($payment->isApproved()
                     && $payment->subscription_revoked_at === null
-                    && $payment->refund_status === Payment::REFUND_NOT_APPLICABLE);
+                    && $payment->refund_status === Payment::REFUND_NOT_APPLICABLE
+                    && $hasActivePaidSubscription
+                    && $latestApprovedPaymentId === $payment->id);
 
             if (! $cancellable) {
                 throw ValidationException::withMessages([
@@ -596,6 +623,85 @@ class SubscriptionService
         );
 
         return $payment;
+    }
+
+    /**
+     * Cancel the user's currently active Premium subscription.
+     * - If backed by an approved payment, creates a cancellation & refund request for admin review.
+     * - If backed by a manual grant or non-payment Premium state, downgrades the subscription directly to Free.
+     */
+    public function cancelActiveSubscription(User $user, string $reason): array
+    {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 500) {
+            throw ValidationException::withMessages([
+                'reason' => ['Please give a reason between 5 and 500 characters.'],
+            ]);
+        }
+
+        $evaluated = $this->evaluateSubscription($user);
+        if ($evaluated->subscription_plan !== User::SUBSCRIPTION_PREMIUM) {
+            throw ValidationException::withMessages([
+                'subscription' => ['You do not have an active Premium subscription to cancel.'],
+            ]);
+        }
+
+        $latestApprovedPayment = Payment::where('user_id', $evaluated->id)
+            ->where('status', Payment::STATUS_APPROVED)
+            ->whereNull('subscription_revoked_at')
+            ->where('refund_status', Payment::REFUND_NOT_APPLICABLE)
+            ->orderByDesc('verified_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($latestApprovedPayment) {
+            $payment = $this->requestCancellation($evaluated, $latestApprovedPayment->id, $reason);
+
+            return [
+                'cancelled_immediately' => false,
+                'payment' => $payment,
+                'message' => 'Your cancellation request was sent to the admin for review.',
+            ];
+        }
+
+        // Non-payment / manual-grant active Premium: cancel directly to Free
+        $updatedUser = DB::transaction(function () use ($evaluated, $reason) {
+            $lockedUser = User::whereKey($evaluated->id)->lockForUpdate()->firstOrFail();
+            $now = Carbon::now();
+
+            $lockedUser->manualPremiumGrants()
+                ->where('status', ManualPremiumGrant::STATUS_ACTIVE)
+                ->update([
+                    'status' => ManualPremiumGrant::STATUS_REVOKED,
+                    'revocation_reason' => 'Cancelled by user: ' . $reason,
+                    'ended_at' => $now,
+                ]);
+
+            $lockedUser->update([
+                'subscription_plan' => User::SUBSCRIPTION_FREE,
+                'subscription_status' => User::SUBSCRIPTION_STATUS_NONE,
+                'subscription_cycle' => null,
+                'subscription_source' => 'none',
+                'subscription_started_at' => null,
+                'subscription_expires_at' => null,
+                'vehicle_limit' => User::VEHICLE_LIMIT_FREE,
+            ]);
+
+            return $lockedUser->fresh();
+        });
+
+        ($this->adminNotifications ?? app(AdminNotificationService::class))->notify(
+            'subscription-cancelled:' . $updatedUser->id . ':' . now()->timestamp,
+            'Subscription cancelled',
+            "{$updatedUser->name} cancelled their active Premium subscription: {$reason}",
+            ['user_id' => $updatedUser->id],
+        );
+
+        return [
+            'cancelled_immediately' => true,
+            'payment' => null,
+            'message' => 'Your Premium subscription has been cancelled and your account has been switched to the Free plan.',
+        ];
     }
 
     /**
@@ -707,22 +813,20 @@ class SubscriptionService
     {
         $evaluatedUser = $this->evaluateSubscription($user);
 
-        // Fetch active pending or processing refund payment
+        $hasCancelColumn = \Illuminate\Support\Facades\Schema::hasColumn('payments', 'cancellation_status');
+
+        // Fetch active pending, cancellation-requested, or processing refund payment
         $activeRestrictionPayment = Payment::where('user_id', $user->id)
-            ->where(function ($query) {
+            ->where(function ($query) use ($hasCancelColumn) {
                 $query->where('status', Payment::STATUS_PENDING)
                     ->orWhere(function ($q) {
                         $q->where('status', Payment::STATUS_REJECTED)
                             ->where('refund_status', Payment::REFUND_PROCESSING);
                     });
+                if ($hasCancelColumn) {
+                    $query->orWhere('cancellation_status', Payment::CANCEL_REQUESTED);
+                }
             })
-            ->latest()
-            ->first();
-
-        // Fetch latest refunded payment if any
-        $latestRefundedPayment = Payment::where('user_id', $user->id)
-            ->where('status', Payment::STATUS_REJECTED)
-            ->where('refund_status', Payment::REFUND_REFUNDED)
             ->latest()
             ->first();
 
@@ -730,7 +834,9 @@ class SubscriptionService
 
         $restrictionState = 'none';
         if ($activeRestrictionPayment) {
-            if ($activeRestrictionPayment->isPending()) {
+            if ($activeRestrictionPayment->hasCancellationRequested()) {
+                $restrictionState = 'cancellation_requested';
+            } elseif ($activeRestrictionPayment->isPending()) {
                 $restrictionState = 'pending_verification';
             } elseif ($activeRestrictionPayment->isRefundProcessing()) {
                 $restrictionState = 'refund_processing';

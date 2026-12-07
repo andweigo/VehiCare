@@ -216,7 +216,7 @@ class ChatSessionController extends Controller
                     continue;
                 }
 
-                $role = $msg['role'] ?? ($msg['sender'] === 'assistant' ? 'assistant' : 'user');
+                $role = $msg['role'] ?? (($msg['sender'] ?? null) === 'assistant' ? 'assistant' : 'user');
                 $sender = $msg['sender'] ?? $role;
 
                 // Deduplicate by text and role within recent messages of session

@@ -125,6 +125,8 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api-global'])->group(func
     Route::post('/subscription/payments/{id}/cancel', [SubscriptionController::class, 'requestCancellation'])
         ->whereNumber('id')
         ->middleware('throttle:api-write');
+    Route::post('/subscription/cancel', [SubscriptionController::class, 'cancelActiveSubscription'])
+        ->middleware('throttle:api-write');
 
     // AI Actions & Diagnostics History
     Route::post('/ai/actions/execute', [AIAssistantActionController::class, 'execute'])->middleware('throttle:api-ai');
@@ -135,9 +137,9 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api-global'])->group(func
     Route::get('/history', [HistoryController::class, 'index']);
     Route::get('/history/{type}/{id}', [HistoryController::class, 'show']);
     Route::get('/chat-sessions', [ChatSessionController::class, 'index']);
-    Route::get('/chat-sessions/{id}', [ChatSessionController::class, 'show']);
+    Route::get('/chat-sessions/{id}', [ChatSessionController::class, 'show'])->whereNumber('id');
     Route::post('/chat-sessions', [ChatSessionController::class, 'store'])->middleware('throttle:api-write');
-    Route::post('/chat-sessions/{id}/complete', [ChatSessionController::class, 'complete'])->middleware('throttle:api-write');
+    Route::post('/chat-sessions/{id}/complete', [ChatSessionController::class, 'complete'])->whereNumber('id')->middleware('throttle:api-write');
 
     // Maintenance & Repairs
     Route::get('/maintenance', [MaintenanceController::class, 'index']);
