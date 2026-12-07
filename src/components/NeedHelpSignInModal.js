@@ -14,6 +14,7 @@ import {
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { getDisplayValue } from '../utils/vehicleDisplay';
@@ -47,6 +48,7 @@ const NeedHelpSignInModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
   const panY = useRef(new Animated.Value(WINDOW_HEIGHT)).current;
 
   const vehicleProfile = {
@@ -127,6 +129,7 @@ const NeedHelpSignInModal = ({
             {
               backgroundColor: sheetBg,
               borderTopColor: theme.border,
+              paddingBottom: safeBottomPadding,
               transform: [{ translateY: panY }],
             },
           ]}

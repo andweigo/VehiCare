@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   Easing,
   Modal,
@@ -14,8 +13,10 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import useCustomModal from '../hooks/useCustomModal';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import CustomModal from './CustomModal';
 
 const SAVED_RECEIPTS_KEY = '@vehicare_saved_receipts';
 
@@ -58,6 +59,7 @@ const formatReceiptDate = dateStr => {
 const SubscriptionReceiptModal = ({ visible, onClose, receipt }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const { modalState, showModal } = useCustomModal();
 
   const printSlide = useRef(new Animated.Value(-260)).current;
   const tearTranslate = useRef(new Animated.Value(0)).current;
@@ -192,7 +194,12 @@ const SubscriptionReceiptModal = ({ visible, onClose, receipt }) => {
         });
       } catch (shareErr) {
         if (shareErr?.message && !/cancel/i.test(shareErr.message)) {
-          Alert.alert('Receipt Saved', `Receipt ${refNo} has been saved on this device.`);
+          showModal({
+            title: 'Receipt Saved',
+            message: `Receipt ${refNo} has been saved on this device.`,
+            type: 'success',
+            primaryLabel: 'OK',
+          });
         }
       }
     } finally {
@@ -201,6 +208,7 @@ const SubscriptionReceiptModal = ({ visible, onClose, receipt }) => {
   };
 
   return (
+    <>
     <Modal
       visible={visible}
       transparent
@@ -353,6 +361,8 @@ const SubscriptionReceiptModal = ({ visible, onClose, receipt }) => {
         </View>
       </View>
     </Modal>
+    <CustomModal {...modalState} />
+    </>
   );
 };
 

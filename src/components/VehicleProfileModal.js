@@ -2,7 +2,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Platform,
@@ -17,6 +16,8 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
 import { useVehicle } from '../context/VehicleContext';
+import useCustomModal from '../hooks/useCustomModal';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { saveGuestVehicle, saveVehiclePhoto } from '../services/storageService';
 import {
   BRAND,
@@ -24,6 +25,7 @@ import {
   STUDIO_LIME,
 } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import CustomModal from './CustomModal';
 import { toPersistablePhoto } from '../utils/profilePhoto';
 import {
   getDisplayValue,
@@ -178,6 +180,8 @@ const VehicleProfileModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
+  const { modalState, showModal } = useCustomModal();
 
   const sheetBg = isDark ? '#141419' : '#FFFFFF';
   const surfaceBg = isDark ? '#1C1C22' : '#F3F4F6';
@@ -266,10 +270,12 @@ const VehicleProfileModal = ({
       const asset = result.assets[0];
       const newPhotoUri = toPersistablePhoto(asset);
       if (!newPhotoUri) {
-        Alert.alert(
-          'Invalid Photo',
-          'Unable to use that photo. Please choose a different image.',
-        );
+        showModal({
+          title: 'Invalid Photo',
+          message: 'Unable to use that photo. Please choose a different image.',
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
@@ -346,16 +352,19 @@ const VehicleProfileModal = ({
       }
     } catch (pickerErr) {
       console.error('Vehicle photo picker error:', pickerErr);
-      Alert.alert(
-        'Upload Error',
-        'Unable to update vehicle photo right now. Please try again.',
-      );
+      showModal({
+        title: 'Upload Error',
+        message: 'Unable to update vehicle photo right now. Please try again.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     } finally {
       setIsUploading(false);
     }
   };
 
   return (
+    <>
     <Modal
       visible={visible}
       transparent
@@ -379,7 +388,11 @@ const VehicleProfileModal = ({
         <View
           style={[
             styles.sheetContainer,
-            { backgroundColor: sheetBg, borderTopColor: theme.border },
+            {
+              backgroundColor: sheetBg,
+              borderTopColor: theme.border,
+              paddingBottom: safeBottomPadding,
+            },
           ]}
         >
           <View
@@ -575,6 +588,8 @@ const VehicleProfileModal = ({
         </View>
       </View>
     </Modal>
+    <CustomModal {...modalState} />
+    </>
   );
 };
 

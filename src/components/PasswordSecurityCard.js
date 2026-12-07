@@ -17,6 +17,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import { setGooglePassword } from '../api/authApi';
 import { useAuth } from '../context/AuthContext';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import useToast from '../hooks/useToast';
 import { changePassword as changeBackendPassword } from '../api/authApi';
 import {
@@ -42,6 +43,7 @@ import RevMascot from './RevMascot';
 const PasswordSecurityCard = ({ visible, onClose, navigation }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
   const { user, token } = useAuth();
 
   const sheetBg = isDark ? '#141419' : '#FFFFFF';
@@ -251,7 +253,11 @@ const PasswordSecurityCard = ({ visible, onClose, navigation }) => {
             <View
               style={[
                 styles.sheet,
-                { backgroundColor: sheetBg, borderTopColor: theme.border },
+                {
+                  backgroundColor: sheetBg,
+                  borderTopColor: theme.border,
+                  paddingBottom: safeBottomPadding,
+                },
               ]}
             >
               <View

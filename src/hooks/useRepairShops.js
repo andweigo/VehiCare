@@ -18,7 +18,10 @@ export const LOCATION_PRESETS = [
   { id: 'mindoro_oriental', name: 'Oriental Mindoro (Province)', latitude: 13.1500, longitude: 121.3500, isManual: true },
 ];
 
-export const DEFAULT_FALLBACK_LOCATION = LOCATION_PRESETS[0];
+export const DEFAULT_FALLBACK_LOCATION = {
+  ...LOCATION_PRESETS[0],
+  isFallback: true,
+};
 
 /**
  * Save user's selected location to AsyncStorage
@@ -172,6 +175,7 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
       hasPermission: locationObj.hasPermission ?? false,
       isManual: locationObj.isManual ?? true,
       isSaved: locationObj.isSaved ?? false,
+      isFallback: locationObj.isFallback === true,
     };
 
     setSelectedLocationState(formattedObj);

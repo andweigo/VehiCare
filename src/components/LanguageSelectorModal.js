@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useLanguage } from '../context/LanguageContext';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -33,6 +34,7 @@ const LANGUAGES = [
 const LanguageSelectorModal = ({ visible, onClose, onSelectSuccess }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(18, 12);
   const { language, setLanguage, t } = useLanguage();
 
   const handleSelect = async (code) => {
@@ -57,6 +59,7 @@ const LanguageSelectorModal = ({ visible, onClose, onSelectSuccess }) => {
             {
               backgroundColor: isDark ? '#141419' : '#FFFFFF',
               borderTopColor: theme.border,
+              paddingBottom: safeBottomPadding,
             },
           ]}
         >

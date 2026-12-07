@@ -10,11 +10,13 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { useTheme } from '../theme/ThemeContext';
 
 const ConfirmSignOutModal = ({ visible, onConfirm, onCancel }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
 
   return (
     <Modal
@@ -36,6 +38,7 @@ const ConfirmSignOutModal = ({ visible, onConfirm, onCancel }) => {
               {
                 backgroundColor: isDark ? '#141419' : '#FFFFFF',
                 borderTopColor: theme.border,
+                paddingBottom: safeBottomPadding,
               },
             ]}
           >

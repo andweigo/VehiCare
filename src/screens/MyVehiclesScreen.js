@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Platform,
@@ -23,6 +22,8 @@ import vehicleApi from '../api/vehicleApi';
 import { getGuestVehicle, getVehiclePhotoMap } from '../services/storageService';
 
 import ConfirmActionModal from '../components/ConfirmActionModal';
+import CustomModal from '../components/CustomModal';
+import CustomToast from '../components/CustomToast';
 import LimitModal from '../components/LimitModal';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
@@ -36,6 +37,9 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
+import useCustomModal from '../hooks/useCustomModal';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
+import useToast from '../hooks/useToast';
 import useVehicleHealth from '../hooks/useVehicleHealth';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
@@ -243,6 +247,9 @@ const MyVehiclesScreen = ({ navigation, route }) => {
 
   const { user, updateUser, refreshUser } =
     useAuth();
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
+  const { modalState, showModal } = useCustomModal();
+  const { toast, showToast, hideToast } = useToast();
 
   const backendPlan =
     user?.subscription_plan;
@@ -725,10 +732,15 @@ const MyVehiclesScreen = ({ navigation, route }) => {
   const handleSetActive =
     async vehicle => {
       if (!isPremium) {
-        Alert.alert(
-          'Premium Feature',
-          'Free accounts use their only registered vehicle. Upgrade to Premium to manage multiple vehicles and switch between them.',
-        );
+        showModal({
+          title: 'Premium Feature',
+          message:
+            'Free accounts use their only registered vehicle. Upgrade to Premium to manage up to 5 vehicles and switch between them.',
+          type: 'premium',
+          primaryLabel: 'Upgrade Plan',
+          secondaryLabel: 'Not Now',
+          onConfirm: () => navigation.navigate('ManagePlan'),
+        });
 
         return;
       }
@@ -793,16 +805,25 @@ const MyVehiclesScreen = ({ navigation, route }) => {
                 }
               : prev,
         );
+
+        showToast({
+          type: 'success',
+          title: 'Active vehicle updated',
+          message: `${getVehicleDisplayName(vehicle, 'Your vehicle')} is now active.`,
+        });
       } catch (error) {
         console.error(
           'Failed to set active vehicle:',
           error,
         );
 
-        Alert.alert(
-          'Unable to Change Vehicle',
-          'Something went wrong while changing your active vehicle. Please try again.',
-        );
+        showModal({
+          title: 'Unable to Change Vehicle',
+          message:
+            'Something went wrong while changing your active vehicle. Please try again.',
+          type: 'error',
+          primaryLabel: 'OK',
+        });
       } finally {
         setActiveLoadingId(
           null,
@@ -845,10 +866,13 @@ const MyVehiclesScreen = ({ navigation, route }) => {
   const handleCorrectVehicle =
     vehicle => {
       if (vehicle?.isArchived) {
-        Alert.alert(
-          'Archived Vehicle',
-          'Restore this vehicle before submitting a correction request.',
-        );
+        showModal({
+          title: 'Archived Vehicle',
+          message:
+            'Restore this vehicle before submitting a correction request.',
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
 
         return;
       }
@@ -873,10 +897,15 @@ const MyVehiclesScreen = ({ navigation, route }) => {
   const handleArchiveVehicle =
     vehicle => {
       if (!isPremium) {
-        Alert.alert(
-          'Premium Feature',
-          'Vehicle archiving is available for Premium accounts.',
-        );
+        showModal({
+          title: 'Premium Feature',
+          message:
+            'Vehicle archiving is available for Premium accounts. Upgrade to manage multiple vehicles.',
+          type: 'premium',
+          primaryLabel: 'Upgrade Plan',
+          secondaryLabel: 'Not Now',
+          onConfirm: () => navigation.navigate('ManagePlan'),
+        });
 
         return;
       }
@@ -905,39 +934,28 @@ const MyVehiclesScreen = ({ navigation, route }) => {
           otherNonArchived.length ===
           0
         ) {
-          Alert.alert(
-            'Active Vehicle',
-            'This vehicle is currently active. Select another vehicle as active before archiving this vehicle.',
-            [
-              {
-                text: 'OK',
-                style: 'cancel',
-              },
-            ],
-          );
+          showModal({
+            title: 'Active Vehicle',
+            message:
+              'This vehicle is currently active. Select another vehicle as active before archiving this vehicle.',
+            type: 'warning',
+            primaryLabel: 'OK',
+          });
 
           return;
         }
 
-        Alert.alert(
-          'Active Vehicle',
-          'This vehicle is currently active. Select another vehicle as active before archiving this vehicle.',
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text:
-                'Choose Another Vehicle',
-              onPress: () => {
-                setProfileVisible(
-                  false,
-                );
-              },
-            },
-          ],
-        );
+        showModal({
+          title: 'Active Vehicle',
+          message:
+            'This vehicle is currently active. Select another vehicle as active before archiving this vehicle.',
+          type: 'warning',
+          primaryLabel: 'Choose Another Vehicle',
+          secondaryLabel: 'Cancel',
+          onConfirm: () => {
+            setProfileVisible(false);
+          },
+        });
 
         return;
       }
@@ -1074,11 +1092,14 @@ const MyVehiclesScreen = ({ navigation, route }) => {
             error,
           );
 
-          Alert.alert(
-            'Unable to Restore',
-            error?.response?.data?.message ||
+          showModal({
+            title: 'Unable to Restore',
+            message:
+              error?.response?.data?.message ||
               'Something went wrong while restoring this vehicle. Please try again.',
-          );
+            type: 'error',
+            primaryLabel: 'OK',
+          });
         }
 
         return;
@@ -1155,11 +1176,14 @@ const MyVehiclesScreen = ({ navigation, route }) => {
             error,
           );
 
-          Alert.alert(
-            'Unable to Archive',
-            error?.response?.data?.message ||
+          showModal({
+            title: 'Unable to Archive',
+            message:
+              error?.response?.data?.message ||
               'Something went wrong while archiving this vehicle. Please try again.',
-          );
+            type: 'error',
+            primaryLabel: 'OK',
+          });
         }
       }
     };
@@ -1657,6 +1681,7 @@ const MyVehiclesScreen = ({ navigation, route }) => {
               {
                 backgroundColor: isDark ? '#141419' : '#FFFFFF',
                 borderTopColor: theme.border,
+                paddingBottom: safeBottomPadding,
               },
             ]}
           >
@@ -1769,6 +1794,14 @@ const MyVehiclesScreen = ({ navigation, route }) => {
         destructive={false}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmVisible(false)}
+      />
+      <CustomModal {...modalState} />
+      <CustomToast
+        visible={toast.visible}
+        type={toast.type}
+        title={toast.title}
+        message={toast.message}
+        onHide={hideToast}
       />
     </SafeAreaView>
   );

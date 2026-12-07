@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import RevMascot from './RevMascot';
@@ -20,6 +21,7 @@ const AuthenticationPrompt = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
 
   return (
     <Modal
@@ -38,6 +40,7 @@ const AuthenticationPrompt = ({
             {
               backgroundColor: isDark ? '#141419' : '#FFFFFF',
               borderTopColor: theme.border,
+              paddingBottom: safeBottomPadding,
             },
           ]}
         >

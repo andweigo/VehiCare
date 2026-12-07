@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -39,6 +40,7 @@ const MaintenanceRecordModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -119,6 +121,7 @@ const MaintenanceRecordModal = ({
             {
               backgroundColor: isDark ? '#141419' : '#FFFFFF',
               borderTopColor: theme.border,
+              paddingBottom: safeBottomPadding,
             },
           ]}
         >

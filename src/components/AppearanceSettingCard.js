@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -34,6 +35,7 @@ const AppearanceSettingCard = ({
 }) => {
   const { theme, themeName, setThemeName } = useTheme();
   const isDark = themeName === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
   const [visible, setVisible] = useState(false);
 
   const sheetBg = isDark ? '#141419' : '#FFFFFF';
@@ -97,7 +99,11 @@ const AppearanceSettingCard = ({
           <View
             style={[
               styles.sheet,
-              { backgroundColor: sheetBg, borderTopColor: theme.border },
+              {
+                backgroundColor: sheetBg,
+                borderTopColor: theme.border,
+                paddingBottom: safeBottomPadding,
+              },
             ]}
           >
             <View

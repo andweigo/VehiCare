@@ -58,6 +58,7 @@ import { useChat } from '../context/ChatContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
+import useCustomModal from '../hooks/useCustomModal';
 
 import {
   clearGuestDiagnosisCount,
@@ -668,6 +669,7 @@ export default function AskVehiCareScreen({
   const [pendingVehicleToSwitch, setPendingVehicleToSwitch] = useState(null);
   const [showVehicleConfirmModal, setShowVehicleConfirmModal] = useState(false);
   const [showNewChatConfirmModal, setShowNewChatConfirmModal] = useState(false);
+  const { modalState, showModal } = useCustomModal();
   const [vehicleLimitToast, setVehicleLimitToast] = useState({
     visible: false,
     type: 'error',
@@ -1298,22 +1300,21 @@ export default function AskVehiCareScreen({
         return;
       }
 
-      Alert.alert(
-        suggestion.label || 'Confirm Revy Action',
-        suggestion.confirmation_summary || `Let Revy perform "${suggestion.label}" for your vehicle?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Confirm',
-            onPress: () =>
-              handleConfirmAIAction(
-                `${messageId}-sug-${suggestion.action}-${Date.now()}`,
-                suggestion.action,
-                params,
-              ),
-          },
-        ],
-      );
+      showModal({
+        title: suggestion.label || 'Confirm Revy Action',
+        message:
+          suggestion.confirmation_summary ||
+          `Let Revy perform "${suggestion.label}" for your vehicle?`,
+        type: 'info',
+        primaryLabel: 'Confirm',
+        secondaryLabel: 'Cancel',
+        onConfirm: () =>
+          handleConfirmAIAction(
+            `${messageId}-sug-${suggestion.action}-${Date.now()}`,
+            suggestion.action,
+            params,
+          ),
+      });
       return;
     }
 
@@ -1326,40 +1327,28 @@ export default function AskVehiCareScreen({
     setShowVehicleDropdown(false);
 
     if (!isAuthenticated) {
-      Alert.alert(
-        'Sign in required',
-        'You need an account to add or manage your vehicle setup.',
-        [
-          {
-            text: 'Cancel',
-            style: 'cancel',
-          },
-          {
-            text: 'Sign In',
-            onPress: () =>
-              navigation.navigate(
-                'Login',
-              ),
-          },
-        ],
-      );
+      showModal({
+        title: 'Sign in required',
+        message: 'You need an account to add or manage your vehicle setup.',
+        type: 'info',
+        primaryLabel: 'Sign In',
+        secondaryLabel: 'Cancel',
+        onConfirm: () => navigation.navigate('Login'),
+      });
 
       return;
     }
 
     if (remainingVehicleSlots <= 0) {
       if (!isPremium) {
-        Alert.alert(
-          'Vehicle Limit Reached',
-          `Your Free plan includes ${vehiclePlanLimit} vehicle profile (0 slots remaining). Upgrade to VehiCare Premium to manage up to 5 vehicles.`,
-          [
-            { text: 'Not Now', style: 'cancel' },
-            {
-              text: 'Upgrade Plan',
-              onPress: () => navigation.navigate('ManagePlan'),
-            },
-          ],
-        );
+        showModal({
+          title: 'Vehicle Limit Reached',
+          message: `Your Free plan includes ${vehiclePlanLimit} vehicle profile (0 slots remaining). Upgrade to VehiCare Premium to manage up to 5 vehicles.`,
+          type: 'premium',
+          primaryLabel: 'Upgrade Plan',
+          secondaryLabel: 'Not Now',
+          onConfirm: () => navigation.navigate('ManagePlan'),
+        });
       } else {
         setVehicleLimitToast({
           visible: true,
@@ -1629,10 +1618,12 @@ export default function AskVehiCareScreen({
       if (resultData?.image_vehicle_match === 'possible_mismatch') {
         const details = resultData?.image_vehicle_details;
         const detectedDesc = [details?.category, details?.estimated_make, details?.estimated_model].filter(Boolean).join(' ') || 'a different vehicle';
-        Alert.alert(
-          'Vehicle Mismatch Detected',
-          `The uploaded photo appears to depict ${detectedDesc} rather than your saved vehicle. VehiCare has evaluated the photo as an alternate vehicle without modifying your saved vehicle profile.`
-        );
+        showModal({
+          title: 'Vehicle Mismatch Detected',
+          message: `The uploaded photo appears to depict ${detectedDesc} rather than your saved vehicle. VehiCare has evaluated the photo as an alternate vehicle without modifying your saved vehicle profile.`,
+          type: 'warning',
+          primaryLabel: 'Got it',
+        });
       }
     }
 
@@ -2031,7 +2022,12 @@ export default function AskVehiCareScreen({
 
       if (result.errorCode) {
         if (result.errorCode === 'camera_unavailable') {
-          Alert.alert('Camera Unavailable', 'Camera hardware is not available on this device.');
+          showModal({
+            title: 'Camera Unavailable',
+            message: 'Camera hardware is not available on this device.',
+            type: 'warning',
+            primaryLabel: 'OK',
+          });
         } else if (result.errorCode === 'permission') {
           showPermissionModal({
             badgeLabel: 'CAMERA ACCESS',
@@ -2043,14 +2039,24 @@ export default function AskVehiCareScreen({
             onConfirm: () => Linking.openSettings(),
           });
         } else {
-          Alert.alert('Camera Error', result.errorMessage || 'Unable to open camera.');
+          showModal({
+            title: 'Camera Error',
+            message: result.errorMessage || 'Unable to open camera.',
+            type: 'error',
+            primaryLabel: 'OK',
+          });
         }
         return;
       }
 
       const asset = result.assets?.[0];
       if (!asset?.uri) {
-        Alert.alert('Photo Error', 'No image file was captured.');
+        showModal({
+          title: 'Photo Error',
+          message: 'No image file was captured.',
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
@@ -2067,7 +2073,12 @@ export default function AskVehiCareScreen({
       });
     } catch (err) {
       console.warn('[AskVehiCareScreen] Camera Photo Error:', err);
-      Alert.alert('Camera Error', 'An unexpected error occurred while launching the camera.');
+      showModal({
+        title: 'Camera Error',
+        message: 'An unexpected error occurred while launching the camera.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     }
   };
 
@@ -2097,14 +2108,24 @@ export default function AskVehiCareScreen({
             onConfirm: () => Linking.openSettings(),
           });
         } else {
-          Alert.alert('Gallery Error', result.errorMessage || 'Unable to open image gallery.');
+          showModal({
+            title: 'Gallery Error',
+            message: result.errorMessage || 'Unable to open image gallery.',
+            type: 'error',
+            primaryLabel: 'OK',
+          });
         }
         return;
       }
 
       const asset = result.assets?.[0];
       if (!asset?.uri) {
-        Alert.alert('Gallery Error', 'No image file was selected.');
+        showModal({
+          title: 'Gallery Error',
+          message: 'No image file was selected.',
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
@@ -2121,7 +2142,12 @@ export default function AskVehiCareScreen({
       });
     } catch (err) {
       console.warn('[AskVehiCareScreen] Photo Pick Error:', err);
-      Alert.alert('Gallery Error', 'An unexpected error occurred while selecting a photo.');
+      showModal({
+        title: 'Gallery Error',
+        message: 'An unexpected error occurred while selecting a photo.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     }
   };
 
@@ -2142,7 +2168,12 @@ export default function AskVehiCareScreen({
       }
 
       if (result.errorCode) {
-        Alert.alert('Video Camera Error', result.errorMessage || 'Unable to record video.');
+        showModal({
+          title: 'Video Camera Error',
+          message: result.errorMessage || 'Unable to record video.',
+          type: 'error',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
@@ -2154,18 +2185,22 @@ export default function AskVehiCareScreen({
       const durationSec = Math.round(asset.duration || 0);
 
       if (fileSizeMb > Number(videoConfig.max_size_mb || 15)) {
-        Alert.alert(
-          'Video Too Large',
-          `This video is ${fileSizeMb} MB. Your plan allows videos up to ${videoConfig.max_size_mb} MB.`
-        );
+        showModal({
+          title: 'Video Too Large',
+          message: `This video is ${fileSizeMb} MB. Your plan allows videos up to ${videoConfig.max_size_mb} MB.`,
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
       if (durationSec > Number(videoConfig.max_duration_seconds || 30)) {
-        Alert.alert(
-          'Video Too Long',
-          `This video is ${durationSec}s long. Your plan allows videos up to ${videoConfig.max_duration_seconds} seconds.`
-        );
+        showModal({
+          title: 'Video Too Long',
+          message: `This video is ${durationSec}s long. Your plan allows videos up to ${videoConfig.max_duration_seconds} seconds.`,
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
@@ -2198,7 +2233,12 @@ export default function AskVehiCareScreen({
       }
 
       if (result.errorCode) {
-        Alert.alert('Gallery Video Error', result.errorMessage || 'Unable to select video.');
+        showModal({
+          title: 'Gallery Video Error',
+          message: result.errorMessage || 'Unable to select video.',
+          type: 'error',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
@@ -2210,18 +2250,22 @@ export default function AskVehiCareScreen({
       const durationSec = Math.round(asset.duration || 0);
 
       if (fileSizeMb > Number(videoConfig.max_size_mb || 15)) {
-        Alert.alert(
-          'Video Too Large',
-          `This video is ${fileSizeMb} MB. Your plan allows videos up to ${videoConfig.max_size_mb} MB.`
-        );
+        showModal({
+          title: 'Video Too Large',
+          message: `This video is ${fileSizeMb} MB. Your plan allows videos up to ${videoConfig.max_size_mb} MB.`,
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
       if (durationSec > Number(videoConfig.max_duration_seconds || 30)) {
-        Alert.alert(
-          'Video Too Long',
-          `This video is ${durationSec}s long. Your plan allows videos up to ${videoConfig.max_duration_seconds} seconds.`
-        );
+        showModal({
+          title: 'Video Too Long',
+          message: `This video is ${durationSec}s long. Your plan allows videos up to ${videoConfig.max_duration_seconds} seconds.`,
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
@@ -2288,7 +2332,12 @@ export default function AskVehiCareScreen({
       }, 1000);
     } catch (error) {
       console.warn('[AskVehiCareScreen] NitroSound startRecorder error:', error);
-      Alert.alert('Recording error', 'Unable to start audio recording. Please verify microphone access in App Settings.');
+      showModal({
+        title: 'Recording error',
+        message: 'Unable to start audio recording. Please verify microphone access in App Settings.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     }
   };
 
@@ -3633,26 +3682,28 @@ export default function AskVehiCareScreen({
           planTier={!isAuthenticated ? 'guest' : isPremium ? 'premium' : 'free'}
           onLockedEffortPress={lockedLvl => {
             if (!isAuthenticated) {
-              Alert.alert(
-                `${lockedLvl} Mode`,
-                lockedLvl === 'Deep'
-                  ? 'Sign in and upgrade to VehiCare Premium to unlock Deep master-technician diagnostics.'
-                  : 'Sign in with a free VehiCare account to unlock Balanced diagnostics.',
-                [
-                  { text: 'Not Now', style: 'cancel' },
-                  { text: 'Sign In', onPress: () => navigation.navigate('Login') },
-                ],
-              );
+              showModal({
+                title: `${lockedLvl} Mode`,
+                message:
+                  lockedLvl === 'Deep'
+                    ? 'Sign in and upgrade to VehiCare Premium to unlock Deep master-technician diagnostics.'
+                    : 'Sign in with a free VehiCare account to unlock Balanced diagnostics.',
+                type: 'info',
+                primaryLabel: 'Sign In',
+                secondaryLabel: 'Not Now',
+                onConfirm: () => navigation.navigate('Login'),
+              });
               return;
             }
-            Alert.alert(
-              'Premium Feature',
-              'Deep analysis unlocks master-technician root-cause breakdowns, step-by-step repair guidance, and itemized PHP cost estimates with VehiCare Premium.',
-              [
-                { text: 'Stay on Free', style: 'cancel' },
-                { text: 'Upgrade Plan', onPress: () => navigation.navigate('ManagePlan') },
-              ],
-            );
+            showModal({
+              title: 'Premium Feature',
+              message:
+                'Deep analysis unlocks master-technician root-cause breakdowns, step-by-step repair guidance, and itemized PHP cost estimates with VehiCare Premium.',
+              type: 'premium',
+              primaryLabel: 'Upgrade Plan',
+              secondaryLabel: 'Stay on Free',
+              onConfirm: () => navigation.navigate('ManagePlan'),
+            });
           }}
           attachments={[
             ...(attachedImage
@@ -4004,6 +4055,8 @@ export default function AskVehiCareScreen({
         onConfirm={() => setActionResultModal(prev => ({ ...prev, visible: false }))}
         onCancel={() => setActionResultModal(prev => ({ ...prev, visible: false }))}
       />
+
+      <CustomModal {...modalState} />
 
       <CustomToast
         visible={vehicleLimitToast.visible}

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   LayoutAnimation,
   ScrollView,
   StatusBar,
@@ -12,10 +11,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import CustomModal from '../components/CustomModal';
 import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
 import { HELP_RESOURCES } from '../data/helpResources';
+import useCustomModal from '../hooks/useCustomModal';
 import { BRAND, STUDIO_CYAN, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -94,6 +95,7 @@ const FAQ_ITEMS = [
 const HelpSupportScreen = ({ navigation }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const { modalState, showModal } = useCustomModal();
   const [query, setQuery] = useState('');
   const [openFaqId, setOpenFaqId] = useState('01');
   const [faq, setFaq] = useState(FAQ_ITEMS);
@@ -132,9 +134,14 @@ const HelpSupportScreen = ({ navigation }) => {
         navigation.navigate('HelpArticle', { articleId: tile.articleId });
         return;
       }
-      Alert.alert(tile.title, tile.desc);
+      showModal({
+        title: tile.title,
+        message: tile.desc,
+        type: 'info',
+        primaryLabel: 'OK',
+      });
     },
-    [navigation],
+    [navigation, showModal],
   );
 
   const showSkeleton = useScreenSkeleton(false, 'HelpSupport');
@@ -361,6 +368,7 @@ const HelpSupportScreen = ({ navigation }) => {
           <Icon name="call-made" size={18} color={BRAND} />
         </TouchableOpacity>
       </ScrollView>
+      <CustomModal {...modalState} />
     </SafeAreaView>
   );
 };

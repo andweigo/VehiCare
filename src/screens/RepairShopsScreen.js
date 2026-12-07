@@ -22,6 +22,7 @@ import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
 import useRepairShops, { LOCATION_PRESETS } from '../hooks/useRepairShops';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import LocationService from '../services/locationService';
 import { showPermissionModal } from '../services/permissionService';
 import {
@@ -44,6 +45,7 @@ const RepairShopsScreen = ({ navigation, route }) => {
   const { theme, themeName } = useTheme();
   const { openSidebar } = useSidebar();
   const isDark = themeName === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
 
   const { activeVehicle } = useVehicle();
   const rawVehicleType =
@@ -344,6 +346,31 @@ const RepairShopsScreen = ({ navigation, route }) => {
               </View>
             )}
 
+            {/* Default Fallback Area Notice when GPS is denied & no saved city */}
+            {userLocation?.isFallback && !acquiringLocation && (
+              <View
+                style={[
+                  styles.fallbackNoticeStrip,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Icon name="info-outline" size={16} color={BRAND} style={{ marginTop: 1 }} />
+                <Text style={[styles.fallbackNoticeText, { color: theme.textSecondary }]}>
+                  Showing default area ({userLocation.name}). Enable GPS or pick your city for closer shops.
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={() => setLocationModalVisible(true)}
+                >
+                  <Text style={[styles.changeLink, { color: BRAND }]}>Pick city</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             {/* Low GPS accuracy subtle inline note */}
             {userLocation &&
               Number.isFinite(Number(userLocation.accuracy)) &&
@@ -537,6 +564,7 @@ const RepairShopsScreen = ({ navigation, route }) => {
               {
                 backgroundColor: isDark ? '#141419' : '#FFFFFF',
                 borderTopColor: theme.border,
+                paddingBottom: safeBottomPadding,
               },
             ]}
           >
@@ -772,6 +800,22 @@ const styles = StyleSheet.create({
   changeLink: {
     fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 13,
+  },
+  fallbackNoticeStrip: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    marginBottom: 14,
+  },
+  fallbackNoticeText: {
+    flex: 1,
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    lineHeight: 17,
   },
   lowAccuracyNote: {
     fontFamily: 'Inter_18pt-Regular',

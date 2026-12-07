@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -12,8 +11,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { acceptCurrentLegalVersions } from '../api/legalApi';
+import CustomModal from '../components/CustomModal';
 import RevMascot from '../components/RevMascot';
 import { LEGAL_VERSIONS } from '../data/legalDocuments';
+import useCustomModal from '../hooks/useCustomModal';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -28,6 +29,7 @@ const LegalConsentUpdateScreen = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const { modalState, showModal } = useCustomModal();
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -44,7 +46,12 @@ const LegalConsentUpdateScreen = ({
       const message =
         error?.response?.data?.message ||
         'We could not save your acceptance. Please check your connection and try again.';
-      Alert.alert('Could not save acceptance', message);
+      showModal({
+        title: 'Could not save acceptance',
+        message,
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     } finally {
       setSaving(false);
     }
@@ -205,6 +212,7 @@ const LegalConsentUpdateScreen = ({
           </Text>
         </TouchableOpacity>
       </ScrollView>
+      <CustomModal {...modalState} />
     </SafeAreaView>
   );
 };

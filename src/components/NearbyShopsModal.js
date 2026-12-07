@@ -15,8 +15,11 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { vehicleApi } from '../api/vehicleApi';
+import useCustomModal from '../hooks/useCustomModal';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import CustomModal from './CustomModal';
 
 import { locationService } from '../services/locationService';
 
@@ -30,6 +33,8 @@ const NearbyShopsModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
+  const { modalState, showModal } = useCustomModal();
   const [loading, setLoading] = useState(false);
   const [shops, setShops] = useState([]);
   const [selectedShopId, setSelectedShopId] = useState(null);
@@ -92,10 +97,12 @@ const NearbyShopsModal = ({
       setShops(Array.isArray(results) ? results : []);
     } catch (error) {
       console.warn('Failed to fetch nearby shops:', error?.message);
-      Alert.alert(
-        'Error',
-        'Unable to fetch nearby repair shops. Please try again.',
-      );
+      showModal({
+        title: 'Unable to load shops',
+        message: 'Unable to fetch nearby repair shops. Please try again.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     } finally {
       setLoading(false);
     }
@@ -116,25 +123,25 @@ const NearbyShopsModal = ({
         notes: `Selected from Revy diagnostic recommendation for ${vehicleType}`,
       });
 
-      Alert.alert(
-        'Referral Sent',
-        `Your repair request has been shared with ${shop.name}.`,
-        [
-          {
-            text: 'OK',
-            onPress: () => {
-              onClose();
-              if (onReferralSuccess) onReferralSuccess(shop);
-            },
-          },
-        ],
-      );
+      showModal({
+        title: 'Referral Sent',
+        message: `Your repair request has been shared with ${shop.name}.`,
+        type: 'success',
+        primaryLabel: 'OK',
+        onConfirm: () => {
+          onClose();
+          if (onReferralSuccess) onReferralSuccess(shop);
+        },
+      });
     } catch (error) {
       console.error('Service referral creation error:', error);
-      Alert.alert(
-        'Error',
-        error?.response?.data?.message || 'Failed to create service referral.',
-      );
+      showModal({
+        title: 'Referral Failed',
+        message:
+          error?.response?.data?.message || 'Failed to create service referral.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -205,26 +212,28 @@ const NearbyShopsModal = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="overFullScreen"
-      statusBarTranslucent
-      transparent
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+    <>
+      <Modal
+        visible={visible}
+        animationType="slide"
+        presentationStyle="overFullScreen"
+        statusBarTranslucent
+        transparent
+        onRequestClose={onClose}
+      >
+        <View style={styles.overlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-        <SafeAreaView
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: isDark ? '#141419' : '#FFFFFF',
-              borderTopColor: theme.border,
-            },
-          ]}
-        >
+          <SafeAreaView
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                borderTopColor: theme.border,
+                paddingBottom: safeBottomPadding,
+              },
+            ]}
+          >
           <View
             style={[
               styles.dragHandle,
@@ -281,9 +290,11 @@ const NearbyShopsModal = ({
               }
             />
           )}
-        </SafeAreaView>
-      </View>
-    </Modal>
+          </SafeAreaView>
+        </View>
+      </Modal>
+      <CustomModal {...modalState} />
+    </>
   );
 };
 

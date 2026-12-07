@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -19,6 +18,8 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import CharacterAvatarPicker from '../components/CharacterAvatarPicker';
 import ConfirmSignOutModal from '../components/ConfirmSignOutModal';
+import CustomModal from '../components/CustomModal';
+import CustomToast from '../components/CustomToast';
 import LanguageSelectorModal from '../components/LanguageSelectorModal';
 import PasswordSecurityCard from '../components/PasswordSecurityCard';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
@@ -28,6 +29,9 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
+import useCustomModal from '../hooks/useCustomModal';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
+import useToast from '../hooks/useToast';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
@@ -44,6 +48,9 @@ const ORANGE = BRAND;
 const ProfileScreen = ({ navigation }) => {
   const { theme, themeName, setThemeName, toggleTheme } = useTheme();
   const isDark = themeName === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
+  const { modalState, showModal } = useCustomModal();
+  const { toast, showToast, hideToast } = useToast();
   const { openSidebar } = useSidebar();
   const { user, logout, updateProfile, refreshUser } = useAuth();
   const { usage } = useAIUsage();
@@ -137,11 +144,21 @@ const ProfileScreen = ({ navigation }) => {
       if (photo) {
         setEditPhotoURL(photo);
       } else if (result.assets?.length) {
-        Alert.alert('Unable to use photo', 'Please choose a different image.');
+        showModal({
+          title: 'Unable to use photo',
+          message: 'Please choose a different image.',
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
       }
     } catch (error) {
       console.error('Image picker error:', error);
-      Alert.alert('Unable to select photo', 'Please try again later.');
+      showModal({
+        title: 'Unable to select photo',
+        message: 'Please try again later.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     }
   };
 
@@ -153,7 +170,12 @@ const ProfileScreen = ({ navigation }) => {
     const trimmedName = String(editName || '').trim();
     const selectedPhoto = String(editPhotoURL || '').trim();
     if (!trimmedName) {
-      Alert.alert('Name Required', 'Please enter your display name.');
+      showModal({
+        title: 'Name Required',
+        message: 'Please enter your display name.',
+        type: 'warning',
+        primaryLabel: 'OK',
+      });
       return;
     }
     const changes = {
@@ -164,9 +186,19 @@ const ProfileScreen = ({ navigation }) => {
       setSavingEdit(true);
       await updateProfile(changes);
       setEditModalVisible(false);
+      showToast({
+        type: 'success',
+        title: 'Profile updated',
+        message: 'Your profile changes have been saved.',
+      });
     } catch (error) {
       console.error('Failed to update profile:', error);
-      Alert.alert('Unable to Save', error?.message || 'Something went wrong while updating your profile.');
+      showModal({
+        title: 'Unable to Save',
+        message: error?.message || 'Something went wrong while updating your profile.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     } finally {
       setSavingEdit(false);
     }
@@ -241,7 +273,10 @@ const ProfileScreen = ({ navigation }) => {
             <View
               style={[
                 styles.sheetContainer,
-                { backgroundColor: isDark ? '#141419' : '#FFFFFF' },
+                {
+                  backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                  paddingBottom: safeBottomPadding,
+                },
               ]}
             >
               <View
@@ -373,7 +408,10 @@ const ProfileScreen = ({ navigation }) => {
           <View
             style={[
               styles.sheetContainer,
-              { backgroundColor: isDark ? '#141419' : '#FFFFFF' },
+              {
+                backgroundColor: isDark ? '#141419' : '#FFFFFF',
+                paddingBottom: safeBottomPadding,
+              },
             ]}
           >
             <View
@@ -683,6 +721,14 @@ const ProfileScreen = ({ navigation }) => {
           onCancel={() => setSignOutModalVisible(false)}
         />
       </ScrollView>
+      <CustomModal {...modalState} />
+      <CustomToast
+        visible={toast.visible}
+        type={toast.type}
+        title={toast.title}
+        message={toast.message}
+        onHide={hideToast}
+      />
     </SafeAreaView>
   );
 };

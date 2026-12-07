@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,10 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import vehicleApi from '../api/vehicleApi';
+import CustomModal from '../components/CustomModal';
 import CustomToast from '../components/CustomToast';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useAuth } from '../context/AuthContext';
+import useCustomModal from '../hooks/useCustomModal';
 import {
   BRAND,
   STUDIO_INK_DARK,
@@ -73,6 +74,7 @@ const ISSUE_OPTIONS = [
 const VehicleCorrectionRequestScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const { modalState, showModal } = useCustomModal();
   const vehicle = route?.params?.vehicle;
 
   const [selectedFields, setSelectedFields] = useState([]);
@@ -132,11 +134,14 @@ const VehicleCorrectionRequestScreen = ({ navigation, route }) => {
     }
 
     if (vehicle.isArchived) {
-      Alert.alert(
-        'Archived Vehicle',
-        'Restore this vehicle before submitting a correction request.',
-        [{ text: 'OK', onPress: () => navigation.goBack() }],
-      );
+      showModal({
+        title: 'Archived Vehicle',
+        message: 'Restore this vehicle before submitting a correction request.',
+        type: 'warning',
+        primaryLabel: 'OK',
+        onConfirm: () => navigation.goBack(),
+        onCancel: () => navigation.goBack(),
+      });
       return;
     }
 
@@ -614,6 +619,7 @@ const VehicleCorrectionRequestScreen = ({ navigation, route }) => {
         message={toastMessage}
         onHide={() => setToastVisible(false)}
       />
+      <CustomModal {...modalState} />
     </SafeAreaView>
   );
 };

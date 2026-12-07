@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useLanguage } from '../context/LanguageContext';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import RevMascot from './RevMascot';
@@ -40,6 +41,7 @@ const AIUsageDetailsModal = ({
 }) => {
   const { theme, themeName } = useTheme();
   const isDark = themeName === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
   const { t } = useLanguage();
 
   const plan = usage?.plan || 'free';
@@ -125,6 +127,7 @@ const AIUsageDetailsModal = ({
               {
                 backgroundColor: isDark ? '#141419' : '#FFFFFF',
                 borderTopColor: theme.border,
+                paddingBottom: safeBottomPadding,
               },
             ]}
           >

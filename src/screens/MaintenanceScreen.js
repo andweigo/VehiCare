@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
+import CustomToast from '../components/CustomToast';
 import FuseButton from '../components/FuseButton';
 import MaintenanceRecordModal from '../components/MaintenanceRecordModal';
 import RevMascot from '../components/RevMascot';
@@ -25,6 +26,7 @@ import SplitScreenHeader from '../components/SplitScreenHeader';
 import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
 import useMaintenanceRecommendations from '../hooks/useMaintenanceRecommendations';
+import useToast from '../hooks/useToast';
 import { getVehiclePhotoMap } from '../services/storageService';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
@@ -89,6 +91,7 @@ const MaintenanceScreen = ({ navigation, route }) => {
   const { theme, themeName } = useTheme();
   const isDark = themeName === 'dark';
   const { openSidebar } = useSidebar();
+  const { toast, showToast, hideToast } = useToast();
 
   const { activeVehicle, pendingVehicle, setActiveVehicleById } = useVehicle();
 
@@ -811,8 +814,18 @@ const MaintenanceScreen = ({ navigation, route }) => {
                       if (typeof markAsDone === 'function') {
                         await markAsDone(rec);
                       }
+                      showToast({
+                        type: 'success',
+                        title: 'Marked as Done',
+                        message: `"${rec.title || rec.task || 'Maintenance task'}" completed.`,
+                      });
                     } else if (typeof undo === 'function') {
                       await undo(rec);
+                      showToast({
+                        type: 'info',
+                        title: 'Moved to Pending',
+                        message: `"${rec.title || rec.task || 'Maintenance task'}" was restored.`,
+                      });
                     }
                   } finally {
                     setOptimisticDoneMap(prev => {
@@ -1102,6 +1115,13 @@ const MaintenanceScreen = ({ navigation, route }) => {
           </View>
         </View>
       </Modal>
+      <CustomToast
+        visible={toast.visible}
+        type={toast.type}
+        title={toast.title}
+        message={toast.message}
+        onHide={hideToast}
+      />
     </SafeAreaView>
   );
 };

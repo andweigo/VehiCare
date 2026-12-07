@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Platform,
@@ -17,9 +16,12 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import vehicleApi from '../api/vehicleApi';
 import { useVehicle } from '../context/VehicleContext';
+import useCustomModal from '../hooks/useCustomModal';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { getGuestVehicle, saveGuestVehicle, saveVehiclePhoto } from '../services/storageService';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import CustomModal from './CustomModal';
 import { toPersistablePhoto } from '../utils/profilePhoto';
 import {
   getDisplayValue,
@@ -178,6 +180,8 @@ const DashboardVehicleProfileModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
+  const { modalState, showModal } = useCustomModal();
 
   let vehicleContext = null;
   try {
@@ -283,10 +287,12 @@ const DashboardVehicleProfileModal = ({
       const photoUri = toPersistablePhoto(asset);
 
       if (!photoUri) {
-        Alert.alert(
-          'Invalid Photo',
-          'Unable to use that photo. Please choose a different image.',
-        );
+        showModal({
+          title: 'Invalid Photo',
+          message: 'Unable to use that photo. Please choose a different image.',
+          type: 'warning',
+          primaryLabel: 'OK',
+        });
         return;
       }
 
@@ -392,10 +398,12 @@ const DashboardVehicleProfileModal = ({
       }
     } catch (pickerErr) {
       console.error('Vehicle photo picker error:', pickerErr);
-      Alert.alert(
-        'Upload Error',
-        'Unable to update vehicle photo right now. Please try again.',
-      );
+      showModal({
+        title: 'Upload Error',
+        message: 'Unable to update vehicle photo right now. Please try again.',
+        type: 'error',
+        primaryLabel: 'OK',
+      });
     } finally {
       setUploadingVehicleId(null);
     }
@@ -421,6 +429,7 @@ const DashboardVehicleProfileModal = ({
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(16, 16, 20, 0.08)';
 
   return (
+    <>
     <Modal
       visible={visible}
       transparent
@@ -439,7 +448,7 @@ const DashboardVehicleProfileModal = ({
         <View
           style={[
             styles.sheetContainer,
-            { backgroundColor: sheetBg },
+            { backgroundColor: sheetBg, paddingBottom: safeBottomPadding },
           ]}
         >
           {/* Top Sheet Drag Indicator Pill */}
@@ -702,6 +711,8 @@ const DashboardVehicleProfileModal = ({
         </View>
       </View>
     </Modal>
+    <CustomModal {...modalState} />
+    </>
   );
 };
 

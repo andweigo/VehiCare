@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import vehicleApi from '../api/vehicleApi';
+import CustomToast from '../components/CustomToast';
 import RevMascot from '../components/RevMascot';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
@@ -23,6 +24,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useVehicle } from '../context/VehicleContext';
 import useMaintenanceRecommendations from '../hooks/useMaintenanceRecommendations';
+import useToast from '../hooks/useToast';
 import { incrementGuestDiagnosisCount } from '../services/storageService';
 import { getFriendlyNetworkMessage, isOfflineOrNetworkError } from '../utils/networkError';
 import {
@@ -65,6 +67,7 @@ const useSafeAIUsage = () => {
 const MaintenanceGuideScreen = ({ route, navigation }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const { toast, showToast, hideToast } = useToast();
   const { item } = route.params || {};
 
   const { isAuthenticated } = useSafeAuth();
@@ -194,9 +197,19 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
         setCompletedSteps(steps.map((_, idx) => idx + 1));
         setShowFinalVerification(true);
         setOutcomeStatus((prev) => prev || 'success');
+        showToast({
+          type: 'success',
+          title: 'Marked as Done',
+          message: `"${item.what_to_do || item.title || 'Maintenance task'}" has been logged.`,
+        });
       }
     } catch (err) {
       console.warn('Failed to mark guide item as done:', err);
+      showToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: 'Could not mark this task as done. Please try again.',
+      });
     } finally {
       setIsSubmittingDone(false);
     }
@@ -1217,6 +1230,13 @@ const MaintenanceGuideScreen = ({ route, navigation }) => {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      <CustomToast
+        visible={toast.visible}
+        type={toast.type}
+        title={toast.title}
+        message={toast.message}
+        onHide={hideToast}
+      />
     </SafeAreaView>
   );
 };

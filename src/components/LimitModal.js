@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useAuth } from '../context/AuthContext';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import RevMascot from './RevMascot';
@@ -24,6 +25,7 @@ const LimitModal = ({
   const { user } = useAuth();
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
 
   const planInfo = useMemo(() => {
     const subscription = user?.subscription_plan || 'free';
@@ -54,6 +56,7 @@ const LimitModal = ({
             {
               backgroundColor: isDark ? '#141419' : '#FFFFFF',
               borderTopColor: theme.border,
+              paddingBottom: safeBottomPadding,
             },
           ]}
         >

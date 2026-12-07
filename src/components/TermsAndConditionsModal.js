@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -20,6 +21,7 @@ const TermsAndConditionsModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
 
   const sheetBg = isDark ? '#141419' : '#FFFFFF';
   const surfaceBg = isDark ? '#1E1E25' : '#F3F4F6';
@@ -43,7 +45,11 @@ const TermsAndConditionsModal = ({
         <View
           style={[
             styles.modalContainer,
-            { backgroundColor: sheetBg, borderTopColor: theme.border },
+            {
+              backgroundColor: sheetBg,
+              borderTopColor: theme.border,
+              paddingBottom: safeBottomPadding,
+            },
           ]}
         >
           <View

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useLanguage } from '../context/LanguageContext';
+import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import RevMascot from './RevMascot';
@@ -25,6 +26,7 @@ const AILimitModal = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
+  const safeBottomPadding = useSafeBottomPadding(16, 12);
   const { t } = useLanguage();
   const slideY = useRef(new Animated.Value(WINDOW_HEIGHT)).current;
 
@@ -73,6 +75,7 @@ const AILimitModal = ({
             {
               backgroundColor: isDark ? '#141419' : '#FFFFFF',
               borderTopColor: theme.border,
+              paddingBottom: safeBottomPadding,
               transform: [{ translateY: slideY }],
             },
           ]}
