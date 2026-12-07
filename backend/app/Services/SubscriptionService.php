@@ -64,6 +64,17 @@ class SubscriptionService
         $payment = DB::transaction(function () use ($user, $normalizedPlan, $normalizedCycle, $normalizedMethod, $amount, $referenceNumber) {
             $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
 
+            // Yearly active subscribers cannot downgrade to Monthly — they must cancel their Yearly plan first
+            $isActiveYearly = $lockedUser->subscription_plan === User::SUBSCRIPTION_PREMIUM
+                && $lockedUser->subscription_cycle === User::SUBSCRIPTION_CYCLE_YEARLY
+                && ($lockedUser->subscription_expires_at === null || $lockedUser->subscription_expires_at->isFuture());
+
+            if ($isActiveYearly && $normalizedCycle === User::SUBSCRIPTION_CYCLE_MONTHLY) {
+                throw ValidationException::withMessages([
+                    'billing_cycle' => ['Active Yearly subscriptions cannot be switched to Monthly. Please cancel your Yearly subscription first.'],
+                ]);
+            }
+
             // Restriction Check 1: User cannot submit payment if a previous payment is pending verification
             $pendingPayment = Payment::where('user_id', $lockedUser->id)
                 ->where('status', Payment::STATUS_PENDING)

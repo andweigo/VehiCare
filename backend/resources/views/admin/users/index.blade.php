@@ -77,7 +77,11 @@
                                             {{ $user->is_active ? 'Suspend' : 'Activate' }}
                                         </button>
                                     </form>
-                                    <form action="{{ route('admin.users.destroy', $user->id) }}" method="POST" class="inline" data-confirm="Delete user {{ $user->name }}? This cannot be undone." onsubmit="return confirm(this.dataset.confirm);">
+                                    <form action="{{ route('admin.users.destroy', $user->id) }}" method="POST" class="inline"
+                                          data-confirm="Delete user {{ $user->name }}? This cannot be undone."
+                                          data-confirm-title="Delete user"
+                                          data-confirm-label="Delete"
+                                          data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">Delete</button>

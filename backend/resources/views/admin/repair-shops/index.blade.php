@@ -72,7 +72,11 @@
                                             {{ $shop->is_active ? 'Deactivate' : 'Activate' }}
                                         </button>
                                     </form>
-                                    <form action="{{ route('admin.repair-shops.destroy', $shop->id) }}" method="POST" class="inline" onsubmit="return confirm('Delete this repair shop?');">
+                                    <form action="{{ route('admin.repair-shops.destroy', $shop->id) }}" method="POST" class="inline"
+                                          data-confirm="Delete this repair shop?"
+                                          data-confirm-title="Delete repair shop"
+                                          data-confirm-label="Delete"
+                                          data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">Delete</button>

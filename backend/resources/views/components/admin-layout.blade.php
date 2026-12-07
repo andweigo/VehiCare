@@ -406,6 +406,25 @@
         </div>
     </div>
 
+    <!-- Global Custom Admin Confirmation Modal -->
+    <div id="vcConfirmModal" role="dialog" aria-modal="true" aria-labelledby="vcConfirmTitle"
+         class="fixed inset-0 z-[70] hidden bg-black/55 backdrop-blur-xs items-center justify-center p-4">
+        <div class="vc-surface w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--vc-border);">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span id="vcConfirmToneDot" class="h-2.5 w-2.5 rounded-full shrink-0" style="background-color: var(--vc-accent);"></span>
+                    <h3 id="vcConfirmTitle" class="text-sm font-semibold truncate" style="color: var(--vc-ink);">Confirm action</h3>
+                </div>
+                <button id="vcConfirmClose" type="button" class="text-lg leading-none cursor-pointer px-1" style="color: var(--vc-ink-muted);" aria-label="Close">&times;</button>
+            </div>
+            <p id="vcConfirmMessage" class="text-xs leading-relaxed" style="color: var(--vc-ink-soft);"></p>
+            <div class="flex justify-end gap-2.5 pt-2">
+                <button id="vcConfirmCancel" type="button" class="vc-btn-ghost px-4 py-2 text-xs cursor-pointer">Cancel</button>
+                <button id="vcConfirmAccept" type="button" class="vc-btn-primary px-4 py-2 text-xs cursor-pointer">Confirm</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // VehiCare Theme Controller
         (() => {
@@ -516,6 +535,104 @@
             closeBtn?.addEventListener('click', closeDrawer);
             backdrop?.addEventListener('click', closeDrawer);
             window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+        })();
+
+        // Global Custom Confirmation Modal (replaces native browser confirm())
+        (() => {
+            const modal = document.getElementById('vcConfirmModal');
+            if (!modal) return;
+
+            const titleEl = document.getElementById('vcConfirmTitle');
+            const messageEl = document.getElementById('vcConfirmMessage');
+            const confirmBtn = document.getElementById('vcConfirmAccept');
+            const cancelBtn = document.getElementById('vcConfirmCancel');
+            const closeBtn = document.getElementById('vcConfirmClose');
+            const badgeDot = document.getElementById('vcConfirmToneDot');
+
+            let activeResolve = null;
+
+            const toneColors = {
+                danger: 'var(--vc-danger)',
+                success: 'var(--vc-success)',
+                warning: 'var(--vc-warning)',
+                primary: 'var(--vc-accent)',
+            };
+
+            const inferTone = (message, explicitTone) => {
+                if (explicitTone && toneColors[explicitTone]) return explicitTone;
+                const text = String(message || '').toLowerCase();
+                if (/\b(delete|remove|revoke|disable|suspend|archive|reject|decline)\b/.test(text)) return 'danger';
+                if (/\b(approve|grant|complete|activate|enable)\b/.test(text)) return 'success';
+                return 'primary';
+            };
+
+            const closeModal = (accepted) => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                window.vcConfirmOpen = false;
+                const resolve = activeResolve;
+                activeResolve = null;
+                if (resolve) resolve(accepted);
+            };
+
+            window.vcConfirm = ({
+                title = 'Confirm action',
+                message = 'Are you sure you want to continue?',
+                confirmLabel = 'Confirm',
+                cancelLabel = 'Cancel',
+                tone = null,
+            } = {}) => new Promise((resolve) => {
+                if (activeResolve) activeResolve(false);
+                activeResolve = resolve;
+                window.vcConfirmOpen = true;
+
+                const resolvedTone = inferTone(message, tone);
+                const accentColor = toneColors[resolvedTone] || toneColors.primary;
+
+                titleEl.textContent = title;
+                messageEl.textContent = message;
+                confirmBtn.textContent = confirmLabel;
+                cancelBtn.textContent = cancelLabel;
+                confirmBtn.style.backgroundColor = accentColor;
+                if (badgeDot) badgeDot.style.backgroundColor = accentColor;
+
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                confirmBtn.focus();
+            });
+
+            confirmBtn.addEventListener('click', () => closeModal(true));
+            cancelBtn.addEventListener('click', () => closeModal(false));
+            closeBtn.addEventListener('click', () => closeModal(false));
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal(false);
+            });
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && window.vcConfirmOpen) {
+                    closeModal(false);
+                }
+            });
+
+            // Intercept any <form data-confirm="..."> submission
+            document.addEventListener('submit', (e) => {
+                const form = e.target;
+                if (!(form instanceof HTMLFormElement)) return;
+                const message = form.dataset.confirm;
+                if (!message || form.dataset.vcConfirmed === '1') return;
+
+                e.preventDefault();
+                e.stopImmediatePropagation();
+
+                const title = form.dataset.confirmTitle || 'Confirm action';
+                const confirmLabel = form.dataset.confirmLabel || 'Confirm';
+                const tone = form.dataset.confirmTone || null;
+
+                window.vcConfirm({ title, message, confirmLabel, tone }).then((accepted) => {
+                    if (!accepted) return;
+                    form.dataset.vcConfirmed = '1';
+                    form.submit();
+                });
+            }, true);
         })();
     </script>
 </body>

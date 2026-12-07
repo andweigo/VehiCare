@@ -46,7 +46,11 @@
                 @endif
 
                 @unless($vehicle->archived_at)
-                    <form action="{{ route('admin.vehicles.destroy', $vehicle->id) }}" method="POST" onsubmit="return confirm('Archive this vehicle? Its maintenance and diagnostic history will be retained.');">
+                    <form action="{{ route('admin.vehicles.destroy', $vehicle->id) }}" method="POST"
+                          data-confirm="Archive this vehicle? Its maintenance and diagnostic history will be retained."
+                          data-confirm-title="Archive vehicle"
+                          data-confirm-label="Archive"
+                          data-confirm-tone="danger">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="rounded-xl bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500 hover:text-white px-3.5 py-2 text-xs font-heading font-semibold text-rose-400 transition">

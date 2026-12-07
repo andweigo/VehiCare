@@ -38,13 +38,23 @@
                                 </td>
                                 <td class="text-xs" style="color: var(--vc-ink-muted);">{{ optional($admin->created_at)->timezone(config('app.admin_timezone'))->format('M d, Y') ?? '—' }}</td>
                                 <td class="text-right whitespace-nowrap space-x-3">
-                                    <form action="{{ route('admin.admins.toggle', $admin->id) }}" method="POST" class="inline" onsubmit="{{ $admin->is_active ? "return confirm('Disable this administrator account?');" : '' }}">
+                                    <form action="{{ route('admin.admins.toggle', $admin->id) }}" method="POST" class="inline"
+                                          @if($admin->is_active)
+                                              data-confirm="Disable this administrator account?"
+                                              data-confirm-title="Disable administrator"
+                                              data-confirm-label="Disable"
+                                              data-confirm-tone="danger"
+                                          @endif>
                                         @csrf
                                         <button type="submit" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-ink);">
                                             {{ $admin->is_active ? 'Disable' : 'Enable' }}
                                         </button>
                                     </form>
-                                    <form action="{{ route('admin.admins.destroy', $admin->id) }}" method="POST" class="inline" data-confirm="Delete administrator {{ $admin->name }}?" onsubmit="return confirm(this.dataset.confirm);">
+                                    <form action="{{ route('admin.admins.destroy', $admin->id) }}" method="POST" class="inline"
+                                          data-confirm="Delete administrator {{ $admin->name }}?"
+                                          data-confirm-title="Delete administrator"
+                                          data-confirm-label="Delete"
+                                          data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--vc-danger);">

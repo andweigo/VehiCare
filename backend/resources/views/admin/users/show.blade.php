@@ -88,7 +88,11 @@
                 </div>
 
                 @if($user->subscription_plan !== App\Models\User::SUBSCRIPTION_PREMIUM)
-                    <form action="{{ route('admin.users.premium.grant', $user->id) }}" method="POST" class="w-full space-y-2 sm:max-w-sm">
+                    <form action="{{ route('admin.users.premium.grant', $user->id) }}" method="POST" class="w-full space-y-2 sm:max-w-sm"
+                          data-confirm="Grant Premium access with the selected duration?"
+                          data-confirm-title="Grant Premium access"
+                          data-confirm-label="Grant Premium"
+                          data-confirm-tone="success">
                         @csrf
                         <label class="block text-[11px] font-heading font-semibold text-[#A1A1AA] uppercase">Grant Premium access</label>
                         <select name="billing_cycle" required class="w-full rounded-xl border border-[#222222] bg-[#181818] px-3 py-2 text-xs text-white">
@@ -96,12 +100,16 @@
                             <option value="yearly">One year</option>
                         </select>
                         <textarea name="reason" rows="2" required minlength="3" maxlength="2000" placeholder="Required reason for the grant" class="w-full rounded-xl border border-[#222222] bg-[#181818] p-3 text-xs text-white"></textarea>
-                        <button type="submit" class="rounded-xl bg-[#F63B05] px-4 py-2 text-xs font-heading font-semibold text-white" onclick="return confirm('Grant Premium access with the selected duration?');">
+                        <button type="submit" class="rounded-xl bg-[#F63B05] px-4 py-2 text-xs font-heading font-semibold text-white cursor-pointer">
                             Grant Premium
                         </button>
                     </form>
                 @elseif(in_array($user->subscription_source, ['manual', 'payment'], true))
-                    <form action="{{ route('admin.users.premium.revoke', $user->id) }}" method="POST" class="w-full space-y-2 sm:max-w-sm" onsubmit="return confirm('Revoke Premium access? Existing vehicles and records will be preserved. This does not issue a refund.');">
+                    <form action="{{ route('admin.users.premium.revoke', $user->id) }}" method="POST" class="w-full space-y-2 sm:max-w-sm"
+                          data-confirm="Revoke Premium access? Existing vehicles and records will be preserved. This does not issue a refund."
+                          data-confirm-title="Revoke Premium access"
+                          data-confirm-label="Revoke access"
+                          data-confirm-tone="danger">
                         @csrf
                         <label class="block text-[11px] font-heading font-semibold text-[#A1A1AA] uppercase">Reason for revocation</label>
                         <textarea name="reason" rows="2" required minlength="3" maxlength="2000" placeholder="Required reason for revocation" class="w-full rounded-xl border border-[#222222] bg-[#181818] p-3 text-xs text-white"></textarea>

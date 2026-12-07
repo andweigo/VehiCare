@@ -438,11 +438,26 @@ const ManagePlanScreen = ({ navigation }) => {
   };
 
   const handleChangeBilling = () => {
+    if (subscriptionCycle === 'yearly') {
+      return;
+    }
+
     if (restrictionState === 'pending_verification') {
       showModal({
         title: 'Payment Pending Verification',
         message:
           'Your previous payment is currently awaiting review by VehiCare admin. Please wait for verification.',
+        type: 'warning',
+        primaryLabel: 'Got it',
+      });
+      return;
+    }
+
+    if (restrictionState === 'cancellation_requested') {
+      showModal({
+        title: 'Cancellation Pending',
+        message:
+          'Your cancellation request is currently awaiting admin review. Please wait until it is resolved.',
         type: 'warning',
         primaryLabel: 'Got it',
       });
@@ -460,8 +475,7 @@ const ManagePlanScreen = ({ navigation }) => {
       return;
     }
 
-    const targetCycle = subscriptionCycle === 'monthly' ? 'yearly' : 'monthly';
-    setSelectedCycle(targetCycle);
+    setSelectedCycle('yearly');
     setShowConfirmModal(true);
   };
 
@@ -880,33 +894,56 @@ const ManagePlanScreen = ({ navigation }) => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={
-                  isSubmitting ||
-                  restrictionState === 'pending_verification' ||
-                  restrictionState === 'refund_processing'
-                }
-                onPress={handleChangeBilling}
-                style={[
-                  styles.switchCyclePill,
-                  (isSubmitting ||
+              {subscriptionCycle === 'monthly' ? (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  disabled={
+                    isSubmitting ||
                     restrictionState === 'pending_verification' ||
-                    restrictionState === 'refund_processing') && { opacity: 0.55 },
-                ]}
-              >
-                <Text style={styles.switchCycleText}>
-                  {isSubmitting
-                    ? 'Processing…'
-                    : restrictionState === 'pending_verification'
-                    ? 'Verification Pending'
-                    : restrictionState === 'refund_processing'
-                    ? 'Refund in Progress'
-                    : subscriptionCycle === 'monthly'
-                    ? 'Switch to Yearly — ₱1,490/yr'
-                    : 'Switch to Monthly — ₱149/mo'}
+                    restrictionState === 'cancellation_requested' ||
+                    restrictionState === 'refund_processing'
+                  }
+                  onPress={handleChangeBilling}
+                  style={[
+                    styles.switchCyclePill,
+                    (isSubmitting ||
+                      restrictionState === 'pending_verification' ||
+                      restrictionState === 'cancellation_requested' ||
+                      restrictionState === 'refund_processing') && { opacity: 0.55 },
+                  ]}
+                >
+                  <Text style={styles.switchCycleText}>
+                    {isSubmitting
+                      ? 'Processing…'
+                      : restrictionState === 'cancellation_requested'
+                      ? 'Cancellation Pending'
+                      : restrictionState === 'pending_verification'
+                      ? 'Verification Pending'
+                      : restrictionState === 'refund_processing'
+                      ? 'Refund in Progress'
+                      : 'Switch to Yearly — ₱1,490/yr'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+
+              {paidPayment && paidPayment.cancellation_status === 'requested' ? (
+                <Text style={[styles.manageSub, { color: '#F59E0B' }]}>
+                  Cancellation requested — waiting for admin to review your refund.
                 </Text>
-              </TouchableOpacity>
+              ) : !paidPayment?.cancellation_status ? (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => openCancelRequest('subscription', paidPayment)}
+                  style={[
+                    styles.cancelSubBtn,
+                    { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : 'rgba(239, 68, 68, 0.06)' },
+                  ]}
+                >
+                  <Icon name="cancel" size={16} color="#EF4444" />
+                  <Text style={styles.cancelSubText}>Cancel subscription</Text>
+                </TouchableOpacity>
+              ) : null}
+
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() =>
@@ -936,24 +973,6 @@ const ManagePlanScreen = ({ navigation }) => {
                   Print Thermal Receipt
                 </Text>
               </TouchableOpacity>
-
-              {paidPayment && paidPayment.cancellation_status === 'requested' ? (
-                <Text style={[styles.manageSub, { color: '#F59E0B', marginTop: 10 }]}>
-                  Cancellation requested — waiting for admin to review your refund.
-                </Text>
-              ) : !paidPayment?.cancellation_status ? (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => openCancelRequest('subscription', paidPayment)}
-                  style={[
-                    styles.cancelActionBtn,
-                    { backgroundColor: theme.subtleFill, borderColor: theme.border },
-                  ]}
-                >
-                  <Icon name="cancel" size={16} color="#EF4444" />
-                  <Text style={styles.cancelActionText}>Cancel subscription</Text>
-                </TouchableOpacity>
-              ) : null}
             </View>
           )}
         </View>
@@ -1349,12 +1368,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   cancelSubBtn: {
-    marginTop: 10,
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 13,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(239, 68, 68, 0.45)',

@@ -132,7 +132,9 @@
                                         @if($payment->cancellation_status === 'requested')
                                             <form action="{{ route('admin.payments.cancellation.approve', $payment->id) }}" method="POST"
                                                   data-confirm="Approve cancellation of {{ $payment->reference_number }}? Premium access ends and a refund of ₱{{ number_format((float) $payment->amount, 2) }} starts processing."
-                                                  onsubmit="return confirm(this.dataset.confirm);">
+                                                  data-confirm-title="Approve cancellation & refund"
+                                                  data-confirm-label="Approve refund"
+                                                  data-confirm-tone="success">
                                                 @csrf
                                                 <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-success);">
                                                     Approve refund
@@ -150,7 +152,9 @@
                                         @elseif($payment->status === 'pending')
                                             <form action="{{ route('admin.payments.approve', $payment->id) }}" method="POST"
                                                   data-confirm="Approve payment {{ $payment->reference_number }} and activate Premium for {{ $payment->user?->name ?? 'this user' }}?"
-                                                  onsubmit="return confirm(this.dataset.confirm);">
+                                                  data-confirm-title="Approve payment"
+                                                  data-confirm-label="Approve"
+                                                  data-confirm-tone="success">
                                                 @csrf
                                                 <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-success);">
                                                     Approve
@@ -168,7 +172,9 @@
                                         @elseif($payment->status === 'rejected' && $payment->refund_status === 'processing')
                                             <form action="{{ route('admin.payments.complete-refund', $payment->id) }}" method="POST"
                                                   data-confirm="Complete simulated refund of ₱{{ number_format((float) $payment->amount, 2) }} for {{ $payment->reference_number }}?"
-                                                  onsubmit="return confirm(this.dataset.confirm);">
+                                                  data-confirm-title="Complete refund"
+                                                  data-confirm-label="Complete refund"
+                                                  data-confirm-tone="primary">
                                                 @csrf
                                                 <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-accent-ink);">
                                                     Complete refund
@@ -272,7 +278,7 @@
         }
 
         async function fetchLiveAdminData() {
-            if (isModalOpen) return;
+            if (isModalOpen || window.vcConfirmOpen) return;
 
             try {
                 const params = new URLSearchParams(window.location.search);
@@ -354,7 +360,7 @@
                 const safeId = Number(p.id) || 0;
                 if (p.cancellation_status === 'requested') {
                     actionsHtml = `
-                        <form action="/admin/payments/${safeId}/cancellation/approve" method="POST" data-confirm="Approve cancellation of ${ref}? Premium access ends and a refund of ₱${amount} starts processing." onsubmit="return confirm(this.dataset.confirm);">
+                        <form action="/admin/payments/${safeId}/cancellation/approve" method="POST" data-confirm="Approve cancellation of ${ref}? Premium access ends and a refund of ₱${amount} starts processing." data-confirm-title="Approve cancellation & refund" data-confirm-label="Approve refund" data-confirm-tone="success">
                             <input type="hidden" name="_token" value="${csrfToken}">
                             <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-success);">Approve refund</button>
                         </form>
@@ -366,7 +372,7 @@
                     `;
                 } else if (p.status === 'pending') {
                     actionsHtml = `
-                        <form action="/admin/payments/${safeId}/approve" method="POST" data-confirm="Approve payment ${ref} and activate Premium for ${userName}?" onsubmit="return confirm(this.dataset.confirm);">
+                        <form action="/admin/payments/${safeId}/approve" method="POST" data-confirm="Approve payment ${ref} and activate Premium for ${userName}?" data-confirm-title="Approve payment" data-confirm-label="Approve" data-confirm-tone="success">
                             <input type="hidden" name="_token" value="${csrfToken}">
                             <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-success);">Approve</button>
                         </form>
@@ -374,7 +380,7 @@
                     `;
                 } else if (p.status === 'rejected' && p.refund_status === 'processing') {
                     actionsHtml = `
-                        <form action="/admin/payments/${safeId}/complete-refund" method="POST" data-confirm="Complete simulated refund of ₱${amount} for ${ref}?" onsubmit="return confirm(this.dataset.confirm);">
+                        <form action="/admin/payments/${safeId}/complete-refund" method="POST" data-confirm="Complete simulated refund of ₱${amount} for ${ref}?" data-confirm-title="Complete refund" data-confirm-label="Complete refund" data-confirm-tone="primary">
                             <input type="hidden" name="_token" value="${csrfToken}">
                             <button type="submit" class="text-xs font-semibold hover:underline cursor-pointer" style="color: var(--vc-accent-ink);">Complete refund</button>
                         </form>
