@@ -316,5 +316,56 @@ describe('CustomModal and ManagePlanScreen Display Tests', () => {
         node => node.props.children === 'CANCEL SUBSCRIPTION',
       )).toBe(true);
     });
+
+    it('displays APPROVED instead of NOT_APPLICABLE in payment history when refund_status is not_applicable', async () => {
+      const { getPaymentHistory } = require('../src/api/subscriptionApi');
+      getPaymentHistory.mockResolvedValueOnce({
+        status: 'success',
+        payments: [
+          {
+            id: 91,
+            status: 'approved',
+            refund_status: 'not_applicable',
+            reference_number: 'VC-APPROVED-91',
+            amount: 149,
+            billing_cycle: 'monthly',
+            payment_method: 'gcash',
+          },
+          {
+            id: 92,
+            status: 'rejected',
+            refund_status: 'processing',
+            reference_number: 'VC-REFUND-92',
+            amount: 149,
+            billing_cycle: 'monthly',
+            payment_method: 'gcash',
+          },
+          {
+            id: 93,
+            status: 'rejected',
+            refund_status: 'refunded',
+            reference_number: 'VC-REFUNDED-93',
+            amount: 149,
+            billing_cycle: 'monthly',
+            payment_method: 'gcash',
+          },
+        ],
+      });
+
+      let tree;
+      await act(async () => {
+        tree = renderer.create(<ManagePlanScreen navigation={{ navigate: jest.fn() }} />);
+      });
+
+      const allTexts = tree.root.findAllByType(Text).map(t =>
+        Array.isArray(t.props.children) ? t.props.children.join('') : String(t.props.children || ''),
+      );
+
+      expect(allTexts).toContain('APPROVED');
+      expect(allTexts).toContain('REFUND PROCESSING');
+      expect(allTexts).toContain('REFUNDED');
+      expect(allTexts).not.toContain('NOT_APPLICABLE');
+      expect(allTexts).not.toContain('NOT APPLICABLE');
+    });
   });
 });

@@ -294,6 +294,16 @@ export const ChatProvider = ({ children }) => {
       const targetKey = getVehicleKey(targetId);
       prevVehicleKeyRef.current = targetKey;
 
+      // Preserve a session that was explicitly reopened from History while startup hydration was running
+      if (reopenedSessionIdRef.current && sessionsMapRef.current[reopenedSessionIdRef.current]) {
+        const reopened = sessionsMapRef.current[reopenedSessionIdRef.current];
+        const mergedMap = { ...existingMap, [reopened.id]: reopened };
+        setSessionsMap(mergedMap);
+        sessionsMapRef.current = mergedMap;
+        setCurrentSessionId(reopened.id);
+        return reopened;
+      }
+
       // Only reuse sessions already in memory; persisted active sessions are history on cold start.
       const existingActive = freshStart ? null : Object.values(existingMap).find(
         s => s && s.status === 'active' && getVehicleKey(s.vehicleId) === targetKey
@@ -938,9 +948,14 @@ export const ChatProvider = ({ children }) => {
     return await vehicleApi.getChatSessions();
   }, [isAuthenticated]);
 
-  const fetchChatSession = useCallback(async (sessionId) => {
-    if (!sessionId) return null;
-    const cleanId = String(sessionId).replace(/^(chat:|diag-remote:|diagnosis:)/, '');
+  const fetchChatSession = useCallback(async (sessionId, fallbackSession = null) => {
+    const rawTargetId =
+      sessionId ||
+      fallbackSession?.session_id ||
+      fallbackSession?.raw_id ||
+      fallbackSession?.id;
+    if (!rawTargetId) return null;
+    const cleanId = String(rawTargetId).replace(/^(chat:|diag-remote:|diagnosis:)/, '');
     const ownerUserId = userId;
     const ownerEpoch = identityEpochRef.current.epoch;
 
@@ -951,7 +966,37 @@ export const ChatProvider = ({ children }) => {
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     };
 
-    // Check local in-memory map first (and AsyncStorage backup if not in memory yet)
+    const normalizeMessagesList = (rawMessages = [], idPrefix = cleanId) =>
+      rawMessages.map((m, idx) => {
+        const rawRole = String(m?.role || m?.sender || 'user').toLowerCase();
+        const role = rawRole === 'ai' ? 'assistant' : rawRole;
+        const meta = m?.metadata && typeof m.metadata === 'object' ? m.metadata : {};
+        const content = m?.text || m?.message || m?.content || '';
+        return {
+          ...m,
+          id: String(m?.id || `${idPrefix}-msg-${idx}`),
+          sender: role,
+          role,
+          message: content,
+          text: content,
+          diagnosisData: m?.diagnosisData || meta.diagnosisData || meta.diagnosis_data || null,
+          suggestedActions: m?.suggestedActions || meta.suggestedActions || meta.suggested_actions || [],
+          imageUri: m?.imageUri || meta.imageUri || m?.image_url || null,
+          createdAt: m?.createdAt || m?.created_at || null,
+          time: m?.time || formatTimeLabel(m?.createdAt || m?.created_at),
+        };
+      });
+
+    const activateSession = (formatted) => {
+      const updatedMap = { ...sessionsMapRef.current, [formatted.id]: formatted };
+      setSessionsMap(updatedMap);
+      sessionsMapRef.current = updatedMap;
+      reopenedSessionIdRef.current = formatted.id;
+      setCurrentSessionId(formatted.id);
+      return formatted;
+    };
+
+    // 1. Check local in-memory map and AsyncStorage backup
     let currentMap = { ...sessionsMapRef.current };
     let localMatch =
       currentMap[cleanId] ||
@@ -977,41 +1022,69 @@ export const ChatProvider = ({ children }) => {
       }
     }
 
-    if (
+    const fallbackMessages = Array.isArray(fallbackSession?.messages)
+      ? fallbackSession.messages
+      : [];
+    const localMessages =
       localMatch &&
       Array.isArray(localMatch.messages) &&
-      localMatch.messages.length > 0 &&
       (localMatch.userId == null || String(localMatch.userId) === String(ownerUserId ?? ''))
-    ) {
-      const hydratedLocal = {
-        ...localMatch,
-        userId: localMatch.userId ?? ownerUserId,
-        messages: localMatch.messages.map((m, idx) => ({
-          ...m,
-          id: m.id || `hist-msg-${cleanId}-${idx}`,
-          sender: m.sender || m.role || 'user',
-          role: m.role || m.sender || 'user',
-          message: m.message || m.text || '',
-          text: m.text || m.message || '',
-          time: m.time || formatTimeLabel(m.createdAt || m.created_at),
-        })),
+        ? localMatch.messages
+        : [];
+
+    // 2. If local storage or the passed HistoryScreen item already has the messages,
+    // activate immediately (preferring whichever copy has more messages)
+    if (localMessages.length > 0 || fallbackMessages.length > 0) {
+      const useFallback = fallbackMessages.length > localMessages.length;
+      const source = useFallback ? fallbackSession : localMatch;
+      const sourceMessages = useFallback ? fallbackMessages : localMessages;
+      const resolvedId = String(
+        source?.session_id || source?.raw_id || source?.id || cleanId,
+      ).replace(/^(chat:|diag-remote:|diagnosis:)/, '');
+
+      const hydrated = {
+        ...(localMatch || {}),
+        id: resolvedId,
+        serverId: source?.serverId || source?.session_id || resolvedId,
+        userId: ownerUserId,
+        vehicleId:
+          source?.vehicleId ??
+          source?.vehicle_id ??
+          source?.vehicle?.id ??
+          localMatch?.vehicleId ??
+          null,
+        vehicleName:
+          source?.vehicleName || source?.vehicle?.name || localMatch?.vehicleName || null,
+        title: source?.title || localMatch?.title || 'Revy Consultation',
+        type: source?.type || localMatch?.type || 'general',
+        status: source?.status || localMatch?.status || 'completed',
+        createdAt: source?.createdAt || source?.created_at || localMatch?.createdAt || null,
+        updatedAt: source?.updatedAt || source?.updated_at || localMatch?.updatedAt || null,
+        messages: normalizeMessagesList(sourceMessages, `hist-${resolvedId}`),
       };
-      const updatedMap = { ...sessionsMapRef.current, [hydratedLocal.id]: hydratedLocal };
-      setSessionsMap(updatedMap);
-      sessionsMapRef.current = updatedMap;
-      reopenedSessionIdRef.current = hydratedLocal.id;
-      setCurrentSessionId(hydratedLocal.id);
-      return hydratedLocal;
+
+      return activateSession(hydrated);
     }
 
-    // Otherwise fetch full conversation from Laravel
+    // 3. Otherwise fetch full conversation from Laravel
     if (isAuthenticated) {
       try {
-        const serverSession = await vehicleApi.getChatSessionById(cleanId);
+        let serverSession = await vehicleApi.getChatSessionById(cleanId);
+
+        // Fallback to /chat-sessions index if single-session lookup returned 404/null
+        if (!serverSession || !serverSession.id) {
+          const allServerSessions = await vehicleApi.getChatSessions();
+          if (Array.isArray(allServerSessions)) {
+            serverSession =
+              allServerSessions.find(s => s && String(s.id) === cleanId) || null;
+          }
+        }
+
         if (
           identityEpochRef.current.epoch !== ownerEpoch ||
           String(identityEpochRef.current.userId ?? '') !== String(ownerUserId ?? '')
         ) return null;
+
         if (serverSession && serverSession.id) {
           const rawMessages = Array.isArray(serverSession.messages) ? serverSession.messages : [];
           const formattedSession = {
@@ -1025,30 +1098,10 @@ export const ChatProvider = ({ children }) => {
             status: serverSession.status || 'completed',
             createdAt: serverSession.created_at,
             updatedAt: serverSession.updated_at,
-            messages: rawMessages.map((m, idx) => {
-              const role = (m.role || m.sender || 'user') === 'ai' ? 'assistant' : (m.role || m.sender || 'user');
-              const meta = m.metadata && typeof m.metadata === 'object' ? m.metadata : {};
-              return {
-                id: String(m.id || `srv-msg-${serverSession.id}-${idx}`),
-                sender: role,
-                role,
-                message: m.text || m.message || m.content || '',
-                text: m.text || m.message || m.content || '',
-                diagnosisData: m.diagnosisData || meta.diagnosisData || meta.diagnosis_data || null,
-                suggestedActions: m.suggestedActions || meta.suggestedActions || meta.suggested_actions || [],
-                imageUri: m.imageUri || meta.imageUri || m.image_url || null,
-                createdAt: m.created_at,
-                time: m.time || formatTimeLabel(m.created_at),
-              };
-            }),
+            messages: normalizeMessagesList(rawMessages, `srv-${serverSession.id}`),
           };
 
-          const updatedMap = { ...sessionsMapRef.current, [formattedSession.id]: formattedSession };
-          setSessionsMap(updatedMap);
-          sessionsMapRef.current = updatedMap;
-          reopenedSessionIdRef.current = formattedSession.id;
-          setCurrentSessionId(formattedSession.id);
-          return formattedSession;
+          return activateSession(formattedSession);
         }
       } catch (err) {
         console.warn('[ChatContext] Failed to fetch session by ID:', err?.message);

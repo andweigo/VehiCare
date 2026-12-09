@@ -467,6 +467,7 @@ const HistoryScreen = ({ navigation, route }) => {
                   vehicleId: act.vehicleId,
                   createdAt: act.createdAt,
                   updatedAt: act.createdAt,
+                  session_id: act.metadata?.sessionId || act.sessionId || null,
                   metadata: act.metadata,
                 }),
               );
@@ -804,7 +805,9 @@ const HistoryScreen = ({ navigation, route }) => {
           const normType = normalizeItemType(item.type);
           if (normType === 'chat') {
             navigation.navigate('AskVehiCare', {
-              historyId: item.session_id || item.id,
+              historyId: item.session_id || item.raw_id || item.id,
+              historySession: item,
+              reopenNonce: Date.now(),
             });
             return;
           }
@@ -1428,7 +1431,9 @@ const HistoryScreen = ({ navigation, route }) => {
                           const item = selectedItem;
                           setSelectedItem(null);
                           navigation.navigate('AskVehiCare', {
-                            historyId: item.session_id || item.id,
+                            historyId: item.session_id || item.raw_id || item.id,
+                            historySession: item,
+                            reopenNonce: Date.now(),
                           });
                         }}
                       >

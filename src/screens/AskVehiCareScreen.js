@@ -828,8 +828,13 @@ export default function AskVehiCareScreen({
     return Array.isArray(selectedQuestion.options) ? selectedQuestion.options : [];
   }, [selectedQuestion, answeredQuestionIds, isSending]);
 
+  const historyId = route?.params?.historyId || route?.params?.sessionId;
+  const historySessionParam = route?.params?.historySession || null;
+  const reopenNonceParam = route?.params?.reopenNonce || null;
+  const initialPromptParam = route?.params?.initialPrompt;
+
   useEffect(() => {
-    if (isChatLoading || isSending || isSendingLocally) return;
+    if (isChatLoading || isSending || isSendingLocally || historyId) return;
     const freshWelcome = getDynamicWelcomeText();
     if (chatMessages.length === 0) {
       addMessage({
@@ -854,7 +859,7 @@ export default function AskVehiCareScreen({
         message: freshWelcome,
       });
     }
-  }, [isChatLoading, isSending, isSendingLocally, chatMessages, getDynamicWelcomeText, addMessage, updateMessage]);
+  }, [isChatLoading, isSending, isSendingLocally, historyId, chatMessages, getDynamicWelcomeText, addMessage, updateMessage]);
 
   const confirmNewChat = useCallback(() => {
     setShowNewChatConfirmModal(false);
@@ -898,9 +903,6 @@ export default function AskVehiCareScreen({
     setShowNewChatConfirmModal(true);
   }, []);
 
-  const historyId = route?.params?.historyId || route?.params?.sessionId;
-  const initialPromptParam = route?.params?.initialPrompt;
-
   useEffect(() => {
     if (initialPromptParam && typeof initialPromptParam === 'string' && initialPromptParam.trim()) {
       setMessage(initialPromptParam.trim());
@@ -909,13 +911,25 @@ export default function AskVehiCareScreen({
   }, [initialPromptParam, navigation, setMessage]);
 
   useEffect(() => {
-    if (historyId) {
+    if (historyId || historySessionParam) {
       let active = true;
       const loadReopenedSession = async () => {
-        const cleanId = String(historyId).replace(/^(chat:|diag-remote:|diagnosis:)/, '');
-        const session = await fetchChatSession(cleanId);
+        const rawId =
+          historyId ||
+          historySessionParam?.session_id ||
+          historySessionParam?.raw_id ||
+          historySessionParam?.id;
+        const cleanId = rawId
+          ? String(rawId).replace(/^(chat:|diag-remote:|diagnosis:)/, '')
+          : null;
+        const session = await fetchChatSession(cleanId, historySessionParam);
         if (!active) return;
-        navigation.setParams?.({ historyId: undefined, sessionId: undefined });
+        navigation.setParams?.({
+          historyId: undefined,
+          sessionId: undefined,
+          historySession: undefined,
+          reopenNonce: undefined,
+        });
         if (session) {
           setTimeout(() => {
             scrollToBottom();
@@ -928,7 +942,7 @@ export default function AskVehiCareScreen({
       };
     }
     return undefined;
-  }, [historyId, fetchChatSession, navigation]);
+  }, [historyId, historySessionParam, reopenNonceParam, fetchChatSession, navigation]);
 
   useEffect(() => {
     loadUsageStats();

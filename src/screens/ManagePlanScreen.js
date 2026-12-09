@@ -989,12 +989,43 @@ const ManagePlanScreen = ({ navigation }) => {
 
             <View style={[styles.hairlineList, { borderTopColor: theme.border }]}>
               {paymentHistory.map(item => {
-                const statusColor =
-                  item.status === 'approved'
-                    ? STUDIO_LIME
-                    : item.status === 'rejected'
+                const normalizedRefundStatus = String(item.refund_status || '')
+                  .toLowerCase()
+                  .trim();
+                const normalizedCancellationStatus = String(
+                  item.cancellation_status || '',
+                )
+                  .toLowerCase()
+                  .trim();
+                const normalizedBaseStatus = String(item.status || 'pending')
+                  .toLowerCase()
+                  .trim();
+
+                let statusLabel = normalizedBaseStatus
+                  .replace(/_/g, ' ')
+                  .toUpperCase();
+                let statusColor =
+                  normalizedBaseStatus === 'approved'
+                    ? isDark
+                      ? STUDIO_LIME
+                      : '#16A34A'
+                    : normalizedBaseStatus === 'rejected' ||
+                      normalizedBaseStatus === 'cancelled' ||
+                      normalizedBaseStatus === 'canceled'
                     ? '#EF4444'
                     : '#F59E0B';
+
+                if (normalizedRefundStatus === 'processing') {
+                  statusLabel = 'REFUND PROCESSING';
+                  statusColor = '#F59E0B';
+                } else if (normalizedRefundStatus === 'refunded') {
+                  statusLabel = 'REFUNDED';
+                  statusColor = '#38BDF8';
+                } else if (normalizedCancellationStatus === 'requested') {
+                  statusLabel = 'CANCELLATION REQUESTED';
+                  statusColor = '#F59E0B';
+                }
+
                 return (
                   <TouchableOpacity
                     key={item.id}
@@ -1025,7 +1056,7 @@ const ManagePlanScreen = ({ navigation }) => {
                       </Text>
                       <View style={styles.receiptLinkRow}>
                         <Text style={[styles.historyStatus, { color: statusColor }]}>
-                          {(item.refund_status || item.status || '').toUpperCase()}
+                          {statusLabel}
                         </Text>
                         <Icon name="receipt-long" size={14} color={BRAND} />
                       </View>

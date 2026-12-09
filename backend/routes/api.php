@@ -137,9 +137,9 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api-global'])->group(func
     Route::get('/history', [HistoryController::class, 'index']);
     Route::get('/history/{type}/{id}', [HistoryController::class, 'show']);
     Route::get('/chat-sessions', [ChatSessionController::class, 'index']);
-    Route::get('/chat-sessions/{id}', [ChatSessionController::class, 'show'])->whereNumber('id');
+    Route::get('/chat-sessions/{id}', [ChatSessionController::class, 'show'])->where('id', '[A-Za-z0-9_-]+');
     Route::post('/chat-sessions', [ChatSessionController::class, 'store'])->middleware('throttle:api-write');
-    Route::post('/chat-sessions/{id}/complete', [ChatSessionController::class, 'complete'])->whereNumber('id')->middleware('throttle:api-write');
+    Route::post('/chat-sessions/{id}/complete', [ChatSessionController::class, 'complete'])->where('id', '[A-Za-z0-9_-]+')->middleware('throttle:api-write');
 
     // Maintenance & Repairs
     Route::get('/maintenance', [MaintenanceController::class, 'index']);

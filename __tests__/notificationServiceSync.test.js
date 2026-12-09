@@ -1,4 +1,12 @@
-import { getUnreadCount, markAsRead, markAllAsRead, resetNotificationSyncState } from '../src/services/notificationService';
+import { DeviceEventEmitter } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  getUnreadCount,
+  markAsRead,
+  markAllAsRead,
+  NEW_IN_APP_NOTIFICATION_EVENT,
+  resetNotificationSyncState,
+} from '../src/services/notificationService';
 import apiClient from '../src/api/apiClient';
 import { getToken } from '../src/services/storageService';
 import { setDeviceBadgeCount, resetBadgeCache } from '../src/services/deviceBadgeService';
@@ -114,5 +122,38 @@ describe('notificationService synchronization & anti-looping', () => {
     const count2 = await getUnreadCount();
     expect(count2).toBe(0);
     expect(setDeviceBadgeCount).toHaveBeenCalledTimes(1); // No redundant call
+  });
+
+  it('does not re-emit in-app toast across app restarts for previously alerted notification IDs', async () => {
+    const listener = jest.fn();
+    const sub = DeviceEventEmitter.addListener(NEW_IN_APP_NOTIFICATION_EVENT, listener);
+
+    const getItemSpy = jest.spyOn(AsyncStorage, 'getItem').mockResolvedValueOnce(
+      JSON.stringify(['notif_already_seen_42']),
+    );
+
+    apiClient.get.mockResolvedValueOnce({
+      data: {
+        data: {
+          unread_count: 1,
+          latest_unread: {
+            id: 'notif_already_seen_42',
+            type: 'announcement',
+            title: 'Old Unread Alert',
+            message: 'Already alerted earlier',
+          },
+        },
+      },
+    });
+
+    await getUnreadCount();
+    // Flush async emitInAppNotificationIfNew promise
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(listener).not.toHaveBeenCalled();
+
+    sub.remove();
+    getItemSpy.mockRestore();
   });
 });

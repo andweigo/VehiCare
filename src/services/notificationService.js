@@ -8,13 +8,51 @@ export const NOTIFICATION_READ_STATE_CHANGED = 'notificationReadStateChanged';
 export const NEW_IN_APP_NOTIFICATION_EVENT = 'vehicareNewInAppNotification';
 
 const PREFS_STORAGE_KEY = '@vehicare_notification_preferences';
+const ALERTED_TOAST_IDS_STORAGE_KEY = '@vehicare_alerted_toast_ids';
+const MAX_PERSISTED_TOAST_IDS = 100;
 
 let lastSynchronizedCount = null;
 let lastLatestUnread = null;
 let alertedToastIds = new Set();
+let alertedToastIdsHydrated = false;
+let alertedToastIdsPromise = null;
 let cachedPreferences = null;
 
-// Eagerly restore cached preferences on module initialization
+const hydrateAlertedToastIds = async () => {
+  if (alertedToastIdsHydrated) return alertedToastIds;
+  if (!alertedToastIdsPromise) {
+    alertedToastIdsPromise = AsyncStorage.getItem(ALERTED_TOAST_IDS_STORAGE_KEY)
+      .then(stored => {
+        if (stored) {
+          try {
+            const parsed = JSON.parse(stored);
+            if (Array.isArray(parsed)) {
+              parsed.forEach(id => {
+                if (id) alertedToastIds.add(String(id));
+              });
+            }
+          } catch (_) {}
+        }
+        alertedToastIdsHydrated = true;
+        return alertedToastIds;
+      })
+      .catch(() => {
+        alertedToastIdsHydrated = true;
+        return alertedToastIds;
+      });
+  }
+  return alertedToastIdsPromise;
+};
+
+const persistAlertedToastIds = () => {
+  try {
+    const trimmed = Array.from(alertedToastIds).slice(-MAX_PERSISTED_TOAST_IDS);
+    AsyncStorage.setItem(ALERTED_TOAST_IDS_STORAGE_KEY, JSON.stringify(trimmed)).catch(() => {});
+  } catch (_) {}
+};
+
+// Eagerly restore cached preferences and previously alerted toast IDs on module initialization
+hydrateAlertedToastIds().catch(() => {});
 AsyncStorage.getItem(PREFS_STORAGE_KEY)
   .then(stored => {
     if (stored) {
@@ -164,12 +202,15 @@ export const shouldShowInAppNotification = (notification, prefs = null) => {
   return isCategoryEnabled(notification, p);
 };
 
-const emitInAppNotificationIfNew = notification => {
+const emitInAppNotificationIfNew = async notification => {
   if (!notification || notification.isRead) return;
   if (!shouldShowInAppNotification(notification)) return;
   const idKey = String(notification.id || `${notification.title || ''}:${notification.message || ''}`);
-  if (!idKey || alertedToastIds.has(idKey)) return;
+  if (!idKey) return;
+  await hydrateAlertedToastIds();
+  if (alertedToastIds.has(idKey)) return;
   alertedToastIds.add(idKey);
+  persistAlertedToastIds();
   DeviceEventEmitter.emit(NEW_IN_APP_NOTIFICATION_EVENT, notification);
 };
 
@@ -245,6 +286,8 @@ export const resetNotificationSyncState = () => {
   lastSynchronizedCount = null;
   lastLatestUnread = null;
   alertedToastIds.clear();
+  alertedToastIdsHydrated = false;
+  alertedToastIdsPromise = null;
   cachedPreferences = null;
 };
 

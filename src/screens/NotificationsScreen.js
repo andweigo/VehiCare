@@ -231,6 +231,15 @@ const NotificationRow = ({ item, onPress, theme }) => {
 const SectionChips = ({ category, setCategory, notifications = [], theme }) => {
   const isDark = theme?.name === 'dark';
 
+  const unreadCountForCategory = key => {
+    if (key === 'All') {
+      return notifications.filter(n => !n.isRead).length;
+    }
+    return notifications.filter(
+      n => !n.isRead && (n.category || '').toLowerCase() === key.toLowerCase(),
+    ).length;
+  };
+
   return (
     <ScrollView
       horizontal
@@ -239,6 +248,7 @@ const SectionChips = ({ category, setCategory, notifications = [], theme }) => {
     >
       {CATEGORY_KEYS.map(key => {
         const active = key === category;
+        const catUnread = unreadCountForCategory(key);
         return (
           <TouchableOpacity
             key={key}
@@ -265,6 +275,29 @@ const SectionChips = ({ category, setCategory, notifications = [], theme }) => {
             >
               {key}
             </Text>
+            {catUnread > 0 ? (
+              <View
+                style={[
+                  styles.studioChipBadge,
+                  {
+                    backgroundColor: active
+                      ? BRAND
+                      : isDark
+                      ? 'rgba(255, 93, 46, 0.2)'
+                      : 'rgba(255, 93, 46, 0.14)',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.studioChipBadgeText,
+                    { color: active ? '#FFFFFF' : BRAND },
+                  ]}
+                >
+                  {catUnread > 99 ? '99+' : catUnread}
+                </Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         );
       })}
@@ -777,10 +810,14 @@ const NotificationsScreen = ({ navigation, route }) => {
         rightContent={
           unreadCount > 0 ? (
             <TouchableOpacity onPress={onMarkAll} activeOpacity={0.75}>
-              <Text style={[styles.studioMarkReadText, { color: theme.textSecondary }]}>
-                Mark read
+              <Text style={[styles.studioMarkReadText, { color: BRAND }]}>
+                Mark read ({unreadCount})
               </Text>
             </TouchableOpacity>
+          ) : notifications.length > 0 ? (
+            <Text style={[styles.studioMarkReadText, { color: theme.muted }]}>
+              All read
+            </Text>
           ) : null
         }
       />
@@ -816,73 +853,79 @@ const NotificationsScreen = ({ navigation, route }) => {
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
 
       {sections.length === 0 ? (
-        <SectionList
-          sections={[]}
-          ListHeaderComponent={renderHeader}
-          ListEmptyComponent={
-            fetchError ? (
-              <View style={styles.emptyWrap}>
-                <Icon name="error-outline" size={38} color="#EF4444" style={{ marginBottom: 14 }} />
-
-                <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                  Unable to Load Notifications
-                </Text>
-
-                <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
-                  {fetchError}
-                </Text>
-
-                <TouchableOpacity
-                  style={styles.emptyPrimaryBtn}
-                  onPress={onRefresh}
-                  activeOpacity={0.8}
-                >
-                  <Icon name="refresh" size={16} color="#FFFFFF" />
-                  <Text style={styles.emptyPrimaryBtnText}>Try Again</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View style={styles.emptyWrap}>
-                <View style={{ marginBottom: 14 }}>
-                  <RevMascot pose="clear" size={64} />
-                </View>
-
-                <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                  You're All Caught Up
-                </Text>
-
-                <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
-                  {category === 'All'
-                    ? "There aren't any notifications right now. We'll let you know when something needs your attention."
-                    : `There aren't any ${category.toLowerCase()} notifications right now.`}
-                </Text>
-
-                {category !== 'All' && (
-                  <TouchableOpacity
-                    style={[
-                      styles.clearFilterBtn,
-                      {
-                        backgroundColor: theme.subtleFill,
-                        borderWidth: 0,
-                      },
-                    ]}
-                    onPress={() => setCategory('All')}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={[styles.clearFilterBtnText, { color: theme.text }]}>
-                      View All Notifications
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )
-          }
+        <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.emptyListContent, { backgroundColor: theme.background }]}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BRAND} />
           }
-        />
+        >
+          {renderHeader()}
+
+          {fetchError ? (
+            <View style={styles.emptyWrap}>
+              <Icon name="error-outline" size={38} color="#EF4444" style={{ marginBottom: 14 }} />
+
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                Unable to Load Notifications
+              </Text>
+
+              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
+                {fetchError}
+              </Text>
+
+              <TouchableOpacity
+                style={styles.emptyPrimaryBtn}
+                onPress={onRefresh}
+                activeOpacity={0.8}
+              >
+                <Icon name="refresh" size={16} color="#FFFFFF" />
+                <Text style={styles.emptyPrimaryBtnText}>Try Again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.emptyWrap} testID="notifications-empty-state">
+              <View style={{ marginBottom: 14 }}>
+                <RevMascot pose="clear" size={76} />
+              </View>
+
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                {category === 'All'
+                  ? "You're All Caught Up"
+                  : `No ${category} Alerts`}
+              </Text>
+
+              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
+                {category === 'All'
+                  ? "You don't have any notifications right now. We'll notify you when something needs your attention."
+                  : `There aren't any ${category.toLowerCase()} notifications in your inbox right now.`}
+              </Text>
+
+              {category !== 'All' ? (
+                <TouchableOpacity
+                  style={[
+                    styles.clearFilterBtn,
+                    {
+                      backgroundColor: isDark ? STUDIO_PAPER : '#101014',
+                      borderWidth: 0,
+                    },
+                  ]}
+                  onPress={() => setCategory('All')}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.clearFilterBtnText,
+                      { color: isDark ? STUDIO_INK_DARK : '#FFFFFF' },
+                    ]}
+                  >
+                    View All Notifications
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          )}
+        </ScrollView>
       ) : (
         <SectionList
           ref={listRef}
@@ -1135,6 +1178,7 @@ const styles = StyleSheet.create({
     paddingBottom: 115,
   },
   emptyListContent: {
+    flexGrow: 1,
     paddingBottom: 115,
   },
 
@@ -1452,6 +1496,9 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   studioChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 999,
@@ -1459,6 +1506,18 @@ const styles = StyleSheet.create({
   studioChipText: {
     fontFamily: 'Inter_18pt-SemiBold',
     fontSize: 12,
+  },
+  studioChipBadge: {
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioChipBadgeText: {
+    fontFamily: 'Inter_18pt-Bold',
+    fontSize: 10,
   },
   studioAlertRow: {
     marginHorizontal: 20,

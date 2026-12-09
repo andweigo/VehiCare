@@ -207,10 +207,21 @@ class BadgeModule(private val reactContext: ReactApplicationContext) : ReactCont
                 true
             }
 
-            // If count has not increased, notification ID has not changed, we aren't upgrading
-            // a generic badge count notification with its actual title/content, AND the notification
-            // is still actively displayed in the status bar, skip redundant alert.
-            if (isCurrentlyShowing && count <= persisted && !isNewNotifId && !isContentUpgrade) {
+            // Skip re-posting if we have already alerted for this exact notification and count,
+            // even if the user previously swiped/dismissed it from the Android status bar.
+            if (persisted > 0 && count <= persisted && !isNewNotifId && !isContentUpgrade) {
+                promise.resolve(true)
+                return
+            }
+
+            // If unread count decreased (e.g. user read one notification while older unread items remain)
+            // and the system alert was already dismissed, update persisted state without re-alerting.
+            if (persisted > 0 && count < persisted && !isCurrentlyShowing) {
+                setPersistedAlertedState(
+                    count,
+                    if (!notificationId.isNullOrBlank()) notificationId else persistedNotifId,
+                    hasCustomContent || persistedHasContent
+                )
                 promise.resolve(true)
                 return
             }
@@ -265,7 +276,7 @@ class BadgeModule(private val reactContext: ReactApplicationContext) : ReactCont
                 .setContentIntent(pendingIntent)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
 
-            if (isContentUpgrade && count <= persisted && !isNewNotifId) {
+            if ((isContentUpgrade && count <= persisted && !isNewNotifId) || (persisted > 0 && count < persisted)) {
                 builder.setSilent(true)
             }
 
