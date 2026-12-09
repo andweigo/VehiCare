@@ -15,7 +15,10 @@ const SAVED_LOCATION_STORAGE_KEY = '@vehicare_last_location';
 export const LOCATION_PRESETS = [
   { id: 'mindoro_socorro', name: 'Socorro, Oriental Mindoro', latitude: 13.0642, longitude: 121.4089, isManual: true },
   { id: 'mindoro_pinamalayan', name: 'Pinamalayan, Oriental Mindoro', latitude: 13.0475, longitude: 121.4939, isManual: true },
+  { id: 'mindoro_calapan', name: 'Calapan City, Oriental Mindoro', latitude: 13.4117, longitude: 121.1803, isManual: true },
   { id: 'mindoro_oriental', name: 'Oriental Mindoro (Province)', latitude: 13.1500, longitude: 121.3500, isManual: true },
+  { id: 'metro_quezon_city', name: 'Quezon City, Metro Manila', latitude: 14.6500, longitude: 121.0300, isManual: true },
+  { id: 'metro_manila', name: 'Manila, Metro Manila', latitude: 14.5995, longitude: 120.9842, isManual: true },
 ];
 
 export const DEFAULT_FALLBACK_LOCATION = {
@@ -36,6 +39,7 @@ export const saveLastLocation = async (locationObj) => {
 
     const accuracy = Number(locationObj.accuracy);
     const payload = {
+      ...(locationObj.id ? { id: locationObj.id } : {}),
       latitude: lat,
       longitude: lng,
       name: locationObj.name || 'Selected Location',
@@ -160,6 +164,7 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
     const accInfo = hasMeasuredAccuracy ? getAccuracyStatus(accuracy) : null;
 
     const formattedObj = {
+      ...(locationObj.id ? { id: locationObj.id } : {}),
       latitude: lat,
       longitude: lng,
       ...(hasMeasuredAccuracy ? {
@@ -183,6 +188,21 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
     if (shouldSave) {
       saveLastLocation(formattedObj);
     }
+  }, []);
+
+  // Update only the display name for the current selected coordinates (e.g. after async reverse geocoding)
+  const updateSelectedLocationName = useCallback((latitude, longitude, name) => {
+    if (!name) return;
+    setSelectedLocationState((prev) => {
+      if (!prev) return prev;
+      if (Math.abs(Number(prev.latitude) - Number(latitude)) > 1e-6 || Math.abs(Number(prev.longitude) - Number(longitude)) > 1e-6) {
+        return prev;
+      }
+      if (prev.name === name) return prev;
+      const updated = { ...prev, name };
+      saveLastLocation(updated);
+      return updated;
+    });
   }, []);
 
   // Action: "Use My Current Location" button press
@@ -234,9 +254,15 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
   const [rawShops, setRawShops] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState('all');
 
-  // Fetch nearby repair shops from backend API for active selectedLocation
+  const selectedLat = selectedLocation?.latitude;
+  const selectedLng = selectedLocation?.longitude;
+  const selectedPresetId = selectedLocation?.id || null;
+  const searchRadiusMeters =
+    selectedPresetId === 'mindoro_oriental' ? 80000 : MAP_CONFIG.defaultRadiusMeters;
+
+  // Fetch nearby repair shops from backend API only when coordinates or search radius change
   const loadShops = useCallback(async (isRefresh = false) => {
-    if (!selectedLocation || selectedLocation.latitude === undefined || selectedLocation.longitude === undefined) {
+    if (selectedLat === undefined || selectedLat === null || selectedLng === undefined || selectedLng === null) {
       return;
     }
 
@@ -249,16 +275,14 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
 
     try {
       const data = await fetchNearbyRepairShops({
-        latitude: selectedLocation.latitude,
-        longitude: selectedLocation.longitude,
-        radius: selectedLocation.id === 'mindoro_oriental' ? 80000 : MAP_CONFIG.defaultRadiusMeters,
+        latitude: selectedLat,
+        longitude: selectedLng,
+        radius: searchRadiusMeters,
         vehicleType: 'all', // Fetch all nearby shops, then filter client side safely
       });
 
       const list = Array.isArray(data) ? data : [];
       setRawShops(list);
-      const filtered = filterShopsByCategory(list, categoryFilter);
-      setShops(filtered);
     } catch (err) {
       console.warn('[useRepairShops] API load error:', err);
       setError('Unable to load nearby repair shops. Please ensure your backend server and internet connection are active.');
@@ -266,16 +290,14 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedLocation, categoryFilter]);
+  }, [selectedLat, selectedLng, searchRadiusMeters]);
 
-  // Re-filter when categoryFilter or rawShops change
+  // Re-filter client-side when categoryFilter or rawShops change (no redundant network calls)
   useEffect(() => {
     const filtered = filterShopsByCategory(rawShops, categoryFilter);
     setShops(filtered);
-    if (selectedShopId !== null && !filtered.some(s => s.id === selectedShopId)) {
-      setSelectedShopId(null);
-    }
-  }, [categoryFilter, rawShops, selectedShopId]);
+    setSelectedShopId(prev => (prev !== null && !filtered.some(s => s.id === prev) ? null : prev));
+  }, [categoryFilter, rawShops]);
 
   // Initial load priority: 1) Saved location -> 2) existing GPS permission -> 3) city preset.
   // Ask for location permission only after the user activates a location action.
@@ -289,6 +311,7 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
 
       if (saved) {
         setSelectedLocationState({
+          ...(saved.id ? { id: saved.id } : {}),
           latitude: saved.latitude,
           longitude: saved.longitude,
           name: saved.name || 'Saved Location',
@@ -335,7 +358,7 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
     return () => {
       cancelled = true;
     };
-  }, [vehicleType, acquireFreshGps]);
+  }, [acquireFreshGps]);
 
   // Fetch shops whenever selectedLocation changes
   useEffect(() => {
@@ -359,7 +382,9 @@ export const useRepairShops = (vehicleTypeInput = 'car') => {
     deviceGpsLocation,
     selectedLocation,
     setSelectedLocation,
+    updateSelectedLocationName,
     acquireCurrentGpsLocation,
+    searchRadiusKm: Math.round(searchRadiusMeters / 1000),
     selectedShopId,
     setSelectedShopId,
     activeShopModal,

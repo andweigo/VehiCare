@@ -1,4 +1,5 @@
 import { getToken } from '../services/storageService';
+import { deduplicateRepairShops } from '../services/repairShopApi';
 import apiClient, { isSessionChangedError } from './apiClient';
 
 /*
@@ -712,7 +713,8 @@ const vehicleApi = {
         ...config,
         params,
       });
-      return response?.data?.data || response?.data || [];
+      const list = response?.data?.data || response?.data || [];
+      return Array.isArray(list) ? deduplicateRepairShops(list) : [];
     } catch (error) {
       console.warn('API Error in getNearbyShops:', error?.message);
       return [];

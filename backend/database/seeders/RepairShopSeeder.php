@@ -3,12 +3,43 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Models\RepairShop;
 
 class RepairShopSeeder extends Seeder
 {
     public function run(): void
     {
+        $legacyRenames = [
+            'SpeedyAuto Certified Service Center' => 'SpeedyAuto Service Center',
+            'Mindoro AutoCare & Mechanical Specialist' => 'Mindoro AutoCare Specialist',
+            'Calapan SpeedAuto Certified Service Center' => 'Calapan SpeedAuto Service Center',
+        ];
+
+        $hasReferralsTable = Schema::hasTable('service_referrals')
+            && Schema::hasColumn('service_referrals', 'repair_shop_id');
+
+        foreach ($legacyRenames as $legacyName => $canonicalName) {
+            $legacy = RepairShop::where('name', $legacyName)->first();
+            if (!$legacy) {
+                continue;
+            }
+
+            $canonical = RepairShop::where('name', $canonicalName)->first();
+            if ($canonical) {
+                if ($hasReferralsTable) {
+                    DB::table('service_referrals')
+                        ->where('repair_shop_id', $legacy->id)
+                        ->update(['repair_shop_id' => $canonical->id]);
+                }
+                $legacy->delete();
+            } else {
+                $legacy->name = $canonicalName;
+                $legacy->save();
+            }
+        }
+
         $shops = [
             // Automotive / Car Repair Shops
             [

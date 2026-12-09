@@ -62,14 +62,11 @@ const RepairShopMap = ({
   onSelectShop = () => {},
   onSetLocationPin = () => {},
   onRecenterGps = () => {},
+  onMapGestureChange = null,
   isExpanded = false,
   onToggleExpand = () => {},
   onOpenLocationSearch = null,
 }) => {
-  // ---------------------------------------------------------------------------
-  // 1. HOOK DECLARATIONS (unchanged)
-  // ---------------------------------------------------------------------------
-
   // ---------------------------------------------------------------------------
   // 1. HOOK DECLARATIONS
   // ---------------------------------------------------------------------------
@@ -87,7 +84,7 @@ const RepairShopMap = ({
   const selLng = hasSelectedCoordinates ? parsedSelLng : 0;
 
   const containerRef = useRef(null);
-  const containerPagePosRef = useRef({ x: 0, y: 0 });
+  const containerPagePosRef = useRef({ x: 0, y: 0, measured: false });
 
   const [zoom, setZoom] = useState(14);
   const [showShopPicker, setShowShopPicker] = useState(false);
@@ -111,14 +108,29 @@ const RepairShopMap = ({
   currentZoomRef.current = zoom;
 
   const lastTapTimeRef = useRef(0);
+  const tapTimerRef = useRef(null);
+  const suppressTapReleaseRef = useRef(false);
+  const isPinchingRef = useRef(false);
   const initialPinchDistRef = useRef(0);
   const touchStartCountRef = useRef(0);
+  const lastTappedPinCoordsRef = useRef(null);
   const containerDimensionsRef = useRef(containerDimensions);
   const isExpandedRef = useRef(isExpanded);
   const onSetLocationPinRef = useRef(onSetLocationPin);
+  const onMapGestureChangeRef = useRef(onMapGestureChange);
   containerDimensionsRef.current = containerDimensions;
   isExpandedRef.current = isExpanded;
   onSetLocationPinRef.current = onSetLocationPin;
+  onMapGestureChangeRef.current = onMapGestureChange;
+
+  useEffect(() => {
+    return () => {
+      if (tapTimerRef.current) {
+        clearTimeout(tapTimerRef.current);
+        tapTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // PanResponder instance for map canvas touch pan & mobile tap-to-pin interaction
   const panResponderRef = useRef(
@@ -127,24 +139,33 @@ const RepairShopMap = ({
       onMoveShouldSetPanResponder: (_, gestureState) => {
         return Math.abs(gestureState.dx) > 3 || Math.abs(gestureState.dy) > 3;
       },
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (evt) => {
         startCenterRef.current = mapCenterRef.current;
         const touches = evt.nativeEvent.touches || [];
         touchStartCountRef.current = touches.length;
+        suppressTapReleaseRef.current = false;
+        isPinchingRef.current = touches.length >= 2;
+        onMapGestureChangeRef.current?.(true);
 
         if (touches.length === 1) {
           // Measure container page position on grant for accurate touch calculations
           if (containerRef.current && containerRef.current.measureInWindow) {
             containerRef.current.measureInWindow((x, y) => {
-              if (x > 0 || y > 0) {
-                containerPagePosRef.current = { x, y };
+              if (Number.isFinite(x) && Number.isFinite(y)) {
+                containerPagePosRef.current = { x, y, measured: true };
               }
             });
           }
 
-          // Double tap to zoom in
+          // Double tap to zoom in (cancels any pending single-tap pin placement)
           const now = Date.now();
-          if (now - lastTapTimeRef.current < 300) {
+          if (now - lastTapTimeRef.current < 260) {
+            if (tapTimerRef.current) {
+              clearTimeout(tapTimerRef.current);
+              tapTimerRef.current = null;
+            }
+            suppressTapReleaseRef.current = true;
             if (currentZoomRef.current < 18) {
               setZoom(prev => Math.min(prev + 1, 18));
             }
@@ -152,18 +173,29 @@ const RepairShopMap = ({
           } else {
             lastTapTimeRef.current = now;
           }
-        } else if (touches.length === 2) {
+        } else if (touches.length >= 2) {
+          if (tapTimerRef.current) {
+            clearTimeout(tapTimerRef.current);
+            tapTimerRef.current = null;
+          }
+          suppressTapReleaseRef.current = true;
           initialPinchDistRef.current = getTouchDistance(touches);
         }
       },
       onPanResponderMove: (evt, gestureState) => {
         const touches = evt.nativeEvent.touches || [];
 
-        if (touches.length === 2) {
+        if (touches.length >= 2) {
           // Pinch Zoom
+          suppressTapReleaseRef.current = true;
           const dist = getTouchDistance(touches);
-          const initialDist = initialPinchDistRef.current;
+          if (!isPinchingRef.current || initialPinchDistRef.current <= 0) {
+            isPinchingRef.current = true;
+            initialPinchDistRef.current = dist;
+            return;
+          }
 
+          const initialDist = initialPinchDistRef.current;
           if (initialDist > 15 && dist > 15) {
             const ratio = dist / initialDist;
             if (ratio > 1.25) {
@@ -178,7 +210,7 @@ const RepairShopMap = ({
               }
             }
           }
-        } else {
+        } else if (!isPinchingRef.current) {
           // Single-Finger Drag Panning (Camera moves, Pin stays anchored to map tiles)
           const z = currentZoomRef.current;
           const startLat = startCenterRef.current.latitude;
@@ -190,12 +222,13 @@ const RepairShopMap = ({
           const newExactX = startExactX - (gestureState.dx / TILE_SIZE);
           const newExactY = startExactY - (gestureState.dy / TILE_SIZE);
 
-          const newLng = tileExact2lon(newExactX, z);
-          const newLat = tileExact2lat(newExactY, z);
+          const rawLng = tileExact2lon(newExactX, z);
+          const normalizedLng = ((rawLng + 180) % 360 + 360) % 360 - 180;
+          const clampedLat = Math.max(-85, Math.min(85, tileExact2lat(newExactY, z)));
 
           setMapCenter({
-            latitude: newLat,
-            longitude: newLng,
+            latitude: clampedLat,
+            longitude: normalizedLng,
           });
         }
       },
@@ -203,56 +236,94 @@ const RepairShopMap = ({
         const dx = Math.abs(gestureState.dx);
         const dy = Math.abs(gestureState.dy);
 
-        // TAP EVENT: User tapped on map canvas -> Immediately place 📍 Selected Pin at exact tapped coordinates!
-        if (dx <= 4 && dy <= 4 && touchStartCountRef.current === 1) {
+        const isSingleTap =
+          dx <= 6 &&
+          dy <= 6 &&
+          touchStartCountRef.current === 1 &&
+          !isPinchingRef.current &&
+          !suppressTapReleaseRef.current;
+
+        // TAP EVENT: Only an explicit single tap moves the selected location pin.
+        // Panning and pinching move the camera only and keep the pin anchored.
+        if (isSingleTap) {
           let touchX = evt.nativeEvent.locationX;
           let touchY = evt.nativeEvent.locationY;
 
-          // Cross-platform mobile touch resolution using pageX/pageY minus container offset
-          if (evt.nativeEvent.pageX !== undefined && containerPagePosRef.current.x > 0) {
-            const containerRelativeX = evt.nativeEvent.pageX - containerPagePosRef.current.x;
-            const containerRelativeY = evt.nativeEvent.pageY - containerPagePosRef.current.y;
-            if (containerRelativeX >= 0 && containerRelativeY >= 0) {
-              touchX = containerRelativeX;
-              touchY = containerRelativeY;
-            }
-          }
-
-          const z = currentZoomRef.current;
           const dims = containerDimensionsRef.current || {};
           const expanded = Boolean(isExpandedRef.current);
           const containerW = dims.width || 340;
           const containerH = expanded ? (dims.height || Dimensions.get('window').height - 100) : (dims.height || 250);
 
-          const cExactX = lon2tileExact(mapCenterRef.current.longitude, z);
-          const cExactY = lat2tileExact(mapCenterRef.current.latitude, z);
-
-          const touchExactX = cExactX + (touchX - containerW / 2) / TILE_SIZE;
-          const touchExactY = cExactY + (touchY - containerH / 2) / TILE_SIZE;
-
-          const tappedLng = tileExact2lon(touchExactX, z);
-          const tappedLat = tileExact2lat(touchExactY, z);
-
-          // Notify parent: Pin immediately appears at tapped coordinates
-          if (onSetLocationPinRef.current) {
-            onSetLocationPinRef.current({
-              latitude: tappedLat,
-              longitude: tappedLng,
-            });
+          // Cross-platform mobile touch resolution using pageX/pageY minus container offset when measured
+          if (
+            evt.nativeEvent.pageX !== undefined &&
+            evt.nativeEvent.pageY !== undefined &&
+            containerPagePosRef.current.measured
+          ) {
+            const containerRelativeX = evt.nativeEvent.pageX - containerPagePosRef.current.x;
+            const containerRelativeY = evt.nativeEvent.pageY - containerPagePosRef.current.y;
+            if (
+              containerRelativeX >= 0 &&
+              containerRelativeX <= containerW &&
+              containerRelativeY >= 0 &&
+              containerRelativeY <= containerH
+            ) {
+              touchX = containerRelativeX;
+              touchY = containerRelativeY;
+            }
           }
-        } else if ((dx > 4 || dy > 4) && onSetLocationPinRef.current) {
-          // A moved map selects its new center as the single user location mark.
-          onSetLocationPinRef.current({
-            latitude: mapCenterRef.current.latitude,
-            longitude: mapCenterRef.current.longitude,
-          });
+
+          if (Number.isFinite(touchX) && Number.isFinite(touchY)) {
+            const z = currentZoomRef.current;
+            const cExactX = lon2tileExact(mapCenterRef.current.longitude, z);
+            const cExactY = lat2tileExact(mapCenterRef.current.latitude, z);
+
+            const touchExactX = cExactX + (touchX - containerW / 2) / TILE_SIZE;
+            const touchExactY = cExactY + (touchY - containerH / 2) / TILE_SIZE;
+
+            const rawTappedLng = tileExact2lon(touchExactX, z);
+            const tappedLng = ((rawTappedLng + 180) % 360 + 360) % 360 - 180;
+            const tappedLat = Math.max(-85, Math.min(85, tileExact2lat(touchExactY, z)));
+
+            if (tapTimerRef.current) {
+              clearTimeout(tapTimerRef.current);
+            }
+            // Delay briefly so a second tap (double-tap zoom) cancels pin placement
+            tapTimerRef.current = setTimeout(() => {
+              tapTimerRef.current = null;
+              lastTappedPinCoordsRef.current = { lat: tappedLat, lng: tappedLng };
+              if (onSetLocationPinRef.current) {
+                onSetLocationPinRef.current({
+                  latitude: tappedLat,
+                  longitude: tappedLng,
+                });
+              }
+            }, 260);
+          }
+        }
+
+        touchStartCountRef.current = 0;
+        isPinchingRef.current = false;
+        initialPinchDistRef.current = 0;
+        suppressTapReleaseRef.current = false;
+        onMapGestureChangeRef.current?.(false);
+      },
+      onPanResponderTerminate: () => {
+        if (tapTimerRef.current) {
+          clearTimeout(tapTimerRef.current);
+          tapTimerRef.current = null;
         }
         touchStartCountRef.current = 0;
+        isPinchingRef.current = false;
+        initialPinchDistRef.current = 0;
+        suppressTapReleaseRef.current = false;
+        onMapGestureChangeRef.current?.(false);
       },
     }),
   );
 
-  // Synchronize camera mapCenter whenever selected location coordinates change
+  // Synchronize camera mapCenter when selected location changes from outside (initial load, city preset, GPS),
+  // but keep the camera steady when the user tapped directly on the map canvas.
   const prevCoordsRef = useRef({ lat: selLat, lng: selLng });
   useEffect(() => {
     if (hasSelectedCoordinates) {
@@ -262,6 +333,18 @@ const RepairShopMap = ({
         prevCoordsRef.current.lng !== selLng
       ) {
         prevCoordsRef.current = { lat: selLat, lng: selLng };
+        const tapped = lastTappedPinCoordsRef.current;
+        const isFromDirectTap =
+          initialCenterSetRef.current &&
+          tapped &&
+          Math.abs(tapped.lat - selLat) < 1e-5 &&
+          Math.abs(tapped.lng - selLng) < 1e-5;
+
+        if (isFromDirectTap) {
+          lastTappedPinCoordsRef.current = null;
+          return;
+        }
+
         initialCenterSetRef.current = true;
         setMapCenter({
           latitude: selLat,
@@ -277,8 +360,8 @@ const RepairShopMap = ({
     setContainerDimensions({ width, height });
     if (containerRef.current && containerRef.current.measureInWindow) {
       containerRef.current.measureInWindow((x, y) => {
-        if (x > 0 || y > 0) {
-          containerPagePosRef.current = { x, y };
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          containerPagePosRef.current = { x, y, measured: true };
         }
       });
     }
@@ -296,8 +379,11 @@ const RepairShopMap = ({
   const centerTileX = Math.floor(centerExactX);
   const centerTileY = Math.floor(centerExactY);
 
-  // Memoize tile grid layout
+  // Memoize tile grid layout (skip tile fetches until real coordinates are available)
   const tiles = useMemo(() => {
+    if (!hasSelectedCoordinates && !initialCenterSetRef.current) {
+      return [];
+    }
     const grid = [];
     const maxTile = Math.pow(2, zoom) - 1;
 
@@ -320,7 +406,7 @@ const RepairShopMap = ({
       }
     }
     return grid;
-  }, [centerTileX, centerTileY, centerExactX, centerExactY, zoom, containerWidth, containerHeight]);
+  }, [hasSelectedCoordinates, centerTileX, centerTileY, centerExactX, centerExactY, zoom, containerWidth, containerHeight]);
 
   // Project Selected Pin 📍 location relative to camera mapCenter
   const selExactX = lon2tileExact(selLng, zoom);
@@ -411,22 +497,24 @@ const RepairShopMap = ({
       >
         {/* MAP CANVAS TILE LAYER */}
         <View style={styles.mapCanvas} pointerEvents="box-none">
-          {tiles.map((tile) => (
-            <Image
-              key={tile.key}
-              source={{ uri: tile.url }}
-              style={[
-                styles.tileImage,
-                {
-                  left: tile.left,
-                  top: tile.top,
-                  width: TILE_SIZE,
-                  height: TILE_SIZE,
-                },
-              ]}
-              resizeMode="cover"
-            />
-          ))}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            {tiles.map((tile) => (
+              <Image
+                key={tile.key}
+                source={{ uri: tile.url }}
+                style={[
+                  styles.tileImage,
+                  {
+                    left: tile.left,
+                    top: tile.top,
+                    width: TILE_SIZE,
+                    height: TILE_SIZE,
+                  },
+                ]}
+                resizeMode="cover"
+              />
+            ))}
+          </View>
 
           {/* REPAIR SHOP PINS 🔧 */}
           {projectedShops.map((shop, index) => {
@@ -606,7 +694,7 @@ const RepairShopMap = ({
           </View>
         )}
 
-        <View style={styles.mapLegend} pointerEvents="none">
+        <View style={[styles.mapLegend, isExpanded && styles.mapLegendExpanded]} pointerEvents="none">
           <View style={styles.mapLegendItem}>
             <View style={styles.mapLegendUserDot} />
             <Text style={styles.mapLegendText}>You</Text>
@@ -840,6 +928,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
     zIndex: 28,
+  },
+  mapLegendExpanded: {
+    left: 78,
+    right: 60,
   },
   mapLegendItem: {
     flexDirection: 'row',

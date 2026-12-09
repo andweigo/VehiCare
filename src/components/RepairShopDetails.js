@@ -28,7 +28,9 @@ const RepairShopDetails = ({
 
   const distanceText =
     shop.distance_formatted ||
-    (shop.distance_km ? `${shop.distance_km} km` : '1.2 km');
+    (shop.distance_km !== undefined && shop.distance_km !== null
+      ? `${shop.distance_km} km`
+      : 'Nearby');
 
   const rawCategory = shop.vehicle_category;
   const categoryString =
@@ -39,10 +41,19 @@ const RepairShopDetails = ({
       : 'Vehicle repair';
 
   const handleOpenDirections = () => {
-    const lat = shop.latitude;
-    const lng = shop.longitude;
+    const lat = Number(shop.latitude);
+    const lng = Number(shop.longitude);
     const label = encodeURIComponent(shop.name || 'Repair Shop');
-    if (!lat || !lng) return;
+    if (
+      shop.latitude === null ||
+      shop.latitude === undefined ||
+      shop.longitude === null ||
+      shop.longitude === undefined ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng)
+    ) {
+      return;
+    }
 
     const latLng = `${lat},${lng}`;
     const url = Platform.select({

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -78,6 +78,8 @@ const RepairShopsScreen = ({ navigation, route }) => {
     setIsMapExpanded,
     selectShop,
     setManualLocation,
+    updateSelectedLocationName,
+    searchRadiusKm,
     requestPermissionAndAcquire,
     acquireFreshLocation,
     categoryFilter,
@@ -88,6 +90,8 @@ const RepairShopsScreen = ({ navigation, route }) => {
   const routeOption = route?.params?.initialOption || route?.params?.option;
   const [activeOption, setActiveOption] = useState(routeOption || 'find');
   const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [isMapInteracting, setIsMapInteracting] = useState(false);
+  const pinRequestSeqRef = useRef(0);
 
   useEffect(() => {
     if (routeOption && (routeOption === 'find' || routeOption === 'own')) {
@@ -96,6 +100,7 @@ const RepairShopsScreen = ({ navigation, route }) => {
   }, [routeOption]);
 
   const handleSelectLocationPreset = (preset) => {
+    pinRequestSeqRef.current += 1;
     setManualLocation(preset);
     setLocationModalVisible(false);
   };
@@ -113,15 +118,25 @@ const RepairShopsScreen = ({ navigation, route }) => {
     ) {
       return;
     }
+
+    const requestId = ++pinRequestSeqRef.current;
+
+    // Place the pin immediately without waiting for reverse geocoding
+    setManualLocation({
+      latitude,
+      longitude,
+      name: 'Selected Location',
+    });
+
     const geocodedName = await LocationService.reverseGeocode(
       latitude,
       longitude,
     );
-    setManualLocation({
-      latitude,
-      longitude,
-      name: geocodedName || 'Selected Location',
-    });
+
+    // Ignore stale reverse-geocode responses if the user moved the pin or chose another city
+    if (pinRequestSeqRef.current === requestId && geocodedName) {
+      updateSelectedLocationName(latitude, longitude, geocodedName);
+    }
   };
 
   const showSkeleton = useScreenSkeleton(loading && !refreshing, 'RepairShops');
@@ -162,6 +177,7 @@ const RepairShopsScreen = ({ navigation, route }) => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        scrollEnabled={!isMapInteracting}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -393,6 +409,7 @@ const RepairShopsScreen = ({ navigation, route }) => {
                 onSelectShop={selectShop}
                 onSetLocationPin={handleSetLocationPin}
                 onRecenterGps={requestPermissionAndAcquire}
+                onMapGestureChange={setIsMapInteracting}
                 onOpenLocationSearch={() => setLocationModalVisible(true)}
                 isExpanded={isMapExpanded}
                 onToggleExpand={() => setIsMapExpanded((prev) => !prev)}
@@ -473,7 +490,7 @@ const RepairShopsScreen = ({ navigation, route }) => {
               <View style={styles.emptyWrap}>
                 <RevMascot pose="scan" size={64} animated={false} />
                 <Text style={[styles.stateTitle, { color: theme.text, marginTop: 12 }]}>
-                  No shops within 10 km
+                  No shops within {searchRadiusKm} km
                 </Text>
                 <Text style={[styles.stateSub, { color: theme.textSecondary }]}>
                   Try switching categories or selecting another city nearby.

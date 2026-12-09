@@ -16,7 +16,11 @@ const RepairShopCard = React.memo(({
 
   const distanceText =
     shop.distance_formatted ||
-    (shop.distance_km ? `${shop.distance_km} km` : shop.distance || '1.2 km');
+    (shop.distance_km !== undefined && shop.distance_km !== null
+      ? `${shop.distance_km} km`
+      : shop.distance !== undefined && shop.distance !== null
+      ? `${shop.distance} km`
+      : 'Nearby');
 
   const rawCategory = shop.vehicle_category;
   const categoryString =
@@ -85,7 +89,7 @@ const RepairShopCard = React.memo(({
           style={[styles.metaLine, { color: theme.textSecondary }]}
           numberOfLines={1}
         >
-          {categoryString} · {shop.address || 'Nearby'}
+          {shop.address || 'Nearby'}
         </Text>
       </View>
 

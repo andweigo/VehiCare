@@ -21,7 +21,7 @@ import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import CustomModal from './CustomModal';
 
-import { locationService } from '../services/locationService';
+import LocationService from '../services/locationService';
 
 const NearbyShopsModal = ({
   visible,
@@ -78,9 +78,11 @@ const NearbyShopsModal = ({
 
     let latitude = 14.5995;
     let longitude = 120.9842;
-    if (hasPermission && typeof locationService?.getCurrentLocation === 'function') {
+    if (hasPermission && typeof LocationService?.getFreshHighAccuracyLocation === 'function') {
       try {
-        const coords = await locationService.getCurrentLocation();
+        const coords = await LocationService.getFreshHighAccuracyLocation({
+          acquisitionTimeoutMs: 6000,
+        });
         if (coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
           latitude = coords.latitude;
           longitude = coords.longitude;
@@ -118,7 +120,7 @@ const NearbyShopsModal = ({
         repair_shop_id: shop.id,
         shop_name: shop.name,
         shop_address: shop.address,
-        shop_phone: shop.phone_number,
+        shop_phone: shop.phone ?? shop.phone_number ?? null,
         is_custom_shop: false,
         notes: `Selected from Revy diagnostic recommendation for ${vehicleType}`,
       });
@@ -168,7 +170,7 @@ const NearbyShopsModal = ({
               >
                 {item.name}
               </Text>
-              {item.is_certified && (
+              {(item.verified ?? item.is_certified) && (
                 <Icon
                   name="verified"
                   size={15}
@@ -180,8 +182,12 @@ const NearbyShopsModal = ({
               style={[styles.metaLine, { color: theme.textSecondary }]}
               numberOfLines={1}
             >
-              {categoryString} · {item.distance_km || '1.2'} km · ★{' '}
-              {item.rating?.toFixed(1) || '4.8'}
+              {categoryString} ·{' '}
+              {item.distance_formatted ||
+                (item.distance_km !== undefined && item.distance_km !== null
+                  ? `${item.distance_km} km`
+                  : 'Nearby')}{' '}
+              · ★ {item.rating?.toFixed(1) || '4.8'}
             </Text>
           </View>
         </View>

@@ -100,6 +100,8 @@ class RepairShopService
             ->values()
             ->toArray();
 
+        $shops = $this->deduplicateShops($shops);
+
         // Sort by distance ascending (nearest to farthest)
         usort($shops, function ($a, $b) {
             return $a['distance_meters'] <=> $b['distance_meters'];
@@ -108,6 +110,51 @@ class RepairShopService
         Log::info('[RepairShopService] Nearby search results ready', ['count' => count($shops)]);
 
         return $shops;
+    }
+
+    /**
+     * Deduplicate repair shops that share the exact same normalized address,
+     * rounded coordinates (~11m), and normalized vehicle category.
+     * Prefers the record with more complete metadata (operating hours, phone, newer ID).
+     *
+     * @param array<int, array<string, mixed>> $shops
+     * @return array<int, array<string, mixed>>
+     */
+    protected function deduplicateShops(array $shops): array
+    {
+        $byKey = [];
+
+        foreach ($shops as $shop) {
+            $normalizedAddress = strtolower(trim((string) preg_replace('/\s+/', ' ', (string) ($shop['address'] ?? ''))));
+            $latKey = number_format((float) ($shop['latitude'] ?? 0), 4, '.', '');
+            $lngKey = number_format((float) ($shop['longitude'] ?? 0), 4, '.', '');
+            $catKey = $this->normalizeCategory((string) ($shop['vehicle_category'] ?? $shop['type'] ?? 'all'));
+
+            $dedupeKey = $normalizedAddress !== ''
+                ? "{$normalizedAddress}|{$latKey}|{$lngKey}|{$catKey}"
+                : 'id:' . ($shop['id'] ?? spl_object_id((object) $shop));
+
+            if (!isset($byKey[$dedupeKey])) {
+                $byKey[$dedupeKey] = $shop;
+                continue;
+            }
+
+            $existing = $byKey[$dedupeKey];
+            $existingScore =
+                (!empty($existing['operating_hours']) ? 4 : 0) +
+                (!empty($existing['phone']) ? 2 : 0) +
+                (!empty($existing['verified']) ? 1 : 0);
+            $candidateScore =
+                (!empty($shop['operating_hours']) ? 4 : 0) +
+                (!empty($shop['phone']) ? 2 : 0) +
+                (!empty($shop['verified']) ? 1 : 0);
+
+            if ($candidateScore > $existingScore || ($candidateScore === $existingScore && ((int) ($shop['id'] ?? 0) > (int) ($existing['id'] ?? 0)))) {
+                $byKey[$dedupeKey] = $shop;
+            }
+        }
+
+        return array_values($byKey);
     }
 
     /**

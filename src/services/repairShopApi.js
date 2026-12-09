@@ -24,6 +24,61 @@ export const normalizeShopCategory = (categoryInput) => {
 };
 
 /**
+ * Deduplicate repair shops sharing the exact same normalized address,
+ * rounded coordinates (~11m), and normalized category, preferring the richer record.
+ */
+export const deduplicateRepairShops = (shops = []) => {
+  if (!Array.isArray(shops) || shops.length <= 1) {
+    return Array.isArray(shops) ? shops : [];
+  }
+
+  const byKey = new Map();
+
+  for (const shop of shops) {
+    if (!shop || typeof shop !== 'object') continue;
+
+    const normalizedAddress = String(shop.address || '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+    const lat = Number(shop.latitude);
+    const lng = Number(shop.longitude);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+    const category = normalizeShopCategory(
+      shop.category || shop.vehicle_type || shop.vehicle_category || shop.type || 'all',
+    );
+
+    const key =
+      normalizedAddress && hasCoords
+        ? `${normalizedAddress}|${lat.toFixed(4)}|${lng.toFixed(4)}|${category}`
+        : `id:${shop.id ?? byKey.size}`;
+
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, shop);
+      continue;
+    }
+
+    const score = (item) =>
+      (item.opening_hours || item.operating_hours ? 4 : 0) +
+      (item.phone || item.phone_number || item.contact_number ? 2 : 0) +
+      (item.verified || item.is_certified ? 1 : 0);
+
+    const existingScore = score(existing);
+    const candidateScore = score(shop);
+
+    if (
+      candidateScore > existingScore ||
+      (candidateScore === existingScore && Number(shop.id || 0) > Number(existing.id || 0))
+    ) {
+      byKey.set(key, shop);
+    }
+  }
+
+  return Array.from(byKey.values());
+};
+
+/**
  * Filter an array of repair shop objects by selected category.
  * Shops with category 'all' (All Vehicle Types) are included in EVERY category filter.
  * When selectedCategory is 'all', ALL active shops are included regardless of category.
@@ -91,7 +146,7 @@ export const fetchNearbyRepairShops = async ({
     });
 
     if (response?.data?.status === 'success' && Array.isArray(response.data.data)) {
-      return response.data.data;
+      return deduplicateRepairShops(response.data.data);
     }
 
     return [];
@@ -102,6 +157,7 @@ export const fetchNearbyRepairShops = async ({
 };
 
 export default {
+  deduplicateRepairShops,
   fetchNearbyRepairShops,
   filterShopsByCategory,
   normalizeShopCategory,
