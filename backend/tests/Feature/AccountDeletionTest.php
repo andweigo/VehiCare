@@ -7,6 +7,7 @@ use App\Models\UserConsent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -166,6 +167,78 @@ class AccountDeletionTest extends TestCase
             ->assertJsonPath('status', 'success');
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
+
+    public function test_legacy_google_only_user_with_email_provider_default_can_delete_with_verified_firebase_token(): void
+    {
+        config(['services.firebase.api_key' => 'test-firebase-api-key']);
+
+        Http::fake([
+            'https://www.googleapis.com/identitytoolkit/v3/relyingparty/getAccountInfo*' => Http::response([
+                'users' => [[
+                    'localId' => 'fb-legacy-google-uid',
+                    'email' => 'legacy-google@example.com',
+                    'emailVerified' => true,
+                    'providerUserInfo' => [
+                        ['providerId' => 'google.com'],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create([
+            'email' => 'legacy-google@example.com',
+            'role' => User::ROLE_USER,
+            'auth_provider' => 'email',
+            'firebase_uid' => 'fb-legacy-google-uid',
+        ]);
+
+        $token = $user->createToken('vehicare-mobile')->plainTextToken;
+
+        $this->withToken($token)->deleteJson('/api/user', [
+            'confirmation' => 'DELETE',
+            'id_token' => 'fake-google-id-token',
+        ])->assertStatus(200)
+            ->assertJsonPath('status', 'success');
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
+
+    public function test_email_password_user_cannot_bypass_password_check_using_firebase_token(): void
+    {
+        config(['services.firebase.api_key' => 'test-firebase-api-key']);
+
+        Http::fake([
+            'https://www.googleapis.com/identitytoolkit/v3/relyingparty/getAccountInfo*' => Http::response([
+                'users' => [[
+                    'localId' => 'fb-password-uid',
+                    'email' => 'hybrid-user@example.com',
+                    'emailVerified' => true,
+                    'providerUserInfo' => [
+                        ['providerId' => 'google.com'],
+                        ['providerId' => 'password'],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create([
+            'email' => 'hybrid-user@example.com',
+            'password' => Hash::make('RealPass123!'),
+            'role' => User::ROLE_USER,
+            'auth_provider' => 'email',
+            'firebase_uid' => 'fb-password-uid',
+        ]);
+
+        $token = $user->createToken('vehicare-mobile')->plainTextToken;
+
+        $this->withToken($token)->deleteJson('/api/user', [
+            'confirmation' => 'DELETE',
+            'id_token' => 'fake-hybrid-id-token',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['password']);
+
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
     }
 
     public function test_admin_account_cannot_be_deleted_via_mobile_api(): void

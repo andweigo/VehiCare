@@ -148,13 +148,21 @@ export const getMe = async () => {
   return normalizeAuthResponse(response);
 };
 
-export const deleteAccount = async ({ password = null, confirmation = 'DELETE' } = {}) => {
+export const deleteAccount = async ({
+  password = null,
+  confirmation = 'DELETE',
+  idToken = null,
+} = {}) => {
   const payload = {
     confirmation: String(confirmation || '').trim(),
   };
 
   if (password !== null && password !== undefined && String(password).length > 0) {
     payload.password = String(password);
+  }
+
+  if (idToken !== null && idToken !== undefined && String(idToken).trim().length > 0) {
+    payload.id_token = String(idToken).trim();
   }
 
   const response = await apiClient.delete('/user', {

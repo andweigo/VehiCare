@@ -1450,7 +1450,19 @@ export const AuthProvider = ({
       throw new Error('You must be signed in to delete your account.');
     }
 
-    const response = await deleteAccountApi({ password, confirmation });
+    let idToken = null;
+    if (!password) {
+      try {
+        idToken = await getIdToken(true);
+      } catch (tokenErr) {
+        console.warn(
+          '[AuthContext] Could not fetch Firebase ID token for passwordless deletion:',
+          tokenErr?.message || tokenErr,
+        );
+      }
+    }
+
+    const response = await deleteAccountApi({ password, confirmation, idToken });
 
     try {
       await deleteCurrentFirebaseUser(password);

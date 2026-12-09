@@ -311,7 +311,10 @@ class AuthController extends Controller
         }
 
         $user->firebase_uid = $user->firebase_uid ?? $firebaseUid;
-        if (Schema::hasColumn('users', 'auth_provider') && empty($user->auth_provider)) {
+        if (
+            Schema::hasColumn('users', 'auth_provider')
+            && (empty($user->auth_provider) || $this->isFirebaseGoogleOnlyAccount($firebaseAccount))
+        ) {
             $user->auth_provider = 'google';
         }
         $user->avatar = $avatar ?? $user->avatar;
@@ -615,6 +618,26 @@ class AuthController extends Controller
     }
 
     /**
+     * Check whether a verified Firebase account payload represents a Google-only user
+     * (has google.com linked and no email/password provider).
+     */
+    private function isFirebaseGoogleOnlyAccount(array $firebaseAccount): bool
+    {
+        $providers = $firebaseAccount['providerUserInfo'] ?? [];
+        if (! is_array($providers)) {
+            return false;
+        }
+
+        $providerIds = array_map(
+            static fn ($entry) => strtolower((string) ($entry['providerId'] ?? '')),
+            $providers
+        );
+
+        return in_array('google.com', $providerIds, true)
+            && ! in_array('password', $providerIds, true);
+    }
+
+    /**
      * Get current user profile with subscription status evaluation.
      */
     public function me(Request $request): JsonResponse
@@ -672,6 +695,29 @@ class AuthController extends Controller
         }
 
         $isGoogleAccount = strtolower((string) ($user->auth_provider ?? 'email')) === 'google';
+
+        // Legacy Google-only accounts created before auth_provider existed may still have
+        // auth_provider = 'email'. Allow a verified Firebase ID token proving this user
+        // has only Google sign-in (no password provider) to delete without a password.
+        $idToken = trim((string) $request->input('id_token', ''));
+        if (! $isGoogleAccount && $idToken !== '') {
+            try {
+                $firebaseAccount = $this->verifyFirebaseIdToken($idToken);
+                $tokenUid = (string) ($firebaseAccount['localId'] ?? '');
+                $tokenEmail = strtolower((string) ($firebaseAccount['email'] ?? ''));
+                $matchesUser = ($tokenUid !== '' && ! empty($user->firebase_uid) && $tokenUid === (string) $user->firebase_uid)
+                    || ($tokenEmail !== '' && (bool) ($firebaseAccount['emailVerified'] ?? false) && $tokenEmail === strtolower((string) $user->email));
+
+                if ($matchesUser && $this->isFirebaseGoogleOnlyAccount($firebaseAccount)) {
+                    $isGoogleAccount = true;
+                }
+            } catch (\Throwable $e) {
+                Log::warning('[AuthController] Firebase token check during destroyAccount failed', [
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
 
         $rules = [
             'confirmation' => ['required', 'string'],
