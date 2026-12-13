@@ -35,9 +35,11 @@ class Diagnostic extends Model
         'history_insights',
         'clarification_questions',
         'request_key',
+        'resolved_at',
     ];
 
     protected $casts = [
+        'resolved_at' => 'datetime',
         'possible_causes' => 'array',
         'recommended_actions' => 'array',
         'maintenance_tasks' => 'array',

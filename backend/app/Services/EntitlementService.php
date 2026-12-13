@@ -146,6 +146,76 @@ class EntitlementService
      * Items are strictly categorized (confirmed repair vs maintenance vs past hypothesis)
      * so that the AI never treats unconfirmed hypotheses as confirmed repairs or fabricates history.
      */
+    /**
+     * Small, every-plan snapshot of the user's garage so Revy can answer "what's next?" without asking.
+     * Only the owner's own data; never shared through any cache (the AI service keys its cache on it).
+     */
+    public function getGarageSummary(?User $user, ?Vehicle $vehicle): array
+    {
+        if (!$user || !$vehicle || $vehicle->user_id !== $user->id) {
+            return [];
+        }
+
+        $vehicleName = fn (Vehicle $v) => trim(($v->custom_brand ?: $v->vehicleBrand?->name ?: '') . ' ' . ($v->custom_model ?: $v->vehicleModel?->name ?: ''));
+
+        $otherVehicles = $user->vehicles()
+            ->whereNull('archived_at')
+            ->where('id', '!=', $vehicle->id)
+            ->with(['vehicleBrand', 'vehicleModel'])
+            ->limit(4)
+            ->get()
+            ->map(fn (Vehicle $v) => ['id' => $v->id, 'name' => $vehicleName($v)])
+            ->all();
+
+        $today = now()->startOfDay();
+        $pendingTasks = MaintenanceRecord::where('user_id', $user->id)
+            ->where('vehicle_id', $vehicle->id)
+            ->where('status', 'pending')
+            ->orderByRaw('due_date IS NULL, due_date ASC')
+            ->limit(3)
+            ->get()
+            ->map(fn (MaintenanceRecord $m) => [
+                'title' => $m->title,
+                'due_date' => $m->due_date?->format('Y-m-d'),
+                'overdue' => $m->due_date !== null && $m->due_date->lt($today),
+            ])
+            ->all();
+
+        $lastService = MaintenanceRecord::where('user_id', $user->id)
+            ->where('vehicle_id', $vehicle->id)
+            ->where('status', 'completed')
+            ->latest('performed_at')
+            ->first();
+
+        $latestOdometer = MaintenanceRecord::where('user_id', $user->id)
+            ->where('vehicle_id', $vehicle->id)
+            ->whereNotNull('odometer')
+            ->latest('performed_at')
+            ->value('odometer');
+
+        $health = app(VehicleHealthService::class)->forVehicle($vehicle);
+
+        return [
+            'first_name' => (string) strtok(trim((string) $user->name), ' '),
+            'health' => [
+                'score' => $health['score'],
+                'label' => $health['label'],
+                'reasons' => array_map(
+                    fn ($f) => "{$f['label']} ({$f['detail']}, {$f['points']})",
+                    array_slice($health['factors'], 0, 3)
+                ),
+            ],
+            'active_vehicle_id' => $vehicle->id,
+            'other_vehicles' => $otherVehicles,
+            'pending_tasks' => $pendingTasks,
+            'last_service' => $lastService ? [
+                'title' => $lastService->title,
+                'date' => $lastService->performed_at?->format('Y-m-d'),
+            ] : null,
+            'latest_odometer_km' => $latestOdometer !== null ? (int) $latestOdometer : null,
+        ];
+    }
+
     public function getAuthorizedHistoricalContext(?User $user, ?Vehicle $vehicle): array
     {
         if (!$user || !$vehicle || $vehicle->user_id !== $user->id) {

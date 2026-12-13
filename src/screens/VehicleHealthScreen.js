@@ -1,6 +1,8 @@
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
+  DeviceEventEmitter,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,6 +19,7 @@ import SplitScreenHeader from '../components/SplitScreenHeader';
 import VehicleHealthSpeedometer from '../components/VehicleHealthSpeedometer';
 import { useVehicle } from '../context/VehicleContext';
 import useVehicleHealth from '../hooks/useVehicleHealth';
+import vehicleApi from '../api/vehicleApi';
 import {
   BRAND,
   STUDIO_CYAN,
@@ -78,11 +81,33 @@ const VehicleHealthScreen = ({ navigation }) => {
 
   const {
     healthPercentage,
+    healthFactors,
     healthData,
     completedRecommendations,
     loading,
     refreshVehicleHealth,
   } = useVehicleHealth();
+
+  const handleIssueWentAway = useCallback(factor => {
+    Alert.alert(
+      'Did this problem go away?',
+      `"${factor.label}" will stop affecting your health score. If it comes back, ask Revy again.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Yes, it went away',
+          onPress: async () => {
+            try {
+              await vehicleApi.resolveDiagnostic(factor.diagnostic_id);
+              DeviceEventEmitter.emit('vehicleHealthChanged');
+            } catch (error) {
+              Alert.alert('Could not update', 'Check your connection and try again.');
+            }
+          },
+        },
+      ],
+    );
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -256,6 +281,42 @@ const VehicleHealthScreen = ({ navigation }) => {
             />
           </View>
         </View>
+
+        {/* WHY THIS SCORE: the exact reasons from the server formula */}
+        {Array.isArray(healthFactors) && healthFactors.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={[styles.sectionEyebrow, { color: BRAND }]}>WHY THIS SCORE</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>What is lowering it</Text>
+            <View style={[styles.factorList, { borderTopColor: theme.border }]}>
+              {healthFactors.map((factor, index) => (
+                <View
+                  key={`${factor.label}-${index}`}
+                  style={[styles.factorRow, { borderBottomColor: theme.border }]}
+                >
+                  <View style={styles.factorContent}>
+                    <Text style={[styles.factorTitle, { color: theme.text }]} numberOfLines={2}>
+                      {factor.label}
+                    </Text>
+                    <Text style={[styles.factorMeta, { color: theme.textSecondary }]}>
+                      {factor.detail}
+                    </Text>
+                    {factor.diagnostic_id ? (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Mark ${factor.label} as gone`}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => handleIssueWentAway(factor)}
+                      >
+                        <Text style={[styles.factorAction, { color: BRAND }]}>It went away</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.factorPoints, { color: theme.text }]}>{factor.points}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {/* IMPROVE HEALTH CTA */}
         <TouchableOpacity
@@ -493,6 +554,15 @@ const styles = StyleSheet.create({
   },
   factorList: {
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  factorPoints: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 15,
+  },
+  factorAction: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 12.5,
+    marginTop: 6,
   },
   factorRow: {
     flexDirection: 'row',

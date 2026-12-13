@@ -31,6 +31,7 @@ import { getVehiclePhotoMap } from '../services/storageService';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
+  describeDue,
   getVehicleIconName,
   getVehicleMaintenanceCategories,
   getVehicleRecommendations,
@@ -111,7 +112,6 @@ const MaintenanceScreen = ({ navigation, route }) => {
     completedCount,
     loading,
     markAsDone,
-    undo,
     isRecommendationCompleted,
   } = useMaintenanceRecommendations();
 
@@ -801,32 +801,21 @@ const MaintenanceScreen = ({ navigation, route }) => {
                   typeof rec.category === 'string'
                     ? rec.category
                     : rec.category?.name || 'Routine';
-                const dueLabel =
-                  rec.urgency === 'urgent' || rec.isDiagnostic || rec.priority === 'Urgent'
-                    ? 'Overdue'
-                    : rec.interval || 'Due soon';
+                const dueLabel = describeDue(rec);
 
                 const handleToggleQueueItem = async () => {
-                  const nextDone = !isDone;
-                  setOptimisticDoneMap(prev => ({ ...prev, [recKey]: nextDone }));
+                  // Completing is final (no undo), so a done item cannot be toggled back.
+                  if (isDone) return;
+                  setOptimisticDoneMap(prev => ({ ...prev, [recKey]: true }));
                   try {
-                    if (nextDone) {
-                      if (typeof markAsDone === 'function') {
-                        await markAsDone(rec);
-                      }
-                      showToast({
-                        type: 'success',
-                        title: 'Marked as Done',
-                        message: `"${rec.title || rec.task || 'Maintenance task'}" completed.`,
-                      });
-                    } else if (typeof undo === 'function') {
-                      await undo(rec);
-                      showToast({
-                        type: 'info',
-                        title: 'Moved to Pending',
-                        message: `"${rec.title || rec.task || 'Maintenance task'}" was restored.`,
-                      });
-                    }
+                    // markAsDone already shows an error alert and returns false when saving fails.
+                    const saved = typeof markAsDone === 'function' ? await markAsDone(rec) : false;
+                    if (saved === false) return;
+                    showToast({
+                      type: 'success',
+                      title: 'Marked as Done',
+                      message: `"${rec.title || rec.task || 'Maintenance task'}" completed.`,
+                    });
                   } finally {
                     setOptimisticDoneMap(prev => {
                       const copy = { ...prev };
@@ -932,17 +921,6 @@ const MaintenanceScreen = ({ navigation, route }) => {
                         Marked as done
                       </Text>
                     </View>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`Undo ${item.what_to_do || item.title || 'completed recommendation'}`}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      activeOpacity={0.75}
-                      onPress={() => undo(item)}
-                    >
-                      <Text style={[styles.studioSectionAction, { color: ORANGE, fontFamily: 'Inter_18pt-SemiBold' }]}>
-                        Undo
-                      </Text>
-                    </TouchableOpacity>
                   </View>
                 ))}
               </View>

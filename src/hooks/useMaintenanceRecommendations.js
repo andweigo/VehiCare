@@ -89,8 +89,8 @@ export const useMaintenanceRecommendationsInternal = () => {
   const [loadingDiagnostics, setLoadingDiagnostics] = useState(() => Boolean(activeVehicleId));
   const [initialDiagnosticsLoaded, setInitialDiagnosticsLoaded] = useState(false);
   const [localCompletedIds, setLocalCompletedIds] = useState([]);
+  const [serverHealth, setServerHealth] = useState(null);
   const maintenanceWriteIdsRef = useRef(new Set());
-  const autoSyncedTitlesRef = useRef(new Set());
   const fetchRequestIdRef = useRef(0);
 
   // Scope state strictly to the currently selected activeVehicleId so switching vehicles
@@ -139,7 +139,6 @@ export const useMaintenanceRecommendationsInternal = () => {
 
   useEffect(() => {
     let isCancelled = false;
-    autoSyncedTitlesRef.current = new Set();
 
     if (!activeVehicleId) {
       setCachedHealthEntry({ vehicleId: null, score: null });
@@ -439,22 +438,38 @@ export const useMaintenanceRecommendationsInternal = () => {
     }
   }, [vehicleProfile, activeVehicleId, isAuthenticated, userId]);
 
+  // The server score is the single source of truth when signed in; the local formula is only a guest/offline fallback.
+  const fetchServerHealth = useCallback(async () => {
+    if (!isAuthenticated || !activeVehicleId) {
+      setServerHealth(null);
+      return;
+    }
+    const data = await vehicleApi.getVehicleHealth(activeVehicleId);
+    setServerHealth(data && typeof data.score === 'number' ? { ...data, vehicleId: String(activeVehicleId) } : null);
+  }, [isAuthenticated, activeVehicleId]);
+
   useEffect(() => {
     fetchVehicleDiagnostics();
-  }, [fetchVehicleDiagnostics]);
+    fetchServerHealth();
+  }, [fetchVehicleDiagnostics, fetchServerHealth]);
 
   useEffect(() => {
     const sub = DeviceEventEmitter.addListener('vehicleHealthChanged', () => {
       fetchVehicleDiagnostics();
+      fetchServerHealth();
     });
     return () => {
       sub.remove();
     };
-  }, [fetchVehicleDiagnostics]);
+  }, [fetchVehicleDiagnostics, fetchServerHealth]);
+
+  const activeServerHealth =
+    serverHealth && serverHealth.vehicleId === String(activeVehicleId) ? serverHealth : null;
 
   // Distinct Maintenance Tasks (Action-oriented Inspections & Tasks)
   const maintenanceTasks = useMemo(
-    () => extractMaintenanceTasks(effectiveDiagnostics, effectiveRepairRecords, vehicleProfile),
+    // A diagnosis the user marked "it went away" no longer produces follow-up tasks.
+    () => extractMaintenanceTasks((effectiveDiagnostics || []).filter(d => !d?.resolved_at), effectiveRepairRecords, vehicleProfile),
     [effectiveDiagnostics, effectiveRepairRecords, vehicleProfile],
   );
 
@@ -470,14 +485,57 @@ export const useMaintenanceRecommendationsInternal = () => {
     [vehicleProfile],
   );
 
+  // Routine checks repeat: a completion only counts until the item's interval has passed.
+  const intervalByKey = useMemo(() => {
+    const map = new Map();
+    baselineRecommendations.forEach(rec => {
+      if (!rec.intervalDays) return;
+      const titleKey = normalizeKey(rec.title);
+      [String(rec.id), normalizeKey(rec.id), titleKey].forEach(key => {
+        if (key) map.set(key, { titleKey, days: rec.intervalDays });
+      });
+    });
+    return map;
+  }, [baselineRecommendations]);
+
+  const lastDoneAtByTitle = useMemo(() => {
+    const map = new Map();
+    (effectiveMaintenanceRecords || []).forEach(record => {
+      if (record?.status !== 'completed') return;
+      const key = normalizeKey(record.title);
+      const doneAt = Date.parse(record.performed_at || record.updated_at || record.created_at || '');
+      if (key && !Number.isNaN(doneAt) && doneAt > (map.get(key) || 0)) map.set(key, doneAt);
+    });
+    return map;
+  }, [effectiveMaintenanceRecords]);
+
+  const isRoutineKeyStillDone = useCallback(
+    key => {
+      const interval = intervalByKey.get(key);
+      const lastDoneAt = interval ? lastDoneAtByTitle.get(interval.titleKey) : null;
+      return Boolean(lastDoneAt) && Date.now() - lastDoneAt < interval.days * 86400000;
+    },
+    [intervalByKey, lastDoneAtByTitle],
+  );
+
   const diagnosticRecommendations = useMemo(
     () => maintenanceTasks,
     [maintenanceTasks],
   );
 
   const allRecommendations = useMemo(
-    () => mergeRecommendations(diagnosticRecommendations, baselineRecommendations, vehicleProfile),
-    [diagnosticRecommendations, baselineRecommendations, vehicleProfile],
+    () => mergeRecommendations(diagnosticRecommendations, baselineRecommendations, vehicleProfile).map(item => {
+      if (!item.intervalDays) return item;
+      const lastDoneAt = lastDoneAtByTitle.get(normalizeKey(item.title));
+      return lastDoneAt
+        ? {
+          ...item,
+          lastDoneAt: new Date(lastDoneAt).toISOString(),
+          nextDueAt: new Date(lastDoneAt + item.intervalDays * 86400000).toISOString(),
+        }
+        : item;
+    }),
+    [diagnosticRecommendations, baselineRecommendations, vehicleProfile, lastDoneAtByTitle],
   );
 
   // Set of completed item IDs and normalized title keys for active vehicle
@@ -535,8 +593,13 @@ export const useMaintenanceRecommendationsInternal = () => {
       });
     }
 
+    // Routine checks drop out of "done" once their interval passes (local keys carry no date, so they never extend it).
+    Array.from(ids).forEach(key => {
+      if (intervalByKey.has(key) && !isRoutineKeyStillDone(key)) ids.delete(key);
+    });
+
     return ids;
-  }, [localCompletedIds, hookCompletedRecs, effectiveMaintenanceRecords]);
+  }, [localCompletedIds, hookCompletedRecs, effectiveMaintenanceRecords, intervalByKey, isRoutineKeyStillDone]);
 
   // Checks if an item or ID is marked as completed
   const isRecommendationCompleted = useCallback(
@@ -569,95 +632,8 @@ export const useMaintenanceRecommendationsInternal = () => {
     [completedIdsSet],
   );
 
-  // Persist generated recommendations as pending maintenance records. This
-  // gives the maintenance history a record as soon as VehiCare recommends a
-  // task; completion later updates that same record instead of creating a
-  // second one.
-  useEffect(() => {
-    if (
-      !isAuthenticated ||
-      !activeVehicleId ||
-      !isCurrentVehicleLoaded ||
-      !initialDiagnosticsLoaded ||
-      loadingDiagnostics ||
-      !Array.isArray(allRecommendations) ||
-      allRecommendations.length === 0
-    ) {
-      return;
-    }
-
-    const existingTitles = new Set(
-      (effectiveMaintenanceRecords || [])
-        .filter(record => record?.status !== 'cancelled')
-        .map(record => normalizeKey(record?.title))
-        .filter(Boolean),
-    );
-    const recommendationTitles = new Set();
-    const pendingRecommendations = allRecommendations.filter(item => {
-      const title = typeof item === 'object' ? item.title : item;
-      const titleKey = normalizeKey(title);
-      if (
-        !titleKey ||
-        existingTitles.has(titleKey) ||
-        recommendationTitles.has(titleKey) ||
-        autoSyncedTitlesRef.current.has(titleKey) ||
-        isRecommendationCompleted(item)
-      ) {
-        return false;
-      }
-      recommendationTitles.add(titleKey);
-      autoSyncedTitlesRef.current.add(titleKey);
-      return true;
-    });
-
-    if (pendingRecommendations.length === 0) return;
-
-    const vehicleId = Number.parseInt(activeVehicleId, 10);
-    if (!Number.isInteger(vehicleId)) return;
-
-    let cancelled = false;
-    const syncRecommendations = async () => {
-      const created = await Promise.allSettled(pendingRecommendations.map(item => {
-        const recommendation = typeof item === 'object' ? item : { title: String(item) };
-        return vehicleApi.createMaintenanceRecord({
-          vehicle_id: vehicleId,
-          diagnostic_id: recommendation.diagnosisId && !isNaN(Number(recommendation.diagnosisId))
-            ? Number(recommendation.diagnosisId)
-            : null,
-          title: String(recommendation.title || 'Maintenance task').trim(),
-          description: recommendation.description || null,
-          service_type: recommendation.serviceType || 'General Inspection',
-          status: 'pending',
-          due_date: recommendation.dueDate || null,
-          urgency: recommendation.priority || 'Routine',
-          is_inspection: Boolean(recommendation.isInspection),
-        });
-      }));
-
-      if (!cancelled && created.some(result => result.status === 'fulfilled')) {
-        try {
-          DeviceEventEmitter?.emit?.('vehicleHealthChanged');
-        } catch (_) {}
-      }
-    };
-
-    syncRecommendations().catch(error => {
-      console.warn('Automatic maintenance recommendation sync failed:', error?.message);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    activeVehicleId,
-    allRecommendations,
-    effectiveMaintenanceRecords,
-    initialDiagnosticsLoaded,
-    isAuthenticated,
-    isCurrentVehicleLoaded,
-    isRecommendationCompleted,
-    loadingDiagnostics,
-  ]);
+  // Recommendations stay suggestions until the user acts on them: marking one done creates its record
+  // (markAsDone). Creating pending records silently made deleted tasks reappear on every launch.
 
   // Mark item as completed across all screens, AsyncStorage, and backend
   const markAsDone = useCallback(
@@ -747,7 +723,7 @@ export const useMaintenanceRecommendationsInternal = () => {
         return next;
       });
 
-      const optimisticRecord = savedBackendRecord || {
+      const fallbackRecord = {
         id: `completed-${String(id)}`,
         vehicle_id: activeVehicleId,
         diagnostic_id: safeDiagId,
@@ -760,6 +736,8 @@ export const useMaintenanceRecommendationsInternal = () => {
         urgency: typeof item === 'object' && item.priority ? item.priority : 'Routine',
         is_inspection: true,
       };
+      // Keep title and completion time even if the server response omits them: routine-interval tracking needs both.
+      const optimisticRecord = savedBackendRecord ? { ...fallbackRecord, ...savedBackendRecord } : fallbackRecord;
 
       setMaintenanceRecords(prev => {
         const list = Array.isArray(prev) ? prev : [];
@@ -1122,6 +1100,7 @@ export const useMaintenanceRecommendationsInternal = () => {
   // Determine active unresolved diagnostics for the currently selected vehicle
   const activeUnresolvedDiags = useMemo(() => {
     return (effectiveDiagnostics || []).filter(d => {
+      if (d?.resolved_at) return false;
       const diagIdStr = String(d.id);
       const isRepaired = (effectiveRepairRecords || []).some(
         r => String(r.diagnostic_id || r.diagnosticId) === diagIdStr && (r.status || 'completed') === 'completed',
@@ -1158,6 +1137,7 @@ export const useMaintenanceRecommendationsInternal = () => {
   }, [effectiveMaintenanceRecords]);
 
   const calculatedScore = useMemo(() => {
+    if (activeServerHealth) return activeServerHealth.score;
     // If backend profile provides an authoritative vehicle health score, use it
     if (typeof vehicleInitialScore === 'number' && !isNaN(vehicleInitialScore)) {
       const activeUrgentDiags = activeUnresolvedDiags.filter(d => {
@@ -1192,12 +1172,23 @@ export const useMaintenanceRecommendationsInternal = () => {
     }
 
     return Math.max(25, Math.min(92, 100 - penalty));
-  }, [vehicleInitialScore, activeUnresolvedDiags, overdueMaintenanceTasks, completedCount]);
+  }, [vehicleInitialScore, activeUnresolvedDiags, overdueMaintenanceTasks, completedCount, activeServerHealth]);
 
   // Calculate Maintenance Health & Status for Active Vehicle
   // Colors dynamically scale with the health score (higher health = better color),
   // while the badge reflects the active vehicle's real condition.
   const healthStatus = useMemo(() => {
+    if (activeServerHealth) {
+      const icons = { CRITICAL: 'warning', ATTENTION: 'report-problem', GOOD: 'schedule', OPTIMAL: 'check-circle' };
+      const top = Array.isArray(activeServerHealth.factors) ? activeServerHealth.factors[0] : null;
+      return {
+        label: activeServerHealth.label,
+        code: activeServerHealth.code,
+        color: getHealthScoreColor(activeServerHealth.score),
+        icon: icons[activeServerHealth.code] || 'check-circle',
+        explanation: top ? `${top.label}: ${top.detail}` : 'All vehicle systems are checked and running normally.',
+      };
+    }
     const urgentDiags = activeUnresolvedDiags.filter(d => {
       const sev = String(d.severity || '').toLowerCase();
       return sev === 'high' || sev === 'critical' || sev === 'urgent';
@@ -1251,7 +1242,7 @@ export const useMaintenanceRecommendationsInternal = () => {
       icon: 'check-circle',
       explanation: 'All vehicle systems are checked and running normally.',
     };
-  }, [activeUnresolvedDiags, overdueMaintenanceTasks, calculatedScore]);
+  }, [activeUnresolvedDiags, overdueMaintenanceTasks, calculatedScore, activeServerHealth]);
 
   const maintenanceHealth = useMemo(() => {
     if (
@@ -1332,6 +1323,7 @@ export const useMaintenanceRecommendationsInternal = () => {
     healthStatus: healthStatus || DEFAULT_HEALTH_STATUS,
     maintenanceHealth: typeof maintenanceHealth === 'number' ? maintenanceHealth : null,
     healthScore: typeof maintenanceHealth === 'number' ? maintenanceHealth : null,
+    healthFactors: activeServerHealth?.factors || [],
     healthPercentage: typeof maintenanceHealth === 'number' ? Math.min(100, Math.max(0, Math.round(maintenanceHealth))) : null,
     loading,
     initialDiagnosticsLoaded: !!initialDiagnosticsLoaded,

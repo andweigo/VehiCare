@@ -18,8 +18,24 @@ class AIAssistantActionService
     /**
      * Dispatch an action by name to its corresponding handler method.
      */
+    /** Every action execute() handles; the AI service keeps the same list (ASSISTANT_ACTIONS). */
+    public const ACTIONS = [
+        'create_vehicle', 'update_vehicle', 'switch_active_vehicle', 'get_vehicle_details', 'get_all_user_vehicles',
+        'generate_maintenance_plan', 'create_maintenance_task', 'create_maintenance_schedule', 'create_maintenance_reminder',
+        'update_maintenance_schedule', 'get_upcoming_maintenance', 'complete_maintenance_task',
+        'get_diagnostic_history', 'create_diagnostic_followup_task', 'record_repair_outcome', 'reassess_vehicle_issue',
+        'log_maintenance_record', 'get_maintenance_history', 'update_maintenance_record', 'summarize_vehicle_expenses',
+        'generate_vehicle_care_report', 'calculate_vehicle_priority', 'rank_user_vehicles', 'get_vehicle_attention_summary',
+        'generate_proactive_briefing',
+    ];
+
     public function execute(User $user, string $action, array $params = []): array
     {
+        // The model may send a name or "" as vehicle_id; anything non-numeric falls back to the active vehicle.
+        if (array_key_exists('vehicle_id', $params)) {
+            $params['vehicle_id'] = is_numeric($params['vehicle_id']) ? (int) $params['vehicle_id'] : null;
+        }
+
         Log::info('[AIAssistantActionService] Executing action', [
             'user_id' => $user->id,
             'action' => $action,
@@ -619,6 +635,12 @@ class AIAssistantActionService
             } catch (\Throwable) {}
         }
         if (!empty($params['status'])) {
+            if (!in_array($params['status'], ['pending', 'in_progress', 'completed', 'cancelled'], true)) {
+                return ['success' => false, 'message' => 'Unknown maintenance status.', 'code' => 'MISSING_REQUIRED_FIELDS'];
+            }
+            if ($record->blocksStatusChangeTo($params['status'])) {
+                return ['success' => false, 'message' => "Completed services can't be reopened. Log a new task instead.", 'code' => 'COMPLETED_RECORD_LOCKED'];
+            }
             $updates['status'] = $params['status'];
         }
         if (!empty($params['notes'])) {
@@ -1258,39 +1280,8 @@ class AIAssistantActionService
 
     public function calculateVehicleHealthScore(Vehicle $vehicle, $activeDiags = null, $pendingTasks = null): int
     {
-        if ($activeDiags === null) {
-            $activeDiags = Diagnostic::where('vehicle_id', $vehicle->id)
-                ->whereDoesntHave('repairRecords', function ($q) {
-                    $q->where('status', 'completed');
-                })
-                ->get();
-        }
-
-        if ($pendingTasks === null) {
-            $pendingTasks = MaintenanceRecord::where('vehicle_id', $vehicle->id)
-                ->where('status', 'pending')
-                ->get();
-        }
-
-        if ($activeDiags->isEmpty()) {
-            $now = now();
-            $overdueCount = $pendingTasks->filter(function ($t) use ($now) {
-                return $t->due_date && Carbon::parse($t->due_date)->lt($now);
-            })->count();
-
-            if ($overdueCount === 0) {
-                return 94;
-            }
-            return max(70, 94 - ($overdueCount * 6));
-        }
-
-        $urgentCount = $activeDiags->filter(function ($d) {
-            $sev = strtolower((string) $d->severity);
-            return in_array($sev, ['critical', 'urgent', 'high']);
-        })->count();
-
-        $penalty = ($urgentCount * 25) + (($activeDiags->count() - $urgentCount) * 12);
-        return max(30, min(95, 100 - $penalty));
+        // One formula for the app, Revy and every screen (see VehicleHealthService).
+        return app(\App\Services\VehicleHealthService::class)->forVehicle($vehicle)['score'];
     }
 
     protected function resolvePendingInspections(int $userId, RepairRecord $record): void

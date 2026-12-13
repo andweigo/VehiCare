@@ -39,7 +39,6 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
     groupedCategories,
     loading,
     markAsDone,
-    undo,
   } = useMaintenanceRecommendations();
   const showSkeleton = useScreenSkeleton(
     loading,
@@ -433,13 +432,6 @@ const MaintenanceCategoryScreen = ({ route, navigation }) => {
                   </Text>
                 </View>
 
-                <TouchableOpacity
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  activeOpacity={0.72}
-                  onPress={() => undo(item)}
-                >
-                  <Text style={[styles.undoText, { color: BRAND }]}>Undo</Text>
-                </TouchableOpacity>
               </View>
             ))}
 

@@ -110,6 +110,27 @@ export const diagnosisInputSchema = z.object({
   entitlements: entitlementsInputSchema,
   historical_context: historicalContextInputSchema,
   diagnostic_state: diagnosticStateSchema,
+  // Every-plan garage snapshot from Laravel (EntitlementService::getGarageSummary). Invalid data is dropped, not rejected.
+  garage: z.preprocess(
+    ensureObject,
+    z.object({
+      first_name: z.string().max(60).optional().nullable(),
+      active_vehicle_id: z.number().int().positive().optional().nullable(),
+      other_vehicles: z.array(z.object({ id: z.number().int(), name: z.string().max(120) })).max(10).optional().default([]),
+      pending_tasks: z.array(z.object({
+        title: z.string().max(255).nullable(),
+        due_date: z.string().max(20).nullable().optional(),
+        overdue: z.boolean().optional(),
+      })).max(10).optional().default([]),
+      last_service: z.object({ title: z.string().max(255).nullable(), date: z.string().max(20).nullable().optional() }).nullable().optional(),
+      latest_odometer_km: z.number().nullable().optional(),
+      health: z.object({
+        score: z.number(),
+        label: z.string().max(60),
+        reasons: z.array(z.string().max(200)).max(5).optional().default([]),
+      }).nullable().optional(),
+    }).catch({}).default({})
+  ),
   vehicle_context: z.preprocess(
     ensureObject,
     z.object({

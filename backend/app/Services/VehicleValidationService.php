@@ -9,6 +9,7 @@ use App\Models\VehicleYear;
 use App\Services\AI\AIServiceClient;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 class VehicleValidationService
 {
@@ -32,6 +33,35 @@ class VehicleValidationService
         protected ?AIServiceClient $aiServiceClient = null
     ) {
         $this->aiServiceClient = $aiServiceClient ?? app(AIServiceClient::class);
+    }
+
+    // Daily caps on Gemini-backed validation (cache misses only): protects the shared Gemini quota from scripted lookups.
+    private const AI_DAILY_LIMIT_PER_CALLER = 30;
+    private const AI_DAILY_LIMIT_GLOBAL = 300;
+
+    /**
+     * Reserve one AI validation call for today; false means skip AI and use the database fallback.
+     */
+    protected function reserveAiValidationBudget(): bool
+    {
+        $userId = request()?->user('sanctum')?->id;
+        $caller = $userId ? 'user:' . $userId : 'ip:' . (request()?->ip() ?? 'unknown');
+        $limits = [
+            'vehicle-validation-ai:' . $caller => self::AI_DAILY_LIMIT_PER_CALLER,
+            'vehicle-validation-ai:global' => self::AI_DAILY_LIMIT_GLOBAL,
+        ];
+
+        foreach ($limits as $key => $max) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                Log::warning('[VehicleValidationService] Daily AI validation limit reached', ['key' => $key]);
+                return false;
+            }
+        }
+        foreach (array_keys($limits) as $key) {
+            RateLimiter::hit($key, 86400);
+        }
+
+        return true;
     }
 
     /**
@@ -231,13 +261,15 @@ class VehicleValidationService
         // Cache Key for model production range
         $cacheKey = 'vehicle_validation_model:' . StrSlug($vehicleType) . ':' . StrSlug($brand) . ':' . StrSlug($modelName);
 
-        $modelValidation = Cache::remember($cacheKey, now()->addDays(14), function () use ($vehicleType, $brand, $modelName, $dbYears) {
+        // Cache::remember never stores null, so a failed lookup would call Gemini again on every request; gate it.
+        $modelValidation = Cache::get($cacheKey);
+        if ($modelValidation === null && $this->reserveAiValidationBudget()) {
             $aiResult = $this->geminiService->validateVehicleData($vehicleType, $brand, $modelName);
             if ($aiResult && !empty($aiResult['suggested_years'])) {
-                return $aiResult;
+                $modelValidation = $aiResult;
+                Cache::put($cacheKey, $aiResult, now()->addDays(14));
             }
-            return null;
-        });
+        }
 
         if ($modelValidation && !empty($modelValidation['suggested_years'])) {
             $suggested = array_map('intval', $modelValidation['suggested_years']);
@@ -289,7 +321,8 @@ class VehicleValidationService
 
         // Tier 2: Call AI Validator (Node.js AI microservice primary, direct Gemini fallback)
         $aiResult = null;
-        if ($this->aiServiceClient) {
+        $aiAllowed = $this->reserveAiValidationBudget();
+        if ($aiAllowed && $this->aiServiceClient) {
             try {
                 $aiResult = $this->aiServiceClient->validateVehicle($vehicleType, $brand, $model, $year, $modelNumber);
             } catch (\Throwable $e) {
@@ -297,7 +330,7 @@ class VehicleValidationService
             }
         }
 
-        if (!$aiResult || ($aiResult['status'] ?? '') === 'validation_unavailable') {
+        if ($aiAllowed && (!$aiResult || ($aiResult['status'] ?? '') === 'validation_unavailable')) {
             try {
                 $geminiResult = $this->geminiService->validateVehicleData($vehicleType, $brand, $model, $year, $modelNumber);
                 if (is_array($geminiResult)) {

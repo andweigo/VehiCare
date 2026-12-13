@@ -67,6 +67,7 @@ class CacheService {
       userId = null,
       historicalContext = {},
       diagnosticState = {},
+      garage = {},
       analysisDepth = 'balanced',
       stepContextKey = null,
       promptVersion = 'diagnosis-v2',
@@ -141,6 +142,8 @@ class CacheService {
       history: historyPart,
       historicalContext: createHash('sha256').update(JSON.stringify(historicalContext || {})).digest('hex'),
       diagnosticState: createHash('sha256').update(JSON.stringify(diagnosticState || {})).digest('hex'),
+      // Garage data is per user: replies that used it must never be served to someone else.
+      garage: createHash('sha256').update(JSON.stringify(garage || {})).digest('hex'),
     };
 
     const payloadHash = createHash('sha256')

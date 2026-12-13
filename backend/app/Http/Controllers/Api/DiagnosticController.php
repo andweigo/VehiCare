@@ -48,6 +48,28 @@ class DiagnosticController extends Controller
         $this->onboardingService = $onboardingService;
     }
 
+    /** "It went away": the user closes a diagnosis without a logged repair, so it stops lowering the health score. */
+    public function resolve(Request $request, int $id)
+    {
+        $diagnostic = Diagnostic::where('id', $id)->where('user_id', $request->user()->id)->firstOrFail();
+        if ($diagnostic->resolved_at === null) {
+            $diagnostic->update(['resolved_at' => now()]);
+        }
+
+        return response()->json(['status' => 'success', 'data' => ['id' => $diagnostic->id, 'resolved_at' => $diagnostic->resolved_at?->toIso8601String()]]);
+    }
+
+    /** The language chosen in the app's Settings (en, fil or taglish). */
+    protected function resolvePreferredLanguage(Request $request): string
+    {
+        $language = strtolower(trim((string) ($request->input('language') ?: $request->header('X-User-Language', 'en'))));
+        if (in_array($language, ['en', 'fil', 'taglish'], true)) {
+            return $language;
+        }
+
+        return str_starts_with($language, 'fil') || $language === 'tl' ? 'fil' : 'en';
+    }
+
     protected function toSafeString($value, string $default = ''): string
     {
         if (is_string($value)) {
@@ -90,11 +112,10 @@ class DiagnosticController extends Controller
         Diagnostic $diagnostic
     ): void {
         $createdTasks = [];
+        // Possible causes are guesses, not to-dos, so they never become tasks.
         $rawTasks = !empty($diagnostic->maintenance_tasks)
             ? $diagnostic->maintenance_tasks
-            : (!empty($diagnostic->recommended_actions)
-                ? $diagnostic->recommended_actions
-                : (!empty($diagnostic->possible_causes) ? $diagnostic->possible_causes : []));
+            : (!empty($diagnostic->recommended_actions) ? $diagnostic->recommended_actions : []);
 
         foreach ($rawTasks as $task) {
             $taskTitle = is_string($task)
@@ -109,48 +130,34 @@ class DiagnosticController extends Controller
                 $cleanTitle = trim($taskTitle);
             }
             $cleanTitle = ucfirst($cleanTitle);
-            $subTitle = substr($cleanTitle, 0, 30);
+            $cleanTitle = mb_substr($cleanTitle, 0, 255);
+
+            // Exact title only: prefix matching let an old, unrelated task hide a new problem.
             $alreadyPending = \App\Models\MaintenanceRecord::where('user_id', $user->id)
                 ->where('vehicle_id', $vehicle->id)
                 ->where('status', 'pending')
-                ->where(function ($query) use ($cleanTitle, $subTitle) {
-                    $query->where('title', $cleanTitle)
-                        ->orWhere('title', 'like', '%' . $subTitle . '%');
-                })
+                ->where('title', $cleanTitle)
                 ->exists();
 
             if ($alreadyPending) {
                 continue;
             }
 
-            // Exclude tasks already completed unless due again
-            $alreadyCompleted = \App\Models\MaintenanceRecord::where('user_id', $user->id)
+            // Skip only if the same check was done very recently; a new diagnosis later deserves a new task.
+            $doneRecently = \App\Models\MaintenanceRecord::where('user_id', $user->id)
                 ->where('vehicle_id', $vehicle->id)
                 ->where('status', 'completed')
-                ->where(function ($query) use ($cleanTitle, $subTitle) {
-                    $query->where('title', $cleanTitle)
-                        ->orWhere('title', 'like', '%' . $subTitle . '%');
-                })
-                ->where(function ($query) {
-                    $query->whereNull('due_date')
-                        ->orWhere('due_date', '>', now());
-                })
+                ->where('title', $cleanTitle)
+                ->where('performed_at', '>=', now()->subDays(14))
                 ->exists();
 
-            if ($alreadyCompleted) {
+            if ($doneRecently) {
                 continue;
             }
 
             $urgency = is_array($task) && !empty($task['urgency'])
                 ? $task['urgency']
                 : (in_array(strtoupper((string) $diagnostic->severity), ['HIGH', 'CRITICAL']) ? 'Urgent' : 'Routine');
-
-            $dueDays = match (strtoupper((string) $urgency)) {
-                'IMMEDIATE' => 1,
-                'URGENT', 'HIGH' => 3,
-                'MODERATE', 'MEDIUM' => 7,
-                default => 14,
-            };
 
             $desc = is_array($task) ? ($task['description'] ?? null) : null;
             if (is_array($task) && !empty($task['why_it_matters']) && empty($desc)) {
@@ -189,7 +196,8 @@ class DiagnosticController extends Controller
                 'is_inspection' => true,
                 'urgency' => $urgency,
                 'performed_at' => null,
-                'due_date' => now()->addDays($dueDays),
+                // No automatic due date: the user schedules it, so ignored suggestions never count as overdue.
+                'due_date' => null,
                 'cost' => 0,
                 'notes' => $notes,
             ]);
@@ -321,7 +329,9 @@ class DiagnosticController extends Controller
             'vehicle_model' => 'nullable|string|max:120',
             'vehicle_year' => 'nullable',
             'model_number' => 'nullable|string|max:120',
-            'history' => 'nullable|array',
+            // The app sends the last 6 turns; cap size so a crafted request cannot overload the AI pipeline.
+            'history' => 'nullable|array|max:20',
+            'history.*.content' => 'nullable|string|max:20000',
             'diagnostic_state' => 'nullable',
             'step_context' => 'nullable',
         ]);
@@ -332,15 +342,15 @@ class DiagnosticController extends Controller
             $rawStepContext = is_array($decodedStep) ? $decodedStep : null;
         }
         $stepContext = is_array($rawStepContext) && !empty($rawStepContext) ? [
-            'guide_title' => substr(trim((string) ($rawStepContext['guide_title'] ?? '')), 0, 250),
+            'guide_title' => mb_substr(trim((string) ($rawStepContext['guide_title'] ?? '')), 0, 250),
             'step_number' => max(1, min(100, (int) ($rawStepContext['step_number'] ?? 1))),
             'total_steps' => max(1, min(100, (int) ($rawStepContext['total_steps'] ?? 1))),
-            'step_title' => substr(trim((string) ($rawStepContext['step_title'] ?? '')), 0, 250),
-            'step_instructions' => substr(trim((string) ($rawStepContext['step_instructions'] ?? '')), 0, 1500),
-            'step_check' => isset($rawStepContext['step_check']) ? substr(trim((string) $rawStepContext['step_check']), 0, 600) : null,
-            'step_warning' => isset($rawStepContext['step_warning']) ? substr(trim((string) $rawStepContext['step_warning']), 0, 600) : null,
+            'step_title' => mb_substr(trim((string) ($rawStepContext['step_title'] ?? '')), 0, 250),
+            'step_instructions' => mb_substr(trim((string) ($rawStepContext['step_instructions'] ?? '')), 0, 1500),
+            'step_check' => isset($rawStepContext['step_check']) ? mb_substr(trim((string) $rawStepContext['step_check']), 0, 600) : null,
+            'step_warning' => isset($rawStepContext['step_warning']) ? mb_substr(trim((string) $rawStepContext['step_warning']), 0, 600) : null,
             'steps_summary' => is_array($rawStepContext['steps_summary'] ?? null)
-                ? array_values(array_map(fn ($s) => substr(trim((string) $s), 0, 300), array_slice($rawStepContext['steps_summary'], 0, 20)))
+                ? array_values(array_map(fn ($s) => mb_substr(trim((string) $s), 0, 300), array_slice($rawStepContext['steps_summary'], 0, 20)))
                 : [],
         ] : null;
 
@@ -515,6 +525,38 @@ class DiagnosticController extends Controller
                     'reason' => $validation['error'],
                     'message' => $validation['message'],
                 ], 422);
+            }
+        }
+
+        $preferredLanguage = $this->resolvePreferredLanguage($request);
+
+        // Small talk gets a fixed reply: no Gemini call and no consultation used.
+        if ($inputType === 'text' && empty($mediaBase64) && $stepContext === null) {
+            $lastAssistantText = '';
+            foreach (array_reverse($validated['history'] ?? []) as $turn) {
+                if (($turn['role'] ?? null) !== 'user') {
+                    $lastAssistantText = (string) ($turn['content'] ?? '');
+                    break;
+                }
+            }
+            $quickReply = app(\App\Services\AI\RevyQuickReplyService::class)->reply(
+                (string) $validated['symptoms'],
+                $preferredLanguage,
+                $user ? (string) strtok(trim((string) $user->name), ' ') : '',
+                $vehicle ? trim(($vehicle->custom_brand ?: $vehicle->vehicleBrand?->name ?: '') . ' ' . ($vehicle->custom_model ?: $vehicle->vehicleModel?->name ?: '')) : '',
+                $lastAssistantText
+            );
+            if ($quickReply !== null) {
+                return response()->json(['status' => 'success', 'data' => [
+                    'type' => 'conversation',
+                    'status' => 'conversation',
+                    'response' => $quickReply['response'],
+                    'suggested_actions' => $quickReply['suggested_actions'],
+                    'plan_tier' => $entitlements['plan'],
+                    'entitlements' => $entitlements,
+                    'ai_source' => 'quick_reply',
+                    'remaining_consultations' => $usageStats['remaining'],
+                ]], 200);
             }
         }
 
@@ -724,10 +766,6 @@ class DiagnosticController extends Controller
             || ($reqVehicleName !== '' && strtolower($reqVehicleName) !== 'active vehicle')
         );
 
-        $preferredLanguage = strtolower(trim((string) ($request->input('language') ?: $request->header('X-User-Language', 'en'))));
-        if (!in_array($preferredLanguage, ['en', 'fil', 'taglish'], true)) {
-            $preferredLanguage = str_starts_with($preferredLanguage, 'fil') || $preferredLanguage === 'tl' ? 'fil' : 'en';
-        }
 
         $vehicleInfo = [
             'type' => $this->toSafeString($vehicle?->vehicleType?->name ?? $request->input('vehicle_type'), 'Vehicle'),
@@ -822,7 +860,8 @@ class DiagnosticController extends Controller
                         $diagnosticState,
                         $rootSymptom,
                         $analysisDepth,
-                        $stepContext
+                        $stepContext,
+                        $this->entitlementService->getGarageSummary($user, $vehicle)
                     );
                     $aiSource = $analysis['ai_source'] ?? 'gemini';
                 } catch (AIServiceException $microserviceException) {
@@ -865,6 +904,10 @@ class DiagnosticController extends Controller
             }
 
             $intentType = strtolower($analysis['type'] ?? 'conversation');
+            // Covers the direct-Gemini fallback too: a proposal for an action we cannot run is shown as plain conversation.
+            if ($intentType === 'action_proposal' && !in_array($analysis['action'] ?? null, \App\Services\AI\AIAssistantActionService::ACTIONS, true)) {
+                $intentType = 'conversation';
+            }
 
             // Action Proposal Intent (Conversational vehicle management, maintenance, priorities, briefings)
             // Checked BEFORE mismatch/switch-confirmation so adding/switching vehicles is never hijacked

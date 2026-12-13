@@ -190,7 +190,7 @@ const vehicleNoun = (vehicleContext = {}) => {
   return 'vehicle';
 };
 
-const normLang = (language) => {
+export const normLang = (language) => {
   const l = String(language || 'en').toLowerCase();
   if (l.startsWith('fil') || l === 'tl') return 'fil';
   if (l === 'taglish') return 'taglish';

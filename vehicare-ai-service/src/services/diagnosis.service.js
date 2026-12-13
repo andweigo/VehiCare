@@ -1,6 +1,6 @@
 import config from '../config/env.js';
 import { getGeminiModelName } from '../config/gemini.js';
-import { buildDiagnosisPrompt, buildStepClarificationPrompt, isGeneralQuestion } from '../prompts/diagnosis.prompt.js';
+import { ASSISTANT_ACTIONS, buildDiagnosisPrompt, buildStepClarificationPrompt, isGeneralQuestion } from '../prompts/diagnosis.prompt.js';
 import { applySafetyRules } from '../safety/diagnosis-safety.js';
 import {
   RELEVANCE_VERDICT,
@@ -8,7 +8,7 @@ import {
   buildScopeResponse,
   collectResponseText,
   detectLanguageMismatch,
-  detectUserInputLanguage,
+  normLang,
   enforceResponseScope,
   evaluateRelevance,
 } from '../safety/relevance.js';
@@ -142,13 +142,22 @@ const normalizeSuggestedActions = (items) => {
       const kind = ['assistant_action', 'navigate', 'prompt'].includes(String(item.kind || '').toLowerCase())
         ? String(item.kind).toLowerCase()
         : (item.action ? 'assistant_action' : item.route ? 'navigate' : 'prompt');
+      let action = typeof item.action === 'string' && item.action.trim() ? item.action.trim().slice(0, 100) : null;
+      const prompt = typeof item.prompt === 'string' && item.prompt.trim() ? item.prompt.trim().slice(0, 300) : null;
+      let safeKind = kind;
+      if (action && !ASSISTANT_ACTIONS.has(action)) action = null;
+      if (safeKind === 'assistant_action' && !action) {
+        // An action chip the server cannot run falls back to its prompt, or is dropped.
+        if (!prompt) return null;
+        safeKind = 'prompt';
+      }
       return {
         label,
-        kind,
-        action: typeof item.action === 'string' && item.action.trim() ? item.action.trim().slice(0, 100) : null,
+        kind: safeKind,
+        action,
         parameters: item.parameters && typeof item.parameters === 'object' && !Array.isArray(item.parameters) ? item.parameters : {},
         route: typeof item.route === 'string' && item.route.trim() ? item.route.trim().slice(0, 80) : null,
-        prompt: typeof item.prompt === 'string' && item.prompt.trim() ? item.prompt.trim().slice(0, 300) : null,
+        prompt,
         requires_confirmation: item.requires_confirmation !== false,
         confirmation_summary: typeof item.confirmation_summary === 'string' && item.confirmation_summary.trim()
           ? item.confirmation_summary.trim().slice(0, 400)
@@ -184,6 +193,7 @@ const runDiagnosisPipeline = async (payload) => {
     entitlements = {},
     historical_context: historicalContext = {},
     diagnostic_state: diagnosticState = { assessments: [] },
+    garage = {},
   } = payload;
   const {
     symptoms,
@@ -208,7 +218,8 @@ const runDiagnosisPipeline = async (payload) => {
       : requestedDepth;
   const inputType = rawInputType === 'voice' ? 'audio' : rawInputType;
   const savedLanguage = userContext?.language || 'en';
-  const language = detectUserInputLanguage(symptoms, savedLanguage);
+  // The language chosen in Settings is authoritative; replies never switch language per message.
+  const language = normLang(savedLanguage);
   const isStepClarification = Boolean(stepContext && typeof stepContext === 'object' && (stepContext.step_title || stepContext.guide_title));
 
   // Audio is always validated before cache lookup, deduplication, text
@@ -298,6 +309,7 @@ const runDiagnosisPipeline = async (payload) => {
     plan: entitlements?.plan || userContext?.plan || 'free',
     historicalContext,
     diagnosticState,
+    garage,
     promptVersion: `${PROMPT_POLICY_VERSION}:${getGeminiModelName()}`,
   };
   let cacheKey = null;
@@ -387,6 +399,7 @@ const runDiagnosisPipeline = async (payload) => {
               entitlements,
               historicalContext,
               diagnosticState,
+              garage,
             });
 
         let response;
@@ -453,6 +466,7 @@ const runDiagnosisPipeline = async (payload) => {
               entitlements,
               historicalContext,
               diagnosticState,
+              garage,
               mediaFallbackMode: true,
               originalMediaType: inputType,
             });
@@ -566,19 +580,27 @@ const runDiagnosisPipeline = async (payload) => {
         jsonObject.image_vehicle_match === 'possible_mismatch' ||
         jsonObject.vehicle_context_status === 'mismatch';
 
-      const isActionProposal = !isMismatchResponse && (
+      const proposedAction = typeof jsonObject.action === 'string' ? jsonObject.action.trim() : '';
+      const looksLikeProposal = !isMismatchResponse && (
         type === 'action_proposal' ||
         jsonObject.status === 'action_proposal' ||
-        Boolean(jsonObject.action)
+        (!type && Boolean(proposedAction))
       );
+      // A proposal without a real action is the model offering or asking ("Want me to schedule it?"):
+      // deliver it as conversation instead of a Confirm card that fails with "Unknown action".
+      const isActionProposal = looksLikeProposal && ASSISTANT_ACTIONS.has(proposedAction);
+      if (looksLikeProposal && !isActionProposal) {
+        logger.warn('AI_INVALID_ACTION_DOWNGRADED', requestId, { action: proposedAction.slice(0, 60) || null });
+      }
 
-      const isSwitchConfirmationResponse = !isActionProposal && (
+      const isSwitchConfirmationResponse = !looksLikeProposal && (
         type === 'vehicle_switch_confirmation_required' ||
         jsonObject.status === 'vehicle_switch_confirmation_required' ||
         jsonObject.vehicle_context_status === 'different_vehicle_mentioned'
       );
 
       const isConversationResponse = !isMismatchResponse && !isSwitchConfirmationResponse && !isActionProposal && (
+        looksLikeProposal ||
         type === 'conversation' ||
         jsonObject.status === 'conversation' ||
         jsonObject.type === 'out_of_scope' ||
@@ -597,7 +619,7 @@ const runDiagnosisPipeline = async (payload) => {
         finalDiagnosisData = {
           type: 'action_proposal',
           status: 'action_proposal',
-          action: String(jsonObject.action || 'generic_action'),
+          action: proposedAction,
           parameters: typeof jsonObject.parameters === 'object' && jsonObject.parameters !== null ? jsonObject.parameters : {},
           requires_confirmation: jsonObject.requires_confirmation !== false,
           confirmation_summary: typeof jsonObject.confirmation_summary === 'string' ? jsonObject.confirmation_summary.slice(0, 1000) : null,
@@ -609,7 +631,9 @@ const runDiagnosisPipeline = async (payload) => {
           ? jsonObject.response.trim()
           : (typeof jsonObject.message === 'string' && jsonObject.message.trim()
             ? jsonObject.message.trim()
-            : (typeof jsonObject.summary === 'string' ? jsonObject.summary.trim() : 'I am Revy, here to help with your vehicle diagnostics and care.'));
+            : (typeof jsonObject.confirmation_summary === 'string' && jsonObject.confirmation_summary.trim()
+              ? jsonObject.confirmation_summary.trim()
+              : (typeof jsonObject.summary === 'string' && jsonObject.summary.trim() ? jsonObject.summary.trim() : 'I am Revy, here to help with your vehicle diagnostics and care.')));
         
         finalDiagnosisData = {
           type: 'conversation',
@@ -920,7 +944,13 @@ const runDiagnosisPipeline = async (payload) => {
 
       // 10. Cache Successful Response (bypass cache if media fallback, mismatch, switch confirmation,
       // scope replacement, or a wrong-language answer was produced)
-      if (!mediaFallbackUsed && !isMismatchResponse && !isSwitchConfirmationResponse && !scopeReplaced && !languageMismatch) {
+      if (geminiResponse.truncated) {
+        logger.warn('AI_RESPONSE_TRUNCATED', requestId, { requestType, model: modelUsed });
+      }
+      if (
+        !mediaFallbackUsed && !isMismatchResponse && !isSwitchConfirmationResponse && !scopeReplaced && !languageMismatch
+        && !geminiResponse.truncated && finalDiagnosisData.type !== 'action_proposal'
+      ) {
         try {
           cacheService.set(cacheKeyParams, finalDiagnosisData, requestId);
         } catch (cacheSetErr) {
@@ -1313,7 +1343,7 @@ export const processDiagnosisRequest = async (payload) => {
   const userContext = payload?.user_context || {};
   const vehicleContext = payload?.vehicle_context || {};
   const savedLanguage = userContext.language || 'en';
-  const language = detectUserInputLanguage(diagnosis.symptoms, savedLanguage);
+  const language = normLang(savedLanguage);
   const requestId = payload?.request_id;
   const inputType = diagnosis.input_type === 'voice' ? 'audio' : diagnosis.input_type;
   const hasMedia = Boolean(diagnosis.media_base64);

@@ -38,7 +38,8 @@ class AIServiceClient
         array $diagnosticState = [],
         ?string $rootSymptom = null,
         ?string $analysisDepth = 'balanced',
-        ?array $stepContext = null
+        ?array $stepContext = null,
+        array $garage = []
     ): array {
         if ($this->secret === '') {
             throw new AIServiceException(
@@ -62,6 +63,7 @@ class AIServiceClient
             ],
             'entitlements' => empty($entitlements) ? (object) [] : $entitlements,
             'historical_context' => empty($historicalContext) ? (object) [] : $historicalContext,
+            'garage' => empty($garage) ? (object) [] : $garage,
             'diagnostic_state' => empty($diagnosticState) ? (object) ['assessments' => []] : $diagnosticState,
 
             'vehicle_context' => [

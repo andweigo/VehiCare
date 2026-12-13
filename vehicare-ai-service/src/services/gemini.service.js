@@ -594,11 +594,12 @@ export const callGemini = async (params, client = null) => {
 
   const requestDeadline = startTime + totalBudgetMs;
   const baseMaxTokens = isConversation
-    ? (config.gemini.maxOutputTokens?.conversation || 1024)
+    ? (config.gemini.maxOutputTokens?.conversation || 2048)
     : (config.gemini.maxOutputTokens?.diagnostic || 2048);
   const normalizedDepth = String(analysisDepth || 'balanced').toLowerCase();
   const depthMultiplier = normalizedDepth === 'quick' ? 0.65 : normalizedDepth === 'deep' ? 1.5 : 1;
-  const maxOutputTokens = Math.min(4096, Math.max(512, Math.round(baseMaxTokens * depthMultiplier)));
+  // Floor of 1024: output budget only costs tokens, not requests, and short caps cut replies mid-sentence.
+  const maxOutputTokens = Math.min(4096, Math.max(1024, Math.round(baseMaxTokens * depthMultiplier)));
 
   const media = mediaBase64
     ? validateAndDecodeMedia(
@@ -852,10 +853,17 @@ export const callGemini = async (params, client = null) => {
             remainingBudgetMs: requestDeadline - Date.now(),
             outputLength: textOutput.length,
             fallbackUsed,
+            // Token counts from Gemini, to see what each kind of request really costs on the quota.
+            promptTokens: response?.usageMetadata?.promptTokenCount ?? null,
+            outputTokens: response?.usageMetadata?.candidatesTokenCount ?? null,
+            thinkingTokens: response?.usageMetadata?.thoughtsTokenCount ?? null,
+            totalTokens: response?.usageMetadata?.totalTokenCount ?? null,
           });
 
           return {
             text: textOutput,
+            // Hit the output cap: the JSON was cut off and later "repaired", so the reply may be incomplete.
+            truncated: response?.candidates?.[0]?.finishReason === 'MAX_TOKENS',
             modelUsed: modelName,
             fallbackUsed,
             durationMs: generationDurationMs,

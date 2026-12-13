@@ -823,6 +823,25 @@ const vehicleApi = {
     }
   },
 
+  // Server-side health score (same formula Revy uses) with the reasons behind it.
+  getVehicleHealth: async vehicleId => {
+    try {
+      const config = await buildAuthConfig();
+      const response = await apiClient.get(`/vehicles/${vehicleId}/health`, config);
+      return response?.data?.data || null;
+    } catch (error) {
+      console.warn('API Error in getVehicleHealth:', error?.message);
+      return null;
+    }
+  },
+
+  // "It went away": close a diagnosis so it stops lowering the health score.
+  resolveDiagnostic: async diagnosticId => {
+    const config = await buildAuthConfig();
+    const response = await apiClient.post(`/diagnostics/${diagnosticId}/resolve`, {}, config);
+    return response?.data?.data || null;
+  },
+
   getMaintenanceRecords: async (params = {}) => {
     try {
       const config = await buildAuthConfig();

@@ -77,13 +77,13 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     loading: hookLoading,
     isRecommendationCompleted: isRecCompletedHook,
     markAsDone: markAsDoneHook,
-    undo: undoHook,
     diagnostics: hookDiagnostics,
     repairRecords: hookRepairRecords,
     completedRecommendationIds: hookCompletedIds,
   } = useSafeMaintenanceRecommendations();
 
-  const healthPercentage = typeof hookHealthPercentage === 'number' ? hookHealthPercentage : 100;
+  // null while loading: never flash 100% before the real score arrives.
+  const healthPercentage = typeof hookHealthPercentage === 'number' ? hookHealthPercentage : null;
   const healthStatus = hookHealthStatus || 'Looking good';
   const loading = hookLoading;
   const showSkeleton = useScreenSkeleton(loading, 'SmartRecommendations');
@@ -200,11 +200,13 @@ const SmartRecommendationsScreen = ({ navigation }) => {
   |--------------------------------------------------------------------------
   */
 
+  // The AI's preventive advice from past diagnoses comes first; the routine checklist is only a fallback
+  // so the screen is not empty before the first diagnosis.
   const recommendations = useMemo(() => {
-    if (Array.isArray(allRecommendations) && allRecommendations.length > 0) {
-      return allRecommendations;
+    if (Array.isArray(hookSmartRecommendations) && hookSmartRecommendations.length > 0) {
+      return hookSmartRecommendations;
     }
-    return Array.isArray(hookSmartRecommendations) ? hookSmartRecommendations : [];
+    return Array.isArray(allRecommendations) ? allRecommendations : [];
   }, [allRecommendations, hookSmartRecommendations]);
 
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'do_this_now' | 'coming_up_soon' | 'helpful_tips'
@@ -247,21 +249,15 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     [recommendations, completedRecommendationIds, vehicleProfile],
   );
 
-  const displayedItems = useMemo(() => {
-    if (activeTab === 'do_this_now') return triSections.doThisNow;
-    if (activeTab === 'coming_up_soon') return triSections.comingUpSoon;
-    if (activeTab === 'helpful_tips') return triSections.helpfulTips;
-    return recommendations;
-  }, [activeTab, triSections, recommendations]);
-
   const allOrderedItems = useMemo(() => {
     const combined = [
       ...triSections.doThisNow,
       ...triSections.comingUpSoon,
       ...triSections.helpfulTips,
     ];
-    return combined.length > 0 ? combined : recommendations;
-  }, [triSections, recommendations]);
+    // Every open item lands in a section; an empty result means everything is done, so show the empty state.
+    return combined;
+  }, [triSections]);
 
   const currentTabItems = useMemo(() => {
     if (activeTab === 'do_this_now') return triSections.doThisNow;
@@ -318,30 +314,6 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     [markAsDoneHook],
   );
 
-  const undoRecommendation = useCallback(
-    itemOrId => {
-      if (!itemOrId) return;
-      if (typeof undoHook === 'function') {
-        undoHook(itemOrId);
-      } else {
-        const id = typeof itemOrId === 'object' ? itemOrId?.id : itemOrId;
-        setLocalCompletedIds(prev => prev.filter(itemId => itemId !== id));
-      }
-      const label =
-        typeof itemOrId === 'object'
-          ? itemOrId?.what_to_do || itemOrId?.title
-          : null;
-      setInspectToast({
-        visible: true,
-        type: 'info',
-        title: 'Inspection Undone',
-        message: label
-          ? `"${label}" was moved back to pending.`
-          : 'Recommendation moved back to pending.',
-      });
-    },
-    [undoHook],
-  );
 
   useEffect(() => {
     Animated.timing(itemOpacity, {
@@ -380,6 +352,16 @@ const SmartRecommendationsScreen = ({ navigation }) => {
   }, [progressPercentage, progressWidth]);
 
   const healthTheme = useMemo(() => {
+    if (typeof healthPercentage !== 'number') {
+      return {
+        color: '#94A3B8',
+        bgColor: 'rgba(148, 163, 184, 0.14)',
+        borderColor: 'rgba(148, 163, 184, 0.35)',
+        glowColor: 'rgba(148, 163, 184, 0.20)',
+        label: 'CHECKING',
+        conditionText: 'Checking vehicle health…',
+      };
+    }
     if (healthPercentage >= 90) {
       return {
         color: '#10B981',
@@ -449,14 +431,15 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     vehicleProfile?.photo ||
     null;
 
-  const displayHealth = typeof healthPercentage === 'number' ? healthPercentage : 44;
 
   const displayStatusLabel = (
     healthStatus?.label && healthStatus.label !== 'No maintenance activity yet'
       ? healthStatus.label
       : (typeof healthStatus === 'string' && healthStatus !== 'No maintenance activity yet'
           ? healthStatus
-          : (displayHealth >= 80 ? 'Looking good' : 'Needs attention'))
+          : (typeof healthPercentage !== 'number'
+            ? 'Checking…'
+            : (healthPercentage >= 80 ? 'Looking good' : 'Needs attention')))
   );
 
   const vehicleName = getVehicleDisplayName(vehicleProfile, 'Your Vehicle');
@@ -535,8 +518,9 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                   backgroundColor: isDark ? STUDIO_LIME : '#16A34A',
                 },
               ]}
-              activeOpacity={0.8}
-              onPress={() => undoRecommendation(item)}
+              activeOpacity={1}
+              disabled
+              accessibilityState={{ disabled: true }}
             >
               <Text
                 includeFontPadding={false}
@@ -835,15 +819,6 @@ const SmartRecommendationsScreen = ({ navigation }) => {
                     <Text style={[styles.studioRecDue, { color: theme.textSecondary }]}>
                       Marked as inspected
                     </Text>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`Undo ${item.what_to_do || item.title || 'completed recommendation'}`}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      activeOpacity={0.76}
-                      onPress={() => undoRecommendation(item)}
-                    >
-                      <Text style={[styles.studioGuideActionText, { color: BRAND }]}>Undo</Text>
-                    </TouchableOpacity>
                   </View>
                 </View>
               ))}

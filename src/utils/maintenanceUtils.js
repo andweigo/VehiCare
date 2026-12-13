@@ -97,7 +97,7 @@ export const getVehicleIconName = vehicleTypeValue => {
 /**
  * Get baseline preventive maintenance recommendations based on vehicle type.
  */
-export const getVehicleRecommendations = vehicleProfile => {
+const getBaseVehicleRecommendations = vehicleProfile => {
   const normalizedType = resolveVehicleTypeString(vehicleProfile).toLowerCase();
   const isMotorcycle = normalizedType.includes('moto') || normalizedType.includes('motor') || normalizedType.includes('scooter');
   const isBicycle = !isMotorcycle && (normalizedType.includes('bicycle') || normalizedType.includes('bike') || normalizedType.includes('cycle'));
@@ -232,6 +232,97 @@ export const getVehicleRecommendations = vehicleProfile => {
       source: 'preventive',
     },
   ];
+};
+
+// How often each routine check comes back after it is marked done (days).
+const ROUTINE_INTERVALS = {
+  'check-tire-pressure': { days: 14, label: 'Every 2 weeks' },
+  'check-engine-oil': { days: 30, label: 'Monthly' },
+  'inspect-brakes': { days: 90, label: 'Every 3 months' },
+  'check-lights': { days: 30, label: 'Monthly' },
+  'inspect-drive-chain': { days: 14, label: 'Every 2 weeks' },
+  'inspect-cvt-belt': { days: 180, label: 'Every 6 months' },
+  'check-coolant': { days: 30, label: 'Monthly' },
+  'check-battery': { days: 90, label: 'Every 3 months' },
+  'inspect-bike-brakes': { days: 30, label: 'Monthly' },
+  'clean-bike-chain': { days: 30, label: 'Monthly' },
+  'check-wheel-condition': { days: 60, label: 'Every 2 months' },
+};
+
+// Common Philippine-market scooters (CVT belt drive, no chain) and liquid-cooled motorcycles.
+const SCOOTER_MODELS = ['click', 'beat', 'pcx', 'adv', 'airblade', 'air blade', 'nmax', 'aerox', 'mio', 'fazzio', 'gravis', 'xmax', 'burgman', 'skydrive', 'address', 'avenis', 'dio', 'scoopy', 'genio', 'vario', 'zoomer', 'tmax', 'fino', 'giorno', 'lead'];
+const LIQUID_COOLED_MODELS = ['sniper', 'nmax', 'aerox', 'pcx', 'adv', 'click', 'xmax', 'raider', 'tmax', 'r15', 'mt-15', 'cbr', 'ninja', 'duke', 'rs150', 'winner'];
+
+const modelTextOf = (vehicleProfile = {}) => [
+  vehicleProfile.model, vehicleProfile.model_name, vehicleProfile.custom_model,
+  vehicleProfile.vehicleModel?.name, vehicleProfile.vehicle_model?.name, vehicleProfile.name,
+]
+  .filter(v => typeof v === 'string')
+  .join(' ')
+  .toLowerCase();
+
+const matchesModel = (modelText, list) =>
+  list.some(name => new RegExp(`(^|[^a-z0-9])${name.replace(/[-\s]/g, '[-\\s]?')}([^a-z]|$)`).test(modelText));
+
+/**
+ * Routine checklist for a vehicle: fits the drivetrain (chain vs CVT belt), adds coolant for liquid-cooled
+ * models, and gives every item a repeat interval so it comes back when it is due again.
+ */
+export const getVehicleRecommendations = vehicleProfile => {
+  const base = getBaseVehicleRecommendations(vehicleProfile);
+  const normalizedType = resolveVehicleTypeString(vehicleProfile).toLowerCase();
+  const modelText = modelTextOf(vehicleProfile || {});
+  const isScooter = normalizedType.includes('scooter') || matchesModel(modelText, SCOOTER_MODELS);
+  const hasChainItem = base.some(item => item.id === 'inspect-drive-chain');
+
+  let items = base;
+  if (hasChainItem && isScooter) {
+    items = items.map(item => (item.id === 'inspect-drive-chain'
+      ? {
+        ...item,
+        id: 'inspect-cvt-belt',
+        title: 'Inspect CVT belt',
+        description: 'Scooters use a CVT belt instead of a chain. Have the belt and rollers checked for wear and cracks.',
+        icon: 'settings',
+      }
+      : item));
+  }
+  if (hasChainItem && matchesModel(modelText, LIQUID_COOLED_MODELS)) {
+    items = [...items, {
+      id: 'check-coolant',
+      title: 'Check coolant level',
+      description: 'Your engine is liquid-cooled. Keep the reservoir between MIN and MAX with the engine cold.',
+      category: 'Maintenance',
+      icon: 'water-drop',
+      priority: 'Recommended',
+      scoreImpact: 3,
+      source: 'preventive',
+    }];
+  }
+
+  return items.map(item => {
+    const interval = ROUTINE_INTERVALS[item.id];
+    return interval ? { ...item, intervalDays: interval.days, intervalLabel: interval.label } : item;
+  });
+};
+
+/**
+ * Short due label from real dates only (never guessed from priority).
+ */
+export const describeDue = (rec = {}, now = new Date()) => {
+  const raw = rec.nextDueAt || rec.dueDate || rec.due_date || null;
+  const due = raw ? new Date(raw) : null;
+  if (due && !Number.isNaN(due.getTime())) {
+    const days = Math.round((new Date(due).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
+    if (days < 0) return 'Overdue';
+    if (days === 0) return 'Due today';
+    if (days === 1) return 'Due tomorrow';
+    if (days <= 14) return `Due in ${days} days`;
+    return `Due ${due.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+  }
+  if (rec.intervalLabel) return rec.intervalLabel;
+  if (rec.isDiagnostic || rec.source === 'diagnostic') return 'From diagnosis';
+  return 'Routine check';
 };
 
 /**
@@ -1401,7 +1492,9 @@ export const ensureRecommendationGuide = (item, vehicleProfile) => {
         {
           number: 1,
           title: 'Turn Off Ignition & Ensure Safety',
-          instructions: 'Park the vehicle on flat ground, engage the parking brake, and turn the ignition switch completely OFF.',
+          instructions: isMotorcycle
+            ? 'Park the motorcycle on its center stand on flat ground and turn the ignition switch completely OFF.'
+            : 'Park the vehicle on flat ground, engage the parking brake, and turn the ignition switch completely OFF.',
           check: 'The instrument panel, headlights, and all electrical accessories must be completely off.',
         },
         {

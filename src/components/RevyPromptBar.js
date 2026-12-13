@@ -682,6 +682,7 @@ const RevyPromptBar = ({
             </TouchableOpacity>
           </View>
         ) : (
+          <>
           <TextInput
             ref={inputRef}
             value={value}
@@ -701,10 +702,24 @@ const RevyPromptBar = ({
             placeholderTextColor={theme.placeholder || theme.textSecondary}
             style={[styles.input, { color: theme.text }]}
             multiline
-            maxLength={1000}
+            maxLength={MAX_PROMPT_LENGTH}
             returnKeyType="send"
             onSubmitEditing={handlePrimaryTilePress}
           />
+          {value.length >= PROMPT_COUNTER_FROM && (
+            <Text
+              style={[
+                styles.charCounter,
+                { color: value.length >= MAX_PROMPT_LENGTH ? '#E5484D' : theme.textSecondary },
+              ]}
+              accessibilityLiveRegion="polite"
+            >
+              {value.length >= MAX_PROMPT_LENGTH
+                ? `Limit reached (${MAX_PROMPT_LENGTH} characters)`
+                : `${value.length}/${MAX_PROMPT_LENGTH}`}
+            </Text>
+          )}
+          </>
         )}
 
         {/* BOTTOM TOOLBAR */}
@@ -849,6 +864,10 @@ const RevyPromptBar = ({
     </View>
   );
 };
+
+// Keep in sync with the server limits (Laravel symptoms max:2000); 1000 keeps prompts and token use small.
+export const MAX_PROMPT_LENGTH = 1000;
+const PROMPT_COUNTER_FROM = 800;
 
 const styles = StyleSheet.create({
   root: {
@@ -1026,6 +1045,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 0,
     marginBottom: 8,
+  },
+  charCounter: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 11.5,
+    textAlign: 'right',
+    marginTop: -4,
+    marginBottom: 6,
   },
   recordingInlineRow: {
     flexDirection: 'row',

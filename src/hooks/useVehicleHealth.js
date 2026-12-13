@@ -97,11 +97,12 @@ const useVehicleHealth = () => {
   // Dynamic maintenanceHealth derived from active diagnostic records and maintenance history
   // is authoritative across the entire application to prevent score divergence.
   const hasLoadedHealth = typeof maintenanceHealth === 'number' && Number.isFinite(maintenanceHealth);
-  const healthScore = hasLoadedHealth ? maintenanceHealth : (isDiagnosticsLoading ? null : 94);
+  // No made-up placeholder: show "--" until the real score is known.
+  const healthScore = hasLoadedHealth ? maintenanceHealth : null;
 
   const healthPercentage = (typeof healthScore === 'number' && Number.isFinite(healthScore))
     ? Math.min(100, Math.max(0, Math.round(healthScore)))
-    : (isDiagnosticsLoading ? null : 94);
+    : null;
 
   const rawHealthStatus = recHealthStatus || vehicleHealth?.status || vehicleHealth?.health_status;
 
@@ -194,6 +195,7 @@ const useVehicleHealth = () => {
     healthScore,
     healthPercentage,
     healthStatus,
+    healthFactors: Array.isArray(maintenance.healthFactors) ? maintenance.healthFactors : [],
     healthData: {
       maintenanceHealth,
       diagnosticItems,

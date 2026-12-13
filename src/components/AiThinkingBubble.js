@@ -1,20 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BRAND } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import RevMascot from './RevMascot';
 import ThoughtLine from './ThoughtLine';
+import { pickThinkingSteps } from '../utils/thinkingSteps';
 
-const THINKING_STEPS = [
-  'Reading your vehicle symptoms',
-  'Checking your active vehicle profile',
-  'Analyzing likely mechanical causes',
-  'Preparing clear next steps',
-];
-
-const AiThinkingBubble = ({ working = true }) => {
+const AiThinkingBubble = ({ working = true, prompt = {} }) => {
   const { theme } = useTheme();
   const [stepCount, setStepCount] = useState(1);
+  const { text, hasImage, hasVideo, hasAudio, vehicleName, lastAssistantText } = prompt;
+  const THINKING_STEPS = useMemo(
+    () => pickThinkingSteps({ text, hasImage, hasVideo, hasAudio, vehicleName, lastAssistantText }),
+    [text, hasImage, hasVideo, hasAudio, vehicleName, lastAssistantText],
+  );
 
   useEffect(() => {
     if (!working) return undefined;
@@ -26,7 +25,7 @@ const AiThinkingBubble = ({ working = true }) => {
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [working]);
+  }, [working, THINKING_STEPS]);
 
   return (
     <View style={styles.assistantContainer}>

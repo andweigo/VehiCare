@@ -721,6 +721,22 @@ export default function AskVehiCareScreen({
   );
   const isSending = isSendingLocally || isRequestPending;
 
+  // Feed the thinking indicator the message being answered so its steps match the prompt.
+  const thinkingPrompt = useMemo(() => {
+    const list = Array.isArray(chatMessages) ? chatMessages : [];
+    const userIndex = list.map(m => m?.role || m?.sender).lastIndexOf('user');
+    const userMsg = userIndex >= 0 ? list[userIndex] : null;
+    const lastAssistant = list.slice(0, Math.max(userIndex, 0)).reverse().find(m => (m?.role || m?.sender) === 'assistant');
+    return {
+      text: userMsg?.text || userMsg?.message || '',
+      hasImage: Boolean(userMsg?.imageUri),
+      hasVideo: Boolean(userMsg?.videoUri),
+      hasAudio: Boolean(userMsg?.audioUri),
+      vehicleName,
+      lastAssistantText: lastAssistant?.text || lastAssistant?.message || '',
+    };
+  }, [chatMessages, vehicleName]);
+
   useEffect(() => {
     screenMountedRef.current = true;
     return () => {
@@ -934,6 +950,14 @@ export default function AskVehiCareScreen({
           setTimeout(() => {
             scrollToBottom();
           }, 120);
+        } else {
+          // Without this the user lands on a fresh chat and cannot tell the old one failed to load.
+          showModal({
+            title: 'Could not open this chat',
+            message: 'This conversation could not be loaded. Check your connection and try again from History.',
+            type: 'error',
+            primaryLabel: 'OK',
+          });
         }
       };
       loadReopenedSession();
@@ -942,7 +966,7 @@ export default function AskVehiCareScreen({
       };
     }
     return undefined;
-  }, [historyId, historySessionParam, reopenNonceParam, fetchChatSession, navigation]);
+  }, [historyId, historySessionParam, reopenNonceParam, fetchChatSession, navigation, showModal]);
 
   useEffect(() => {
     loadUsageStats();
@@ -1855,10 +1879,14 @@ export default function AskVehiCareScreen({
         '',
       );
 
-      const history = chatMessages.slice(-6).map(m => ({
-        role: m.role || m.sender || 'user',
-        content: m.text || m.message || '',
-      }));
+      // Error and "stopped" notes are app UI, not Revy's words; sending them as history misleads the AI.
+      const history = chatMessages
+        .filter(m => !m?.requestErrorFor && !m?.isStoppedNote)
+        .slice(-6)
+        .map(m => ({
+          role: m.role || m.sender || 'user',
+          content: m.text || m.message || '',
+        }));
       const diagnosticState = {
         assessments: chatMessages
           .filter(m => m?.diagnosisData?.type === 'diagnostic')
@@ -3645,7 +3673,7 @@ export default function AskVehiCareScreen({
               ),
           )}
 
-          {isSending && <AiThinkingBubble />}
+          {isSending && <AiThinkingBubble prompt={thinkingPrompt} />}
         </ScrollView>
 
         {/* QUICK-REPLY ANSWER PILLS ABOVE COMPOSER */}

@@ -84,7 +84,7 @@ export const config = {
     },
     maxOutputTokens: {
       diagnostic: readInteger('AI_MAX_OUTPUT_TOKENS_DIAGNOSTIC', 4096),
-      conversation: readInteger('AI_MAX_OUTPUT_TOKENS_CONVERSATION', 1024),
+      conversation: readInteger('AI_MAX_OUTPUT_TOKENS_CONVERSATION', 2048),
     },
     mediaProcessingTimeoutMs: readInteger('AI_MEDIA_PROCESSING_TIMEOUT', 35000),
     mediaPollIntervalMs: readInteger('AI_MEDIA_POLL_INTERVAL', 1500),

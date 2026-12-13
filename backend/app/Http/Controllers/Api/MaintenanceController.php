@@ -65,7 +65,8 @@ class MaintenanceController extends Controller
             return response()->json(['message' => 'Vehicle ownership verification failed.'], 403);
         }
 
-        $status = $validated['status'] ?? (! empty($validated['due_date']) ? 'pending' : 'completed');
+        // A record only counts as a finished service when the caller says so (or gives the date it was done).
+        $status = $validated['status'] ?? (! empty($validated['performed_at']) ? 'completed' : 'pending');
         $duplicateQuery = MaintenanceRecord::where('user_id', $user->id)
             ->where('vehicle_id', $validated['vehicle_id'])
             ->where('title', trim($validated['title']))
@@ -164,6 +165,13 @@ class MaintenanceController extends Controller
             'is_inspection' => 'nullable|boolean',
             'urgency' => 'nullable|string|max:30',
         ]);
+
+        if (array_key_exists('status', $validated) && $record->blocksStatusChangeTo($validated['status'])) {
+            return response()->json([
+                'message' => "Completed services can't be reopened. Log a new task instead.",
+                'code' => 'COMPLETED_RECORD_LOCKED',
+            ], 422);
+        }
 
         if (array_key_exists('status', $validated)) {
             if ($validated['status'] === 'completed' && empty($validated['performed_at'])) {

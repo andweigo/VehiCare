@@ -101,6 +101,7 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api-global'])->group(func
     Route::get('/my-vehicles', [VehicleController::class, 'myVehicles']);
     Route::post('/my-vehicles/active', [VehicleController::class, 'setActiveVehicle'])->middleware('throttle:api-write');
     Route::get('/vehicles/{id}', [VehicleController::class, 'show'])->whereNumber('id');
+    Route::get('/vehicles/{id}/health', [VehicleController::class, 'health'])->whereNumber('id');
     Route::match(['put', 'patch'], '/vehicles/{id}', [VehicleController::class, 'update'])->whereNumber('id')->middleware('throttle:api-write');
     Route::delete('/vehicles/{id}', [VehicleController::class, 'destroy'])->whereNumber('id')->middleware('throttle:api-write');
     Route::post('/vehicles/{id}/unarchive', [VehicleController::class, 'unarchive'])->whereNumber('id')->middleware('throttle:api-write');
@@ -132,6 +133,7 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api-global'])->group(func
     Route::post('/ai/actions/execute', [AIAssistantActionController::class, 'execute'])->middleware('throttle:api-ai');
     Route::get('/diagnostics', [DiagnosticController::class, 'index']);
     Route::get('/diagnostics/{id}', [DiagnosticController::class, 'show'])->whereNumber('id');
+    Route::post('/diagnostics/{id}/resolve', [DiagnosticController::class, 'resolve'])->whereNumber('id')->middleware('throttle:api-write');
 
     // Unified History & Chat Sessions
     Route::get('/history', [HistoryController::class, 'index']);

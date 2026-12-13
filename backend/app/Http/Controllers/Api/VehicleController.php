@@ -364,6 +364,17 @@ class VehicleController extends Controller
         ]);
     }
 
+    /** The vehicle's health score with the reasons behind it (same formula Revy uses). */
+    public function health(Request $request, $id): JsonResponse
+    {
+        $vehicle = $request->user()->vehicles()->whereNull('archived_at')->findOrFail($id);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => app(\App\Services\VehicleHealthService::class)->forVehicle($vehicle),
+        ]);
+    }
+
     public function show(Request $request, $id): JsonResponse
     {
         $vehicle = $request->user()
