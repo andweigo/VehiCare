@@ -4,6 +4,7 @@ import vehicleApi from '../api/vehicleApi';
 import activityService from '../services/activity.service';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
+import { getErrorMessage } from '../utils/networkError';
 
 const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {}) => {
   if (!vehicleApi) {
@@ -332,10 +333,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           error,
         );
 
-        const errorMessage = 
-          error?.response?.data?.message ||
-          error?.message ||
-          'Unable to load vehicle types.';
+        const errorMessage = getErrorMessage(error, 'Unable to load vehicle types.');
 
         setVehicleTypesError(errorMessage);
         setVehicleTypes([]);
@@ -469,10 +467,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           error,
         );
 
-        const errorMessage = 
-          error?.response?.data?.message ||
-          error?.message ||
-          'Unable to load vehicle brands.';
+        const errorMessage = getErrorMessage(error, 'Unable to load vehicle brands.');
 
         setBrandsError(errorMessage);
         setBrands([]);
@@ -567,10 +562,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           error,
         );
 
-        const errorMessage = 
-          error?.response?.data?.message ||
-          error?.message ||
-          'Unable to load vehicle models.';
+        const errorMessage = getErrorMessage(error, 'Unable to load vehicle models.');
 
         setModelsError(errorMessage);
         setModels([]);
@@ -657,10 +649,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           error,
         );
 
-        const errorMessage = 
-          error?.response?.data?.message ||
-          error?.message ||
-          'Unable to load vehicle years.';
+        const errorMessage = getErrorMessage(error, 'Unable to load vehicle years.');
 
         setYearsError(errorMessage);
         setYears([]);
@@ -965,11 +954,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           } catch (error) {
             console.warn('Backend save failed for authenticated user.', error?.message || error);
 
-            const errorMessage = 
-              error?.response?.data?.message ||
-              error?.message ||
-              String(error) ||
-              'Unable to save vehicle.';
+            const errorMessage = getErrorMessage(error, 'Unable to save vehicle.');
 
             setSaveError(errorMessage);
             return null;
@@ -1024,11 +1009,7 @@ const useVehicleDetails = ({ initialMode = 'create', initialVehicle = null } = {
           error?.response?.data || error,
         );
 
-        const errorMessage = 
-          error?.response?.data?.message ||
-          error?.message ||
-          String(error) ||
-          'Unable to save vehicle.';
+        const errorMessage = getErrorMessage(error, 'Unable to save vehicle.');
 
         setSaveError(errorMessage);
 

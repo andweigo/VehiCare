@@ -27,6 +27,7 @@ import {
   STUDIO_PAPER,
 } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { getErrorMessage } from '../utils/networkError';
 
 const PROBLEM_CATEGORIES = [
   { id: 'crash', label: 'Crash / Freeze', icon: 'phonelink-erase' },
@@ -149,8 +150,7 @@ const ReportProblemScreen = ({ navigation }) => {
     } catch (err) {
       console.error('Failed to submit problem report:', err);
       setErrorMessage(
-        err?.response?.data?.message ||
-          'Unable to submit your bug report right now. Please check your connection and try again.',
+        getErrorMessage(err, 'Unable to submit your bug report right now. Please check your connection and try again.'),
       );
     } finally {
       setSubmitting(false);

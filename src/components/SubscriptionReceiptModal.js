@@ -17,6 +17,7 @@ import useCustomModal from '../hooks/useCustomModal';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import CustomModal from './CustomModal';
+import { planLimit, useAIUsage } from '../context/AIUsageContext';
 
 const SAVED_RECEIPTS_KEY = '@vehicare_saved_receipts';
 
@@ -57,6 +58,8 @@ const formatReceiptDate = dateStr => {
  * hardware slot with serrated paper edge and tear-off dismiss animation.
  */
 const SubscriptionReceiptModal = ({ visible, onClose, receipt }) => {
+  const { usage: liveUsage } = useAIUsage();
+  const entitlementText = `5 vehicles · ${planLimit(liveUsage, 'premium')} Revy/mo`;
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
   const { modalState, showModal } = useCustomModal();
@@ -151,7 +154,7 @@ const SubscriptionReceiptModal = ({ visible, onClose, receipt }) => {
       ...(customerEmail ? [`EMAIL       : ${customerEmail}`] : []),
       '------------------------------',
       `ITEM        : Premium (${cycle})`,
-      'ENTITLEMENT : 5 vehicles · 100 Revy/mo',
+      `ENTITLEMENT : ${entitlementText}`,
       `METHOD      : ${method}`,
       `STATUS      : ${status}`,
       '------------------------------',
@@ -277,7 +280,7 @@ const SubscriptionReceiptModal = ({ visible, onClose, receipt }) => {
                 </Text>
 
                 <ReceiptRow label="ITEM" value={`Premium (${cycle})`} bold />
-                <ReceiptRow label="ENTITLEMENT" value="5 vehicles · 100 Revy/mo" />
+                <ReceiptRow label="ENTITLEMENT" value={entitlementText} />
                 <ReceiptRow label="METHOD" value={method} />
                 <ReceiptRow label="STATUS" value={status} valueColor={statusColor} bold />
 

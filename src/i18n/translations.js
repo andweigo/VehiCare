@@ -35,14 +35,14 @@ export const translations = {
 
     // Language Modal
     selectLanguage: 'Select Language',
-    selectLanguageDesc: 'Choose your preferred language for VehiCare interface and AI diagnostics.',
+    selectLanguageDesc: 'Choose the language Revy uses when replying.',
 
     // Notification Preferences
     notificationPreferences: 'Notification Preferences',
     notificationSubtitle: 'Control how VehiCare keeps you informed',
     generalSec: 'GENERAL',
-    pushNotif: 'Push Notifications',
-    pushNotifSub: 'Receive system alerts on your device',
+    pushNotif: 'Pop-up Alerts',
+    pushNotifSub: 'Show a banner for new alerts while VehiCare is open',
     inAppNotif: 'In-App Notifications',
     inAppNotifSub: 'Show notification feeds inside the app',
     vehicleSec: 'VEHICLE',
@@ -73,7 +73,7 @@ export const translations = {
     serviceReferralsSub: 'Updates about your repair-service referrals',
     quietHoursSec: 'QUIET HOURS',
     quietHours: 'Quiet Hours',
-    quietHoursSub: 'Pause non-critical notifications during specific hours',
+    quietHoursSub: 'Pause non-critical pop-up alerts during these hours',
     quietHoursSafetyNote: 'Critical vehicle safety notifications may still be delivered during quiet hours.',
 
     // Vehicles & AI
@@ -130,14 +130,14 @@ export const translations = {
 
     // Language Modal
     selectLanguage: 'Pumili ng Wika',
-    selectLanguageDesc: 'Pumili ng gustong wika para sa VehiCare app at AI pagsusuri.',
+    selectLanguageDesc: 'Pumili ng wikang gagamitin ni Revy sa pagsagot.',
 
     // Notification Preferences
     notificationPreferences: 'Preferensya sa Abiso',
     notificationSubtitle: 'Pamahalaan kung paano ka inaabiso ng VehiCare',
     generalSec: 'PANGKALAHATAN',
-    pushNotif: 'Push Notifications',
-    pushNotifSub: 'Tumanggap ng abiso sa iyong aparato',
+    pushNotif: 'Pop-up na Abiso',
+    pushNotifSub: 'Magpakita ng banner para sa bagong abiso habang bukas ang VehiCare',
     inAppNotif: 'In-App Notifications',
     inAppNotifSub: 'Ipakita ang mga abiso sa loob ng app',
     vehicleSec: 'SASAKYAN',
@@ -225,14 +225,14 @@ export const translations = {
 
     // Language Modal
     selectLanguage: 'Pumili ng Language',
-    selectLanguageDesc: 'Choose your preferred language para sa VehiCare app at AI diagnostics.',
+    selectLanguageDesc: 'Piliin ang language na gagamitin ni Revy sa pagsagot.',
 
     // Notification Preferences
     notificationPreferences: 'Notification Preferences',
     notificationSubtitle: 'Manage how VehiCare keeps you updated',
     generalSec: 'GENERAL',
-    pushNotif: 'Push Notifications',
-    pushNotifSub: 'Receive system alerts sa phone mo',
+    pushNotif: 'Pop-up Alerts',
+    pushNotifSub: 'Show a banner sa bagong alerts habang open ang VehiCare',
     inAppNotif: 'In-App Notifications',
     inAppNotifSub: 'Show notification feeds inside the app',
     vehicleSec: 'VEHICLE',

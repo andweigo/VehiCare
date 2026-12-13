@@ -44,10 +44,48 @@ import WelcomeScreen from '../screens/WelcomeScreen';
 
 const Stack = createNativeStackNavigator();
 
+// Screens that need an account. Guests may use Revy (within their free tries), Repair Shops,
+// Activity, My Garage, Settings and Help; everything here sends them to sign in instead.
+export const GUEST_LOCKED_SCREENS = {
+  Maintenance: 'Keep It Maintained',
+  MaintenanceCategory: 'Keep It Maintained',
+  MaintenanceGuide: 'Maintenance Guide',
+  MaintenanceHistory: 'History',
+  History: 'History',
+  VehicleHealth: 'Vehicle Health',
+  SmartRecommendations: 'Smart Recommendations',
+  Notifications: 'Alerts',
+  NotificationPreferences: 'Notification settings',
+  MaintenanceReminders: 'Notification settings',
+  PersonalInformation: 'Personal information',
+};
+
+// Guarding the route itself covers every entry point: tab bar, sidebar, Revy results, notifications.
+export const GuestLockedScreen = ({ navigation, route }) => {
+  useEffect(() => {
+    const params = {
+      authPrompt: {
+        feature: GUEST_LOCKED_SCREENS[route.name],
+        route: { name: route.name, params: route.params ?? null },
+      },
+    };
+    const dashboardInStack = navigation.getState?.()?.routes?.some(r => r.name === 'Dashboard');
+    if (dashboardInStack) {
+      navigation.navigate('Dashboard', params); // pops back to it, removing this placeholder
+    } else {
+      navigation.replace('Dashboard', params);
+    }
+  }, [navigation, route]);
+  return null;
+};
+
+const forGuest = (isGuest, name, Component) =>
+  isGuest && GUEST_LOCKED_SCREENS[name] ? GuestLockedScreen : Component;
+
 /**
- * Shared authenticated application routes.
+ * Shared application routes. Guests get placeholders for account-only screens.
  */
-const renderAppScreens = () => (
+const renderAppScreens = (isGuest = false) => (
   <>
     {/* =========================
         VEHICLE MANAGEMENT
@@ -72,33 +110,21 @@ const renderAppScreens = () => (
       name="AskVehiCare"
       component={AskVehiCareScreen}
     />
-    <Stack.Screen
-      name="Diagnostics"
-      component={AskVehiCareScreen}
-    />
-    <Stack.Screen
-      name="LogMaintenance"
-      component={AskVehiCareScreen}
-    />
-    <Stack.Screen
-      name="AIConsultation"
-      component={AskVehiCareScreen}
-    />
 
     {/* =========================
         NOTIFICATIONS & PREFERENCES
     ========================= */}
     <Stack.Screen
       name="Notifications"
-      component={NotificationsScreen}
+      component={forGuest(isGuest, 'Notifications', NotificationsScreen)}
     />
     <Stack.Screen
       name="NotificationPreferences"
-      component={NotificationPreferencesScreen}
+      component={forGuest(isGuest, 'NotificationPreferences', NotificationPreferencesScreen)}
     />
     <Stack.Screen
       name="MaintenanceReminders"
-      component={NotificationPreferencesScreen}
+      component={forGuest(isGuest, 'MaintenanceReminders', NotificationPreferencesScreen)}
     />
 
     {/* =========================
@@ -106,23 +132,23 @@ const renderAppScreens = () => (
     ========================= */}
     <Stack.Screen
       name="Maintenance"
-      component={MaintenanceScreen}
+      component={forGuest(isGuest, 'Maintenance', MaintenanceScreen)}
     />
     <Stack.Screen
       name="MaintenanceCategory"
-      component={MaintenanceCategoryScreen}
+      component={forGuest(isGuest, 'MaintenanceCategory', MaintenanceCategoryScreen)}
     />
     <Stack.Screen
       name="MaintenanceGuide"
-      component={MaintenanceGuideScreen}
+      component={forGuest(isGuest, 'MaintenanceGuide', MaintenanceGuideScreen)}
     />
     <Stack.Screen
       name="MaintenanceHistory"
-      component={HistoryScreen}
+      component={forGuest(isGuest, 'MaintenanceHistory', HistoryScreen)}
     />
     <Stack.Screen
       name="History"
-      component={HistoryScreen}
+      component={forGuest(isGuest, 'History', HistoryScreen)}
     />
     <Stack.Screen
       name="Activity"
@@ -134,11 +160,11 @@ const renderAppScreens = () => (
     ========================= */}
     <Stack.Screen
       name="VehicleHealth"
-      component={VehicleHealthScreen}
+      component={forGuest(isGuest, 'VehicleHealth', VehicleHealthScreen)}
     />
     <Stack.Screen
       name="SmartRecommendations"
-      component={SmartRecommendationsScreen}
+      component={forGuest(isGuest, 'SmartRecommendations', SmartRecommendationsScreen)}
     />
     <Stack.Screen
       name="RepairShops"
@@ -154,7 +180,7 @@ const renderAppScreens = () => (
     />
     <Stack.Screen
       name="PersonalInformation"
-      component={PersonalInformationScreen}
+      component={forGuest(isGuest, 'PersonalInformation', PersonalInformationScreen)}
     />
     <Stack.Screen
       name="ManagePlan"
@@ -484,7 +510,7 @@ const AppNavigator = () => {
               name="VehicleDetails"
               component={VehicleDetailsScreen}
             />
-            {renderAppScreens()}
+            {renderAppScreens(true)}
             {/* Guest account upgrade entry points */}
             <Stack.Screen
               name="Login"
@@ -517,7 +543,7 @@ const AppNavigator = () => {
               name="Dashboard"
               component={DashboardScreen}
             />
-            {renderAppScreens()}
+            {renderAppScreens(true)}
             {/* Guest account upgrade entry points */}
             <Stack.Screen
               name="Login"

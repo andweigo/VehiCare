@@ -17,6 +17,7 @@ import { LEGAL_VERSIONS } from '../data/legalDocuments';
 import useCustomModal from '../hooks/useCustomModal';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { getErrorMessage } from '../utils/networkError';
 
 const LegalConsentUpdateScreen = ({
   navigation,
@@ -43,9 +44,10 @@ const LegalConsentUpdateScreen = ({
       });
       onAccepted?.();
     } catch (error) {
-      const message =
-        error?.response?.data?.message ||
-        'We could not save your acceptance. Please check your connection and try again.';
+      const message = getErrorMessage(
+        error,
+        'We could not save your acceptance. Please check your connection and try again.',
+      );
       showModal({
         title: 'Could not save acceptance',
         message,

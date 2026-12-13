@@ -12,6 +12,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import CustomModal from './CustomModal';
+import { getErrorMessage } from '../utils/networkError';
 
 const ERASED_ITEMS = [
   'Your profile details, email, and sign-in credentials',
@@ -98,9 +99,7 @@ const DeleteAccountModal = ({ visible, onClose, onDeleted }) => {
       const resolvedMessage =
         apiErrors?.password?.[0] ||
         apiErrors?.confirmation?.[0] ||
-        error?.response?.data?.message ||
-        error?.message ||
-        'Unable to delete your account right now. Please try again.';
+        getErrorMessage(error, 'Unable to delete your account right now. Please try again.');
 
       setErrorMessage(resolvedMessage);
       setDeleting(false);

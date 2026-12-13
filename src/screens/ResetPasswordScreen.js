@@ -26,6 +26,7 @@ import {
   getPasswordStrengthLabel,
   isPasswordStrong,
 } from '../utils/passwordValidation';
+import { getErrorMessage } from '../utils/networkError';
 
 const ResetPasswordScreen = ({ route, navigation }) => {
   const { theme } = useTheme();
@@ -108,7 +109,7 @@ const ResetPasswordScreen = ({ route, navigation }) => {
         });
       }
     } catch (err) {
-      const apiMsg = err?.response?.data?.message || err?.message || 'Password reset failed.';
+      const apiMsg = getErrorMessage(err, 'Password reset failed.');
       showToast({
         type: 'error',
         title: 'Reset Error',

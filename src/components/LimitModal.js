@@ -89,7 +89,9 @@ const LimitModal = ({
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               {planInfo.isPremium
                 ? `You've used all ${planInfo.vehicleLimit} Premium garage slots.`
-                : 'Free accounts manage 1 vehicle. Upgrade to Premium for up to 5 vehicles and instant switching.'}
+                : !user
+                ? 'Guests can add 1 vehicle. Create a free account to save it, then upgrade to Premium for up to 5 vehicles.'
+                : 'Free accounts manage 1 vehicle. Upgrade to Premium for up to 5 vehicles.'}
             </Text>
 
             <View
@@ -125,7 +127,7 @@ const LimitModal = ({
               onPress={onPrimaryPress}
             >
               <Text style={styles.primaryBtnText}>
-                {planInfo.isPremium ? 'Got it' : 'Upgrade to Premium'}
+                {planInfo.isPremium ? 'Got it' : !user ? 'Create free account' : 'Upgrade to Premium'}
               </Text>
             </TouchableOpacity>
 

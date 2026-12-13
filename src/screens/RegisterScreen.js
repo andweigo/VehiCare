@@ -48,6 +48,7 @@ import {
   getVehicleDisplayDetails,
   getVehicleDisplayName,
 } from '../utils/vehicleDisplay';
+import { getErrorMessage } from '../utils/networkError';
 
 const RegisterScreen = ({
   navigation,
@@ -318,9 +319,7 @@ const RegisterScreen = ({
         };
       }
 
-      const rawApiMessage =
-        err?.response?.data?.message ||
-        err?.message;
+      const rawApiMessage = getErrorMessage(err, '');
 
       return {
         type: 'error',

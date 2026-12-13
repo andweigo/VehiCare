@@ -25,6 +25,7 @@ import {
 import { useTheme } from '../theme/ThemeContext';
 import CustomModal from './CustomModal';
 import SlideCommit from './SlideCommit';
+import { planLimit, useAIUsage } from '../context/AIUsageContext';
 
 const QR_IMAGE = require('../assets/qr.jpg');
 const DEFAULT_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -39,6 +40,7 @@ const PaymentModal = ({
   userEmail = '',
   userName = '',
 }) => {
+  const { usage: liveUsage } = useAIUsage();
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
   const insets = useContext(SafeAreaInsetsContext) || DEFAULT_INSETS;
@@ -229,7 +231,7 @@ const PaymentModal = ({
                 <View style={styles.planFeaturesList}>
                   {[
                     'Up to 5 vehicle profiles',
-                    '100 Revy consultations / month',
+                    `${planLimit(liveUsage, 'premium')} Revy consultations / month`,
                     'Photo, video & audio diagnostics',
                     'Smart maintenance tracking',
                   ].map(feat => (

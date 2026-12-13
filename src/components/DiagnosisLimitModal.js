@@ -12,6 +12,7 @@ import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import RevMascot from './RevMascot';
+import { planLimit, useAIUsage } from '../context/AIUsageContext';
 
 const WINDOW_HEIGHT = 700;
 
@@ -23,6 +24,7 @@ const DiagnosisLimitModal = ({
   onSignIn,
   onMaybeLater,
 }) => {
+  const { usage: liveUsage } = useAIUsage();
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
   const safeBottomPadding = useSafeBottomPadding(16, 12);
@@ -94,7 +96,7 @@ const DiagnosisLimitModal = ({
             </Text>
 
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-              Create a free account to keep your vehicle history and unlock 20 monthly Revy consultations.
+              Create a free account to keep your vehicle history and unlock {planLimit(liveUsage, 'free')} monthly Revy consultations.
             </Text>
 
             <TouchableOpacity

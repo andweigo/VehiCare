@@ -13,6 +13,7 @@ import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import RevMascot from './RevMascot';
+import { planLimit } from '../context/AIUsageContext';
 
 const WINDOW_HEIGHT = 700;
 
@@ -105,10 +106,10 @@ const AILimitModal = ({
 
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               {isGuest
-                ? 'Create a free account to unlock 20 monthly Revy consultations and save your diagnostic history.'
+                ? `Create a free account to unlock ${planLimit(usage, 'free')} monthly Revy consultations and save your diagnostic history.`
                 : isFree
-                ? 'Upgrade to Premium for 100 monthly Revy consultations, deep repair guides, and extended video analysis.'
-                : `Your ${usage?.limit || 100} Premium consultations for this cycle have been used. Your allowance resets next billing cycle.`}
+                ? `Upgrade to Premium for ${planLimit(usage, 'premium')} monthly Revy consultations, deep repair guides, and extended video analysis.`
+                : `Your ${usage?.limit || planLimit(usage, 'premium')} Premium consultations for this month have been used. Your allowance resets on the 1st of next month.`}
             </Text>
 
             {isGuest && (

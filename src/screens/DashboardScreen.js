@@ -84,7 +84,7 @@ const QUICK_ACCESS_ITEMS = [
   { key: 'managePlan', title: 'Manage plan', description: 'Plan & subscription' },
 ];
 
-const DashboardScreen = ({ navigation }) => {
+const DashboardScreen = ({ navigation, route }) => {
   const { theme } = useTheme();
   const isDark = theme.name === 'dark';
   const { openSidebar } = useSidebar();
@@ -237,6 +237,15 @@ const DashboardScreen = ({ navigation }) => {
     setRequestedRoute(route);
     helpSignInModal.openNeedHelpSignInModal();
   };
+
+  // The tab bar and sidebar send guests here with `authPrompt` for account-only screens.
+  const authPromptParam = route?.params?.authPrompt;
+  useEffect(() => {
+    if (!authPromptParam || isAuthenticated) return;
+    openAuthPrompt(authPromptParam.feature, authPromptParam.route || null);
+    navigation.setParams?.({ authPrompt: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authPromptParam, isAuthenticated]);
 
   const closeAuthPrompt = () => {
     helpSignInModal.closeNeedHelpSignInModal();
@@ -398,16 +407,8 @@ const DashboardScreen = ({ navigation }) => {
               <TouchableOpacity
                 style={[styles.diagCta, { backgroundColor: accent }]}
                 activeOpacity={0.86}
-                onPress={() => {
-                  if (isAuthenticated) {
-                    navigation.navigate('AskVehiCare');
-                    return;
-                  }
-                  openAuthPrompt('Ask Revy', {
-                    name: 'AskVehiCare',
-                    params: null,
-                  });
-                }}
+                // Guests may try Revy; Revy itself asks them to sign up once their free tries are used.
+                onPress={() => navigation.navigate('AskVehiCare')}
               >
                 <View style={styles.diagCtaLeft}>
                   <RevMascot

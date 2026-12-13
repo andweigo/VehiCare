@@ -31,7 +31,9 @@ class VehicleCorrectionRequestApproved extends Notification
         return [
             'type' => 'vehicle_edit_approved',
             'title' => 'Vehicle Update Approved',
-            'message' => 'Your request to update your vehicle has been approved.',
+            // Approval applies the requested values immediately, so tell the user it is done.
+            'message' => 'Your correction was approved and your vehicle details have been updated. Tap to review them.'
+                . ($this->request->admin_notes ? ' Note from our team: ' . $this->request->admin_notes : ''),
             'data' => [
                 'request_id' => $this->request->id,
                 'vehicle_id' => $this->request->vehicle_id,

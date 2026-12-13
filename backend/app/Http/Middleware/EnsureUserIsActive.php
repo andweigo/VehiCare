@@ -25,7 +25,8 @@ class EnsureUserIsActive
             return response()->json([
                 'status' => 'error',
                 'message' => 'Your account has been suspended. Please contact support.',
-            ], 403);
+                'code' => 'account_suspended',
+            ], 401); // 401: the token was just revoked, so the app signs out and says why.
         }
 
         return $next($request);

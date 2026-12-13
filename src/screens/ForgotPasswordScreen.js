@@ -20,6 +20,7 @@ import SplitScreenHeader from '../components/SplitScreenHeader';
 import { formatApiMessage } from './OtpVerificationScreen';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { getErrorMessage } from '../utils/networkError';
 
 const ForgotPasswordScreen = ({ navigation }) => {
   const { theme } = useTheme();
@@ -107,7 +108,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
     } catch (err) {
       const resData = err?.response?.data;
       const status = err?.response?.status;
-      const rawMsg = resData?.message || err?.message || 'Failed to request password reset code.';
+      const rawMsg = getErrorMessage(err, 'Failed to request password reset code.');
       const cd = resData?.cooldown_seconds || resData?.cooldown;
 
       let title = 'Reset Error';

@@ -23,6 +23,7 @@ import { useVehicle } from '../context/VehicleContext';
 import { getGuestVehicle } from '../services/storageService';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { getErrorMessage } from '../utils/networkError';
 
 const DEFAULT_OTP_EXPIRY_SECONDS = 600; // 10 minutes
 
@@ -310,7 +311,7 @@ const OtpVerificationScreen = ({ route, navigation }) => {
         });
       }
     } catch (err) {
-      const apiMsg = err?.response?.data?.message || err?.message || 'Verification failed. Please try again.';
+      const apiMsg = getErrorMessage(err, 'Verification failed. Please try again.');
       const formattedMsg = formatApiMessage(apiMsg);
       const isExpiredMsg = String(formattedMsg).toLowerCase().includes('expired');
       if (isExpiredMsg) {
@@ -369,7 +370,7 @@ const OtpVerificationScreen = ({ route, navigation }) => {
       }
     } catch (err) {
       const resData = err?.response?.data;
-      const rawMsg = resData?.message || err?.message || 'Failed to resend verification code.';
+      const rawMsg = getErrorMessage(err, 'Failed to resend verification code.');
       const cd = resData?.cooldown_seconds || resData?.cooldown;
       if (cd) setCooldown(Math.ceil(cd));
 

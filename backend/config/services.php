@@ -43,6 +43,10 @@ return [
         'service_account_key' => env('FIREBASE_SERVICE_ACCOUNT_KEY'),
     ],
 
+    'brevo' => [
+        'key' => env('BREVO_API_KEY'),
+    ],
+
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),

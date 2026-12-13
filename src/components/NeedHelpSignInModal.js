@@ -19,6 +19,7 @@ import { BRAND, STUDIO_INK_DARK, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { getDisplayValue } from '../utils/vehicleDisplay';
 import RevMascot from './RevMascot';
+import { planLimit, useAIUsage } from '../context/AIUsageContext';
 
 const WINDOW_HEIGHT = Dimensions.get('window').height;
 const CLOSE_THRESHOLD = 140;
@@ -46,6 +47,7 @@ const NeedHelpSignInModal = ({
   vehicleMeta,
   vehicleType,
 }) => {
+  const { usage: liveUsage } = useAIUsage();
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
   const safeBottomPadding = useSafeBottomPadding(16, 12);
@@ -158,7 +160,7 @@ const NeedHelpSignInModal = ({
               Sign in to continue
             </Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-              Save your vehicle profile, track maintenance, and unlock 20 monthly Revy consultations.
+              Save your vehicle profile, track maintenance, and unlock {planLimit(liveUsage, 'free')} monthly Revy consultations.
             </Text>
 
             {/* Open hairline vehicle row */}

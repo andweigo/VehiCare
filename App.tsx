@@ -17,6 +17,7 @@ import { VehicleProvider } from './src/context/VehicleContext';
 import VehicleHealthProvider from './src/context/VehicleHealthContext';
 
 import AppNavigator from './src/navigation/AppNavigator';
+import AppErrorBoundary from './src/components/AppErrorBoundary';
 import GlobalBottomTabBar from './src/components/GlobalBottomTabBar';
 import GlobalPermissionModal from './src/components/GlobalPermissionModal';
 import OfflineNoticeBanner from './src/components/OfflineNoticeBanner';
@@ -30,6 +31,7 @@ const App = () => {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        <AppErrorBoundary>
         <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>
@@ -66,6 +68,7 @@ const App = () => {
             </AuthProvider>
           </LanguageProvider>
         </ThemeProvider>
+        </AppErrorBoundary>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

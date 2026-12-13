@@ -28,6 +28,7 @@ import {
 } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { getDisplayValue } from '../utils/vehicleDisplay';
+import { getErrorMessage } from '../utils/networkError';
 
 const FIELDS = [
   {
@@ -348,9 +349,7 @@ const VehicleCorrectionRequestScreen = ({ navigation, route }) => {
       }
 
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        'Unable to submit your correction request. Please try again.';
+        getErrorMessage(error, 'Unable to submit your correction request. Please try again.');
 
       showToast(message);
     } finally {

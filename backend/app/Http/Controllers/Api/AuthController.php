@@ -73,6 +73,8 @@ class AuthController extends Controller
                 'nullable',
                 'string',
                 'max:191',
+                // Client-supplied: never let it point at another account's Firebase identity.
+                \Illuminate\Validation\Rule::unique('users', 'firebase_uid')->ignore($resumingUnverified ? $existingUnverified->id : null),
             ],
 
             // Explicit agreement to the Terms and acknowledgement of the Privacy
@@ -199,6 +201,15 @@ class AuthController extends Controller
             $validated['email']
         )->first();
 
+        if ($user && ! $user->is_active && Hash::check($validated['password'], $user->password)) {
+            // Only the real owner (correct password) learns the account is suspended.
+            return response()->json([
+                'status' => 'error',
+                'code' => 'account_suspended',
+                'message' => 'Your account has been suspended. Please contact support.',
+            ], 403);
+        }
+
         if (
             !$user ||
             !Hash::check($validated['password'], $user->password) ||
@@ -280,7 +291,7 @@ class AuthController extends Controller
             ]);
         }
 
-        if (!$emailVerified && $email) {
+        if (! $email || ! $emailVerified) {
             throw ValidationException::withMessages([
                 'id_token' => ['Google account email must be verified.'],
             ]);
@@ -308,6 +319,21 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'id_token' => ['This account has been disabled.'],
             ]);
+        }
+
+        if (! $user->email_verified_at) {
+            // Google has proven ownership of this email. An unverified password account on the
+            // same email may have been created by someone else: verify it for the real owner and
+            // invalidate that password and any tokens issued with it.
+            $pendingRegistration = \App\Models\OtpCode::where('email', strtolower($user->email))
+                ->where('purpose', \App\Services\OtpService::PURPOSE_REGISTRATION)
+                ->whereNull('verified_at');
+            if ($pendingRegistration->exists()) {
+                $user->password = Hash::make(Str::random(40));
+                $user->tokens()->delete();
+                $pendingRegistration->delete();
+            }
+            $user->email_verified_at = now();
         }
 
         $user->firebase_uid = $user->firebase_uid ?? $firebaseUid;
@@ -371,7 +397,7 @@ class AuthController extends Controller
             ]);
         }
 
-        if (!$emailVerified && $email) {
+        if (! $email || ! $emailVerified) {
             throw ValidationException::withMessages([
                 'id_token' => ['Google account email must be verified.'],
             ]);

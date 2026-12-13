@@ -163,6 +163,8 @@ const CustomToast = ({
       <View style={styles.wrapper} pointerEvents="box-none">
         <Animated.View
           {...panResponder.panHandlers}
+          accessibilityRole="alert"
+          accessibilityLiveRegion={type === 'error' ? 'assertive' : 'polite'}
           style={[
             styles.toast,
             {
@@ -199,7 +201,7 @@ const CustomToast = ({
                   styles.message,
                   { color: theme.textSecondary, marginTop: title ? 1 : 0 },
                 ]}
-                numberOfLines={2}
+                numberOfLines={type === 'error' ? 4 : 2}
               >
                 {message}
               </Text>

@@ -22,6 +22,7 @@ import { useTheme } from '../theme/ThemeContext';
 import CustomModal from './CustomModal';
 
 import LocationService from '../services/locationService';
+import { getErrorMessage } from '../utils/networkError';
 
 const NearbyShopsModal = ({
   visible,
@@ -140,7 +141,7 @@ const NearbyShopsModal = ({
       showModal({
         title: 'Referral Failed',
         message:
-          error?.response?.data?.message || 'Failed to create service referral.',
+          getErrorMessage(error, 'Failed to create service referral.'),
         type: 'error',
         primaryLabel: 'OK',
       });

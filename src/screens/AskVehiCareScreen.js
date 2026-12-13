@@ -52,7 +52,7 @@ import { vehicleApi } from '../api/vehicleApi';
 import { fetchAIUsageStats } from '../services/aiUsageService';
 import activityService from '../services/activity.service';
 
-import { useAIUsage } from '../context/AIUsageContext';
+import { planLimit, useAIUsage } from '../context/AIUsageContext';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -74,6 +74,7 @@ import {
   getVehicleDisplayDetails,
   getVehicleDisplayName,
 } from '../utils/vehicleDisplay';
+import { getErrorMessage } from '../utils/networkError';
 
 /*
 |--------------------------------------------------------------------------
@@ -552,6 +553,7 @@ export default function AskVehiCareScreen({
     retryDiagnosticRequest,
     createNewSession,
     fetchChatSession,
+    leaveReopenedSession,
     isLoading: isChatLoading,
   } = useChat();
 
@@ -926,6 +928,16 @@ export default function AskVehiCareScreen({
     }
   }, [initialPromptParam, navigation, setMessage]);
 
+  const reopenedFromHistoryRef = useRef(false);
+  useEffect(() => {
+    if (!navigation?.addListener) return undefined;
+    return navigation.addListener('beforeRemove', () => {
+      if (!reopenedFromHistoryRef.current) return;
+      reopenedFromHistoryRef.current = false;
+      leaveReopenedSession?.();
+    });
+  }, [navigation, leaveReopenedSession]);
+
   useEffect(() => {
     if (historyId || historySessionParam) {
       let active = true;
@@ -947,6 +959,7 @@ export default function AskVehiCareScreen({
           reopenNonce: undefined,
         });
         if (session) {
+          reopenedFromHistoryRef.current = true;
           setTimeout(() => {
             scrollToBottom();
           }, 120);
@@ -1272,7 +1285,7 @@ export default function AskVehiCareScreen({
       };
       addMessageToSession(currentSessionId, ownerUserId, confirmMessage);
     } catch (err) {
-      const msg = err?.response?.data?.message || err?.message || 'Could not execute requested action.';
+      const msg = getErrorMessage(err, 'Could not execute requested action.');
       setActionResultModal({
         visible: true,
         type: 'error',
@@ -1476,7 +1489,8 @@ export default function AskVehiCareScreen({
   |--------------------------------------------------------------------------
   */
 
-  const MAX_GUEST_DIAGNOSES = 5;
+  // Guest allowance as configured on the server (admin Settings); 5 until usage loads.
+  const MAX_GUEST_DIAGNOSES = planLimit(usage, 'guest');
 
   const scrollToBottom = () => {
     setTimeout(() => {
@@ -1502,8 +1516,8 @@ export default function AskVehiCareScreen({
     () => {
       return (
         !isAuthenticated &&
-        guestUsageCount >=
-          MAX_GUEST_DIAGNOSES
+        (guestUsageCount >= MAX_GUEST_DIAGNOSES ||
+          (usage?.plan === 'guest' && usage?.exhausted === true))
       );
     };
 
@@ -1970,6 +1984,8 @@ export default function AskVehiCareScreen({
         payload: requestPayload,
         formatResponse: formatAiResponseText,
       });
+      // The reply is already on screen: hide the thinking bubble before the follow-up refreshes below.
+      if (screenMountedRef.current) setIsSendingLocally(false);
 
       if (outcome.busy) {
         if (trimmed && !isCustomOverride) {
@@ -2010,6 +2026,7 @@ export default function AskVehiCareScreen({
         userMessageId,
         formatResponse: formatAiResponseText,
       });
+      if (screenMountedRef.current) setIsSendingLocally(false);
 
       if (outcome.stale || outcome.busy) return;
       if (outcome.error) {
@@ -2045,6 +2062,22 @@ export default function AskVehiCareScreen({
         act();
       }
     }, Platform.OS === 'android' ? 350 : 150);
+  };
+
+  // The plan's real upload limits (admin-configurable), so pickers and tiles never promise more than the server accepts.
+  const mediaLimits = usage?.media || usageStats?.media || {};
+  const maxImageMb = Number(mediaLimits.max_image_mb) || null;
+
+  const rejectOversizedImage = asset => {
+    const sizeMb = (asset?.fileSize || 0) / (1024 * 1024);
+    if (!maxImageMb || sizeMb <= maxImageMb) return false;
+    showModal({
+      title: 'Photo Too Large',
+      message: `This photo is ${sizeMb.toFixed(1)} MB. Your plan allows photos up to ${maxImageMb} MB. Choose a smaller photo or take a new one.`,
+      type: 'warning',
+      primaryLabel: 'OK',
+    });
+    return true;
   };
 
   const capturePhoto = async () => {
@@ -2101,6 +2134,8 @@ export default function AskVehiCareScreen({
         });
         return;
       }
+
+      if (rejectOversizedImage(asset)) return;
 
       const rawUri = asset.uri;
       const fileName = asset.fileName || (rawUri ? rawUri.split('/').pop() : null) || 'camera_photo.jpg';
@@ -2170,6 +2205,8 @@ export default function AskVehiCareScreen({
         });
         return;
       }
+
+      if (rejectOversizedImage(asset)) return;
 
       const rawUri = asset.uri;
       const fileName = asset.fileName || (rawUri ? rawUri.split('/').pop() : null) || 'photo.jpg';
@@ -2357,7 +2394,7 @@ export default function AskVehiCareScreen({
 
       const maxAudioSec =
         Number(usage?.media?.max_audio_sec) ||
-        (isPremium ? 60 : isAuthenticated ? 30 : 20);
+        (isPremium ? 120 : isAuthenticated ? 60 : 30); // matches server defaults
 
       if (recordingIntervalRef.current) {
         clearInterval(recordingIntervalRef.current);
@@ -2474,6 +2511,7 @@ export default function AskVehiCareScreen({
       />
 
       <DiagnosisLimitModal
+        limit={MAX_GUEST_DIAGNOSES}
         visible={
           showSignInLimitModal
         }
@@ -3965,7 +4003,7 @@ export default function AskVehiCareScreen({
                   Photo gallery
                 </Text>
                 <Text style={[styles.studioMediaTileSub, { color: theme.textSecondary }]}>
-                  Choose saved photo
+                  {maxImageMb ? `Up to ${maxImageMb} MB` : 'Choose saved photo'}
                 </Text>
               </TouchableOpacity>
 
@@ -3981,7 +4019,7 @@ export default function AskVehiCareScreen({
                   Record video
                 </Text>
                 <Text style={[styles.studioMediaTileSub, { color: theme.textSecondary }]}>
-                  Up to {usageStats?.video?.max_duration_seconds || 30}s clip
+                  Up to {usage?.video?.max_duration_seconds || usageStats?.video?.max_duration_seconds || 30}s clip
                 </Text>
               </TouchableOpacity>
 
@@ -3997,7 +4035,7 @@ export default function AskVehiCareScreen({
                   Video gallery
                 </Text>
                 <Text style={[styles.studioMediaTileSub, { color: theme.textSecondary }]}>
-                  Max {usageStats?.video?.max_size_mb || 15} MB
+                  Max {usage?.video?.max_size_mb || usageStats?.video?.max_size_mb || 15} MB · {usage?.video?.max_duration_seconds || usageStats?.video?.max_duration_seconds || 30}s
                 </Text>
               </TouchableOpacity>
             </View>
@@ -4018,7 +4056,9 @@ export default function AskVehiCareScreen({
                     Record vehicle sound
                   </Text>
                   <Text style={[styles.studioSoundSub, { color: theme.textSecondary }]}>
-                    Capture engine knock, squeal, or rattle
+                    {mediaLimits.max_audio_sec
+                      ? `Engine knock, squeal, or rattle · up to ${mediaLimits.max_audio_sec}s`
+                      : 'Capture engine knock, squeal, or rattle'}
                   </Text>
                 </View>
               </View>

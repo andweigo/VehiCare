@@ -191,7 +191,7 @@ export const handleActivityPress = (activity, navigation) => {
   }
 
   if (normType.startsWith('chat_') || normType.includes('chat') || normType.includes('consult')) {
-    navigation.navigate('AIConsultation', {
+    navigation.navigate('AskVehiCare', {
       vehicleId: vehicleId || metadata.vehicleId,
       sessionId: metadata.sessionId,
     });

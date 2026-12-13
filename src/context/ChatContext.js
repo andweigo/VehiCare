@@ -11,6 +11,7 @@ import { DeviceEventEmitter } from 'react-native';
 
 import { useAuth } from './AuthContext';
 import { useVehicle } from './VehicleContext';
+import { useAIUsage } from './AIUsageContext';
 import vehicleApi from '../api/vehicleApi';
 import { getAiErrorMessage } from '../utils/aiErrorHelper';
 import { isRequestCancelledError } from '../utils/networkError';
@@ -70,6 +71,7 @@ const withRequestId = (payload) => {
 
 export const ChatProvider = ({ children }) => {
   const { user, token, isAuthenticated, logoutSignal } = useAuth();
+  const { usage: aiUsage } = useAIUsage();
   const { activeVehicle, pendingVehicle } = useVehicle();
 
   const userId = user?.id || user?.uid || null;
@@ -658,7 +660,7 @@ export const ChatProvider = ({ children }) => {
           : user?.subscription_plan === 'premium' || user?.is_premium
           ? 'premium'
           : 'free';
-        const errorDetails = getAiErrorMessage({ error, inputType, plan });
+        const errorDetails = getAiErrorMessage({ error, inputType, plan, media: aiUsage?.media });
         const errorText = errorDetails.message;
         const isRetryable = errorDetails.retryable;
 
@@ -770,7 +772,7 @@ export const ChatProvider = ({ children }) => {
       }
       inFlightRequestsRef.current.delete(sessionId);
     }
-  }, [addMessageToSession, removeMessageFromSession, token, isAuthenticated, user?.subscription_plan, user?.is_premium]);
+  }, [addMessageToSession, removeMessageFromSession, token, isAuthenticated, user?.subscription_plan, user?.is_premium, aiUsage?.media]);
 
   const cancelDiagnosticRequest = useCallback((sessionId) => {
     const targetSessionId = sessionId || currentSessionId;
@@ -943,6 +945,13 @@ export const ChatProvider = ({ children }) => {
   | FETCH CHAT HISTORY & REOPEN SESSION FROM LARAVEL
   |--------------------------------------------------------------------------
   */
+  // Leaving a chat reopened from History returns Revy to the chat that was active before it.
+  const leaveReopenedSession = useCallback(() => {
+    if (!reopenedSessionIdRef.current) return null;
+    reopenedSessionIdRef.current = null;
+    return restoreOrCreateActiveSession(null, false);
+  }, [restoreOrCreateActiveSession]);
+
   const fetchChatHistory = useCallback(async () => {
     if (!isAuthenticated) return [];
     return await vehicleApi.getChatSessions();
@@ -1152,6 +1161,7 @@ export const ChatProvider = ({ children }) => {
         syncSessionToServer,
         fetchChatHistory,
         fetchChatSession,
+        leaveReopenedSession,
         completeSession,
       }}
     >

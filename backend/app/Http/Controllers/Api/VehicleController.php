@@ -22,9 +22,10 @@ class VehicleController extends Controller
      */
     public function index(): JsonResponse
     {
-        $vehicleTypes = VehicleType::with([
+        // Public, unpaginated and rarely changing: cache it so repeated hits stay cheap.
+        $vehicleTypes = \Illuminate\Support\Facades\Cache::remember('vehicle-catalog:full', 600, fn () => VehicleType::with([
             'brands.models.years'
-        ])->get();
+        ])->get());
 
         return response()->json([
             'status' => 'success',

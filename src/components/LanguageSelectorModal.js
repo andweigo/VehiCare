@@ -17,17 +17,17 @@ const LANGUAGES = [
   {
     code: 'en',
     name: 'English (US)',
-    description: 'Standard English interface & Revy responses',
+    description: 'Revy replies in English',
   },
   {
     code: 'fil',
     name: 'Filipino (Tagalog)',
-    description: 'Filipino interface & pagsusuri sa Tagalog',
+    description: 'Sasagot si Revy sa Tagalog',
   },
   {
     code: 'taglish',
     name: 'Taglish',
-    description: 'Conversational Tagalog-English mix',
+    description: 'Revy replies in a Tagalog-English mix',
   },
 ];
 
@@ -35,7 +35,7 @@ const LanguageSelectorModal = ({ visible, onClose, onSelectSuccess }) => {
   const { theme } = useTheme();
   const isDark = theme?.name === 'dark';
   const safeBottomPadding = useSafeBottomPadding(18, 12);
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage } = useLanguage();
 
   const handleSelect = async (code) => {
     await setLanguage(code);
@@ -80,7 +80,10 @@ const LanguageSelectorModal = ({ visible, onClose, onSelectSuccess }) => {
                 PREFERENCE
               </Text>
               <Text style={[styles.title, { color: theme.text }]}>
-                {t('selectLanguage', 'Language')}
+                Revy's reply language
+              </Text>
+              <Text style={[styles.eyebrow, { color: theme.muted, marginTop: 4, fontSize: 12, letterSpacing: 0 }]}>
+                Menus and buttons stay in English.
               </Text>
             </View>
 

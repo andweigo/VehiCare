@@ -43,6 +43,7 @@ import useToast from '../hooks/useToast';
 import useVehicleHealth from '../hooks/useVehicleHealth';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME, STUDIO_PAPER } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { getErrorMessage } from '../utils/networkError';
 
 const ORANGE = BRAND;
 const BACKGROUND = '#0D0D10';
@@ -1095,8 +1096,7 @@ const MyVehiclesScreen = ({ navigation, route }) => {
           showModal({
             title: 'Unable to Restore',
             message:
-              error?.response?.data?.message ||
-              'Something went wrong while restoring this vehicle. Please try again.',
+              getErrorMessage(error, 'Something went wrong while restoring this vehicle. Please try again.'),
             type: 'error',
             primaryLabel: 'OK',
           });
@@ -1179,8 +1179,7 @@ const MyVehiclesScreen = ({ navigation, route }) => {
           showModal({
             title: 'Unable to Archive',
             message:
-              error?.response?.data?.message ||
-              'Something went wrong while archiving this vehicle. Please try again.',
+              getErrorMessage(error, 'Something went wrong while archiving this vehicle. Please try again.'),
             type: 'error',
             primaryLabel: 'OK',
           });
@@ -1751,7 +1750,9 @@ const MyVehiclesScreen = ({ navigation, route }) => {
         }
         onPrimaryPress={() => {
           setLimitModalVisible(false);
-          if (!isPremium) {
+          if (!user) {
+            navigation.navigate('Register');
+          } else if (!isPremium) {
             navigation.navigate('ManagePlan');
           }
         }}

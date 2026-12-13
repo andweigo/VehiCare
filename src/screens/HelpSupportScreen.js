@@ -83,7 +83,7 @@ const FAQ_ITEMS = [
   {
     id: '05',
     q: 'What is included in Premium?',
-    a: 'Up to 5 vehicles, 100 monthly Revy consultations, higher photo/audio/video limits, and full maintenance tracking.',
+    a: 'Up to 5 vehicles, the largest monthly Revy allowance, higher photo/audio/video limits, and full maintenance tracking. Manage Plan shows the current numbers.',
   },
   {
     id: '06',

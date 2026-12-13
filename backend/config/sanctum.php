@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // 30 days: mobile tokens must not stay valid forever if a device is lost.
+    'expiration' => 60 * 24 * 30,
 
     /*
     |--------------------------------------------------------------------------

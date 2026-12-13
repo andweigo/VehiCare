@@ -42,6 +42,7 @@ import {
   resolveProfilePhoto,
   toPersistablePhoto,
 } from '../utils/profilePhoto';
+import { getErrorMessage } from '../utils/networkError';
 
 const ORANGE = BRAND;
 
@@ -195,7 +196,7 @@ const ProfileScreen = ({ navigation }) => {
       console.error('Failed to update profile:', error);
       showModal({
         title: 'Unable to Save',
-        message: error?.message || 'Something went wrong while updating your profile.',
+        message: getErrorMessage(error, 'Something went wrong while updating your profile.'),
         type: 'error',
         primaryLabel: 'OK',
       });
@@ -238,6 +239,39 @@ const ProfileScreen = ({ navigation }) => {
       >
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0D0D10' : theme.background} />
         <SkeletonLoader variant="profile" />
+      </SafeAreaView>
+    );
+  }
+
+  // Guests have no account to manage: Profile is the place to sign in or sign up.
+  if (isGuest) {
+    return (
+      <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+        <View style={styles.guestWrap}>
+          <Icon name="account-circle" size={64} color={theme.muted} />
+          <Text style={[styles.guestTitle, { color: theme.text }]}>You're using VehiCare as a guest</Text>
+          <Text style={[styles.guestBody, { color: theme.textSecondary }]}>
+            Sign in or create a free account to save your vehicle to your account, keep your history, track
+            maintenance and get a monthly Revy allowance.
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('Login')}
+            style={[styles.guestPrimary, { backgroundColor: ORANGE }]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.guestPrimaryText}>Sign in</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('Register')}
+            style={[styles.guestSecondary, { borderColor: theme.border }]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.guestSecondaryText, { color: theme.text }]}>Create free account</Text>
+          </TouchableOpacity>
+        </View>
       </SafeAreaView>
     );
   }
@@ -644,7 +678,7 @@ const ProfileScreen = ({ navigation }) => {
               onPress: () => setAppearanceModalVisible(true),
             },
             {
-              label: 'Language',
+              label: 'Revy language',
               val: languageLabel,
               onPress: () => setLanguageModalVisible(true),
             },
@@ -734,6 +768,51 @@ const ProfileScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
+  guestWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  guestTitle: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 20,
+    textAlign: 'center',
+    marginTop: 14,
+  },
+  guestBody: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginTop: 10,
+    marginBottom: 28,
+  },
+  guestPrimary: {
+    alignSelf: 'stretch',
+    minHeight: 50,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestPrimaryText: {
+    color: '#FFFFFF',
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 16,
+  },
+  guestSecondary: {
+    alignSelf: 'stretch',
+    minHeight: 50,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  guestSecondaryText: {
+    fontFamily: 'Inter_18pt-SemiBold',
+    fontSize: 16,
+  },
   container: {
     flex: 1,
   },

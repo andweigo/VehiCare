@@ -260,7 +260,7 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
     if (!navigationRef?.isReady?.()) return;
 
     if (tabKey === 'Home')          return navigationRef.navigate('Dashboard');
-    if (tabKey === 'Diagnose')      return navigationRef.navigate('Diagnostics');
+    if (tabKey === 'Diagnose')      return navigationRef.navigate('AskVehiCare');
     if (tabKey === 'Maintenance')   return navigationRef.navigate('Maintenance');
     if (tabKey === 'Notifications') return navigationRef.navigate('Notifications');
     if (tabKey === 'Profile')       return navigationRef.navigate('Profile');

@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 
 import {
   bumpSessionEpoch,
@@ -443,9 +443,15 @@ export const AuthProvider = ({
       );
     }
 
-    setUnauthorizedHandler(async () => {
+    setUnauthorizedHandler(async error => {
       console.warn('[AuthContext] Session expired or revoked by server (401). Clearing local session.');
       await resetLocalSession();
+      // Without this the user is dropped on the sign-in screen with no idea why.
+      if (error?.response?.data?.code === 'account_suspended') {
+        Alert.alert('Account Suspended', 'Your account has been suspended. Please contact VehiCare support for help.');
+      } else {
+        Alert.alert('Session Expired', 'For your security, you have been signed out. Please sign in again.');
+      }
     });
 
     // Immediate synchronous storage bootstrap to prevent login flash on app restart

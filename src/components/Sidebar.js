@@ -286,7 +286,7 @@ const Sidebar = ({
         <NavigationItem
           icon="auto-awesome"
           label="Ask Revy"
-          screen="Diagnostics"
+          screen="AskVehiCare"
           activeScreen={activeScreen}
           navigation={navigation}
           onClose={onClose}

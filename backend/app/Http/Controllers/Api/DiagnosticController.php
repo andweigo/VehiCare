@@ -290,7 +290,8 @@ class DiagnosticController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => 'Your account has been suspended. Please contact support.',
-            ], 403);
+                'code' => 'account_suspended',
+            ], 401); // 401: the token was just revoked, so the app signs out and says why.
         }
         $guestUuid = $request->header('X-Guest-UUID') ?: $request->input('guest_uuid');
         $isGeminiConfigured = !empty(config('services.gemini.api_key'));
@@ -937,7 +938,12 @@ class DiagnosticController extends Controller
                     try {
                         $actionResult = $this->actionService->execute($user, $action, $params);
                     } catch (\Throwable $actionException) {
-                        $responseText = $actionException->getMessage();
+                        // The raw message can be a database error: log it, show the user something safe.
+                        Log::warning('[DiagnosticController] Auto-executed AI action failed', [
+                            'action' => $action,
+                            'message' => $actionException->getMessage(),
+                        ]);
+                        $responseText = 'I could not complete that automatically. Please review the details and confirm to try again.';
                         $requiresConfirmation = true;
                     }
                 }
@@ -1228,6 +1234,10 @@ class DiagnosticController extends Controller
         } catch (\Throwable $e) {
             Log::error('[DiagnosticController] Exception during AI processing', [
                 'exception' => get_class($e),
+                'message' => $e->getMessage(),
+                'file' => $e->getFile() . ':' . $e->getLine(),
+                'request_id' => $requestId ?? null,
+                'user_id' => $user?->id,
             ]);
 
             $isAiServiceError = $e instanceof AIServiceException;

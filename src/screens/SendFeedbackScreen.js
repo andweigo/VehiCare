@@ -26,6 +26,7 @@ import {
   STUDIO_PAPER,
 } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { getErrorMessage } from '../utils/networkError';
 
 const FEEDBACK_CATEGORIES = [
   { id: 'general', label: 'General', icon: 'chat' },
@@ -103,8 +104,7 @@ const SendFeedbackScreen = ({ navigation }) => {
     } catch (err) {
       console.error('Failed to submit feedback:', err);
       setErrorMessage(
-        err?.response?.data?.message ||
-          'Unable to submit feedback right now. Please check your connection and try again.',
+        getErrorMessage(err, 'Unable to submit feedback right now. Please check your connection and try again.'),
       );
     } finally {
       setSubmitting(false);

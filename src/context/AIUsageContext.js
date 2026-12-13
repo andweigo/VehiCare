@@ -22,6 +22,13 @@ const DEFAULT_USAGE = {
   exhausted: false,
 };
 
+// Fallbacks only; the server's plan_limits (admin-configurable) win once loaded.
+const DEFAULT_PLAN_LIMITS = { guest: 5, free: 20, premium: 100 };
+
+/** Consultation allowance of any plan, as currently configured on the server. */
+export const planLimit = (usage, plan) =>
+  Number(usage?.plan_limits?.[plan]?.limit) || DEFAULT_PLAN_LIMITS[plan];
+
 export const AIUsageContext = createContext(null);
 
 export const AIUsageProvider = ({ children }) => {
@@ -62,6 +69,7 @@ export const AIUsageProvider = ({ children }) => {
       vehicle_allowance: raw?.vehicle_allowance ?? raw?.entitlements?.vehicle_allowance,
       vehicle_limit: raw?.vehicle_limit ?? raw?.entitlements?.max_saved_vehicles,
       entitlements: raw?.entitlements,
+      plan_limits: raw?.plan_limits,
     };
   }, []);
 

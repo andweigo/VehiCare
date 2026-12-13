@@ -4,7 +4,7 @@
  * for VehiCare AI diagnostic and conversational pipelines.
  */
 
-export const getAiErrorMessage = ({ error, inputType = 'text', plan = 'free' }) => {
+export const getAiErrorMessage = ({ error, inputType = 'text', plan = 'free', media = null }) => {
   const status = error?.response?.status || error?.status;
   const data = error?.response?.data;
   const reason = data?.reason || data?.error?.code || error?.code;
@@ -35,6 +35,16 @@ export const getAiErrorMessage = ({ error, inputType = 'text', plan = 'free' }) 
     error?.message === 'Network Error' ||
     Boolean(!error?.response && error?.request);
 
+  if (isNetworkError && error?.serverUnreachable) {
+    // apiClient confirmed the internet works: the server is slow or waking up.
+    return {
+      message: 'VehiCare is taking longer than usual to respond (the server may be starting up). Please try again in a moment.',
+      code: 'SERVER_UNREACHABLE',
+      retryable: true,
+      category: 'network',
+    };
+  }
+
   if (isNetworkError) {
     return {
       message: "We couldn't connect to VehiCare at this time. Please check your internet connection and try again.",
@@ -45,21 +55,22 @@ export const getAiErrorMessage = ({ error, inputType = 'text', plan = 'free' }) 
   }
 
   // 2. Usage Quota / Entitlement Limits (never misclassify vehicle_not_eligible 403 as quota exhaustion)
+  // Only a quota response counts: other 403s (suspended account, ineligible vehicle) carry their own message.
   const isLimitError =
-    reason !== 'vehicle_not_eligible' &&
-    (reason === 'ai_limit_reached' ||
-      reason === 'AI_LIMIT_EXCEEDED' ||
-      reason === 'QUOTA_EXHAUSTED' ||
-      status === 403);
+    reason === 'ai_limit_reached' ||
+    reason === 'AI_LIMIT_EXCEEDED' ||
+    reason === 'QUOTA_EXHAUSTED';
 
   if (isLimitError) {
+    // Admins can change allowances, so prefer the limit the server reports.
+    const limit = Number(data?.limit) > 0 ? Number(data.limit) : null;
     let limitMessage;
     if (plan === 'guest') {
-      limitMessage = 'You have reached your 5-consultation guest diagnostic allowance. Please sign in or create an account for 20 monthly Revy consultations.';
+      limitMessage = `You have reached your ${limit ?? 5}-consultation guest diagnostic allowance. Please sign in or create an account for more monthly Revy consultations.`;
     } else if (plan === 'free') {
-      limitMessage = 'You have reached your 20-consultation monthly AI diagnostic allowance. Upgrade to VehiCare Premium for 100 monthly Revy consultations, extended video analysis, and priority diagnostics.';
+      limitMessage = `You have reached your ${limit ?? 20}-consultation monthly AI diagnostic allowance. Upgrade to VehiCare Premium for more monthly Revy consultations, extended video analysis, and priority diagnostics.`;
     } else {
-      limitMessage = 'You have reached your 100 monthly Premium consultation limit for this billing period. Your allowance resets next billing cycle.';
+      limitMessage = `You have reached your ${limit ?? 100} monthly Premium consultation limit for this billing period. Your allowance resets next billing cycle.`;
     }
     return {
       message: limitMessage,
@@ -77,13 +88,18 @@ export const getAiErrorMessage = ({ error, inputType = 'text', plan = 'free' }) 
     rawBody.includes('exceeds the limit');
 
   if (isPayloadTooLarge) {
+    // Quote this user's real plan limits (admin-configurable) when we have them.
+    const limitText = (mb, sec) => [mb && `${mb} MB`, sec && `${sec} seconds`].filter(Boolean).join(' and ');
     let sizeMsg;
     if (inputType === 'video') {
-      sizeMsg = 'The video file exceeds the maximum allowed size (up to 30MB for Premium, 15MB for Free). Please select a shorter video or smaller file, then try again.';
+      const limit = limitText(media?.max_video_mb, media?.max_video_sec);
+      sizeMsg = `The video is larger than your plan allows${limit ? ` (up to ${limit})` : ''}. Please select a shorter video or smaller file, then try again.`;
     } else if (inputType === 'voice' || inputType === 'audio') {
-      sizeMsg = 'The voice recording exceeds the allowed size limit. Please record a shorter clip (under 60 seconds) and try again.';
+      const limit = limitText(media?.max_audio_mb, media?.max_audio_sec);
+      sizeMsg = `The recording is larger than your plan allows${limit ? ` (up to ${limit})` : ''}. Please record a shorter clip and try again.`;
     } else {
-      sizeMsg = 'The attached image file exceeds the maximum allowed upload size (10MB). Please select a smaller photo or lower resolution image.';
+      const limit = limitText(media?.max_image_mb);
+      sizeMsg = `The photo is larger than your plan allows${limit ? ` (up to ${limit})` : ''}. Please select a smaller photo or lower resolution image.`;
     }
     return {
       message: sizeMsg,
@@ -109,6 +125,25 @@ export const getAiErrorMessage = ({ error, inputType = 'text', plan = 'free' }) 
       code: 'UNSUPPORTED_MEDIA_TYPE',
       retryable: false,
       category: 'media_validation',
+    };
+  }
+
+  if (status === 403 && message) {
+    return {
+      message,
+      code: reason || 'FORBIDDEN',
+      retryable: false,
+      category: 'general',
+    };
+  }
+
+  // Our own rate limiter (not the AI queue): tell the user to slow down instead of blaming an outage.
+  if (status === 429 && !['QUEUE_TIMEOUT', 'QUEUE_FULL', 'AI_SERVICE_BUSY'].includes(reason)) {
+    return {
+      message: "You're sending requests too quickly. Please wait a moment, then try again.",
+      code: 'RATE_LIMITED',
+      retryable: true,
+      category: 'temporary',
     };
   }
 

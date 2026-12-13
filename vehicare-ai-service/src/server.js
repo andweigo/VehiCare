@@ -47,3 +47,14 @@ const gracefulShutdown = async (signal) => {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+// A stray rejected promise would otherwise kill the process mid-request (Node's default since v15).
+process.on('unhandledRejection', (reason) => {
+  console.error('[VehiCare AI Service] Unhandled promise rejection:', reason?.stack || reason);
+});
+
+// State after an uncaught exception is unreliable: log it, drain in-flight work, and let the host restart us.
+process.on('uncaughtException', (err) => {
+  console.error('[VehiCare AI Service] Uncaught exception:', err?.stack || err);
+  gracefulShutdown('uncaughtException');
+});

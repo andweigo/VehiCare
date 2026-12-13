@@ -122,7 +122,7 @@ export const HELP_RESOURCES = [
     category: 'getting_started',
     categoryTitle: 'Getting Started',
     title: 'Guest Mode vs. Registered Accounts',
-    summary: 'Compare guest access features, understand the 5-diagnosis limit, and see how guest vehicles transfer upon registration.',
+    summary: 'What guests can do, the free Revy tries, and how your guest vehicle transfers when you register.',
     readTime: '3 min read',
     icon: 'verified-user',
     actionScreen: 'Register',
@@ -133,16 +133,17 @@ export const HELP_RESOURCES = [
         text: 'You can explore VehiCare without creating an account immediately. Guest mode allows you to:',
         bullets: [
           'Configure a temporary vehicle profile stored locally on your device.',
-          'Perform up to 5 AI diagnoses to test symptom analysis.',
-          'Browse basic maintenance recommendations.',
+          'Try Revy a few times for free (Quick analysis). After your free tries, Revy asks you to sign in or create an account.',
+          'Find nearby repair shops and view your recent activity.',
+          'Vehicle Health, maintenance tracking, Smart Recommendations and History need a free account.',
         ],
       },
       {
         heading: 'Why Register an Account?',
         text: 'Creating an account unlocks persistent cloud synchronization, history backups, and security:',
         bullets: [
-          'No 5-diagnosis cap (Free plan includes continuous access within monthly allowance).',
-          'Cloud garage sync: Your vehicle profile is saved safely to the backend MySQL database.',
+          'A monthly Revy allowance instead of a one-time trial, with Balanced analysis.',
+          'Cloud garage sync: your vehicle profile is saved to your account, not just this phone.',
           'Persistent history: Diagnosis transcripts and service logs survive app re-installs and device upgrades.',
           'Personalized notifications and maintenance reminder alerts.',
         ],
@@ -245,7 +246,7 @@ export const HELP_RESOURCES = [
         heading: 'Video Clips',
         bullets: [
           'Video is best for intermittent vibrations, visible engine shake, fluid dripping, or smoke coming from the tailpipe.',
-          'Keep clips under 30 seconds for quick upload and responsive AI processing.',
+          'Keep clips short for quick upload. Your plan\'s maximum photo size, video length and recording length are shown on each option when you tap the attach button in Revy.',
         ],
       },
     ],
@@ -507,14 +508,82 @@ export const HELP_RESOURCES = [
       {
         heading: 'Plan Comparison',
         bullets: [
-          'Guest Access: 1 temporary local vehicle, limit of 5 AI diagnoses total, local-only storage.',
-          'Free Plan: 1 registered vehicle in cloud garage, 20 monthly Revy consultations, maintenance reminders, and history logging.',
-          'Premium Plan: Up to 5 vehicles in cloud garage, 100 monthly Revy consultations, multi-vehicle switching, deep diagnostic reasoning, and itemized repair cost insights.',
+          'Guest Access: 1 temporary local vehicle, a small one-time allowance of AI diagnoses, local-only storage.',
+          'Free Plan: 1 registered vehicle in cloud garage, a monthly allowance of Revy consultations, Quick and Balanced analysis, maintenance reminders, and history logging.',
+          'Premium Plan: Up to 5 vehicles in cloud garage, the largest monthly Revy allowance, Deep analysis, larger photo/video/audio uploads, and itemized repair cost insights.',
+          'Exact allowances are shown on the Manage Plan screen. Allowances reset on the 1st of each month.',
         ],
       },
       {
         heading: 'Managing Your Plan',
         text: 'Tap "Manage Plan" under Profile to check your current subscription status, vehicle quota, and available plan options.',
+      },
+    ],
+  },
+  {
+    id: 'vehicle_correction_guide',
+    category: 'getting_started',
+    categoryTitle: 'Getting Started',
+    title: 'Fixing Wrong Vehicle Details (Correction Requests)',
+    summary: 'How to correct a vehicle\'s brand, model, year or VIN, and what happens after you send the request.',
+    readTime: '2 min read',
+    icon: 'edit-note',
+    actionScreen: 'MyVehicles',
+    actionLabel: 'Open My Garage',
+    sections: [
+      {
+        heading: 'Why Vehicles Cannot Be Edited Directly',
+        text: 'Revy\'s diagnoses, maintenance schedules and health score depend on your vehicle details, so changes are reviewed by the VehiCare team first. This keeps your history accurate.',
+      },
+      {
+        heading: 'Sending a Correction',
+        bullets: [
+          'Open My Garage and tap the vehicle you want to fix.',
+          'Tap "Correct Info", pick the fields that are wrong (brand, model, year or VIN) and enter the right values.',
+          'Pick the reason, then send. You can have one open request per vehicle at a time.',
+        ],
+      },
+      {
+        heading: 'After You Send It',
+        bullets: [
+          'Your vehicle stays unchanged while the request is being reviewed.',
+          'If it is approved, the new details are applied for you automatically. You do not need to edit anything yourself.',
+          'You get a notification either way. If it is declined, the notification explains why.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'payments_and_refunds_guide',
+    category: 'account_subscription',
+    categoryTitle: 'Account & Plans',
+    title: 'Paying for Premium, Cancelling & Refunds',
+    summary: 'What happens after you pay, how long verification takes, and how cancellations and refunds work.',
+    readTime: '3 min read',
+    icon: 'receipt-long',
+    actionScreen: 'ManagePlan',
+    actionLabel: 'Open Manage Plan',
+    sections: [
+      {
+        heading: 'After You Pay',
+        bullets: [
+          'Your payment is first marked "Pending verification". Premium turns on as soon as the VehiCare team verifies it, and you get a notification.',
+          'You can only have one payment waiting for verification at a time.',
+          'If you pay again while Premium is active, the new period is added after your current one ends.',
+        ],
+      },
+      {
+        heading: 'If a Payment Is Rejected',
+        text: 'You get a notification with the reason. Any amount paid is refunded, and Manage Plan shows the refund status until it is completed.',
+      },
+      {
+        heading: 'Cancelling Premium',
+        bullets: [
+          'Tap "Cancel subscription" in Manage Plan and give a short reason.',
+          'For a paid subscription, your request is reviewed. If it is approved, Premium ends and a refund is processed. If it is declined, Premium continues.',
+          'Premium given to you by the VehiCare team (not paid) is cancelled right away.',
+          'After Premium ends, your account returns to the Free plan.',
+        ],
       },
     ],
   },

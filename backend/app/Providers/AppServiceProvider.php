@@ -57,13 +57,21 @@ class AppServiceProvider extends ServiceProvider
         // AI diagnosis and action endpoints (protects upstream Gemini quota)
         RateLimiter::for('api-ai', function (Request $request) {
             $guestUuid = (string) ($request->header('X-Guest-UUID') ?: $request->input('guest_uuid', ''));
-            $key = $request->user()?->id
-                ? 'ai-user:' . $request->user()->id
+            // /diagnostics is not behind auth:sanctum, so resolve the token explicitly.
+            $user = $request->user() ?? \Illuminate\Support\Facades\Auth::guard('sanctum')->user();
+            $key = $user?->id
+                ? 'ai-user:' . $user->id
                 : ($guestUuid !== '' ? 'ai-guest:' . $guestUuid : 'ai-ip:' . $request->ip());
-            return [
+            $limits = [
                 Limit::perMinute(25)->by($key),
                 Limit::perMinute(60)->by('ai-ip-burst:' . $request->ip()),
             ];
+            if (! $user) {
+                // Guest UUIDs are client-generated, so a fresh one per request would reset the
+                // guest allowance; cap guest AI calls per network per day as well.
+                $limits[] = Limit::perDay(30)->by('ai-guest-ip-day:' . $request->ip());
+            }
+            return $limits;
         });
 
         // Gemini-backed vehicle validation endpoints

@@ -15,6 +15,7 @@ import useSafeBottomPadding from '../hooks/useSafeBottomInset';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import RevMascot from './RevMascot';
+import { planLimit } from '../context/AIUsageContext';
 
 const formatResetDate = (isoString) => {
   if (!isoString) return null;
@@ -77,17 +78,17 @@ const AIUsageDetailsModal = ({
   const statusNote = (() => {
     if (exhausted) {
       if (isGuest) {
-        return 'Create a free account to unlock 20 monthly Revy consultations.';
+        return `Create a free account to unlock ${planLimit(usage, 'free')} monthly Revy consultations.`;
       }
       if (isPremium) {
-        return `Monthly allowance reached. Resets ${formattedDate || 'next billing cycle'}.`;
+        return `Monthly allowance reached. Resets ${formattedDate || 'on the 1st of next month'}.`;
       }
       return `Monthly allowance reached. Upgrade for 100/mo or wait until ${formattedDate || 'next month'}.`;
     }
     if (percentage >= 80) {
       return isPremium
         ? 'Approaching your monthly Premium allowance.'
-        : 'Running low — upgrade to Premium for 100 monthly consultations.';
+        : `Running low — upgrade to Premium for ${planLimit(usage, 'premium')} monthly consultations.`;
     }
     return resetText;
   })();

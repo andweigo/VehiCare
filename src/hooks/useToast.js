@@ -34,7 +34,8 @@ const useToast = () => {
     type = 'info',
     title = '',
     message = '',
-    duration = DEFAULT_DURATION,
+    // Errors carry guidance the user has to read, so they stay up longer.
+    duration = type === 'error' ? 5000 : DEFAULT_DURATION,
   }) => {
     clearTimer();
 

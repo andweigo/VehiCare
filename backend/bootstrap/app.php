@@ -29,4 +29,38 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], 401);
             }
         });
+
+        // Mobile clients show `message` to users: keep API errors readable and free of internals.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, \Illuminate\Http\Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'message' => 'The requested item could not be found. It may have been removed.',
+                ], 404);
+            }
+        });
+
+        $exceptions->render(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e, \Illuminate\Http\Request $request) {
+            if ($request->is('api/*')) {
+                $retryAfter = (int) ($e->getHeaders()['Retry-After'] ?? 60);
+                return response()->json([
+                    'message' => 'Too many requests. Please wait a moment and try again.',
+                    'retry_after' => $retryAfter,
+                ], 429, $e->getHeaders());
+            }
+        });
+
+        $exceptions->render(function (\Throwable $e, \Illuminate\Http\Request $request) {
+            if (! $request->is('api/*') || config('app.debug')) {
+                return null;
+            }
+            if ($e instanceof \Illuminate\Validation\ValidationException
+                || $e instanceof \Illuminate\Auth\AuthenticationException
+                || $e instanceof \Illuminate\Auth\Access\AuthorizationException
+                || $e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                return null; // Laravel's own JSON for these is already safe.
+            }
+            return response()->json([
+                'message' => 'VehiCare ran into a problem on our side. Please try again in a moment.',
+            ], 500);
+        });
     })->create();

@@ -27,11 +27,14 @@ class AIUsageController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => 'Your account has been suspended. Please contact support.',
-            ], 403);
+                'code' => 'account_suspended',
+            ], 401); // 401: the token was just revoked, so the app signs out and says why.
         }
         $guestUuid = $request->header('X-Guest-UUID') ?: $request->input('guest_uuid');
 
         $stats = $this->usageService->getUsageStats($user, $guestUuid);
+        // Every plan's live allowances, so upgrade prompts quote what admins configured.
+        $stats['plan_limits'] = app(\App\Services\AIRuntimeSettingsService::class)->all();
 
         return response()->json([
             'status' => 'success',

@@ -3,19 +3,23 @@ import axios from 'axios';
 import { getGuestUuid, getToken } from '../services/storageService';
 import {
   getFriendlyNetworkMessage,
+  hasInternetConnection,
   isOfflineOrNetworkError,
   isRequestCancelledError,
   setGlobalOfflineState,
 } from '../utils/networkError';
+
+// Request/response tracing is useful in development only; release builds stay quiet.
+const devLog = __DEV__ ? console.info : () => {};
 
 const getApiBaseUrl = () =>
   'https://vehicare-backend-n3v4.onrender.com/api';
 
 const apiBaseUrl = getApiBaseUrl();
 
-console.info('[apiClient] ========================================');
-console.info('[apiClient] Cloud API baseURL:', apiBaseUrl);
-console.info('[apiClient] ========================================');
+devLog('[apiClient] ========================================');
+devLog('[apiClient] Cloud API baseURL:', apiBaseUrl);
+devLog('[apiClient] ========================================');
 
 const apiClient = axios.create({
   baseURL: apiBaseUrl,
@@ -128,7 +132,7 @@ apiClient.interceptors.request.use(
     const requestPath = config?.url || '';
     const fullURL = `${baseURL}${requestPath}`;
 
-    console.info('[apiClient] Preparing request', {
+    devLog('[apiClient] Preparing request', {
       method: config?.method?.toUpperCase() || 'GET',
       baseURL,
       url: requestPath,
@@ -163,7 +167,7 @@ apiClient.interceptors.response.use(
     const requestPath = response?.config?.url || '';
     const fullURL = `${baseURL}${requestPath}`;
 
-    console.info('[apiClient] Response received', {
+    devLog('[apiClient] Response received', {
       status: response.status,
       method: response?.config?.method?.toUpperCase() || 'GET',
       fullURL,
@@ -203,7 +207,7 @@ apiClient.interceptors.response.use(
       !error?.response;
 
     if (isUnauthenticated) {
-      console.info('[apiClient] Unauthenticated request:', {
+      devLog('[apiClient] Unauthenticated request:', {
         method: error?.config?.method?.toUpperCase() || 'GET',
         fullURL,
         status,
@@ -212,6 +216,7 @@ apiClient.interceptors.response.use(
       const normalizedPath = String(requestPath).toLowerCase();
       const isAuthAttempt =
         normalizedPath.includes('/login') ||
+        normalizedPath.includes('/logout') ||
         normalizedPath.includes('/register') ||
         normalizedPath.includes('/forgot-password') ||
         normalizedPath.includes('/reset-password') ||
@@ -234,7 +239,7 @@ apiClient.interceptors.response.use(
         isHandlingUnauthorized = true;
 
         try {
-          unauthorizedHandler();
+          unauthorizedHandler(error);
         } finally {
           setTimeout(() => {
             isHandlingUnauthorized = false;
@@ -242,21 +247,26 @@ apiClient.interceptors.response.use(
         }
       }
     } else if (isNetworkError || isOfflineOrNetworkError(error)) {
-      error.isOffline = true;
-      error.userMessage = getFriendlyNetworkMessage(error);
-      setGlobalOfflineState(true);
-      console.warn('[apiClient] Network / Connection unavailable:', {
-        method: error?.config?.method?.toUpperCase() || 'GET',
-        fullURL,
-        code: error?.code || 'ERR_NETWORK',
-        message,
+      return hasInternetConnection().then(online => {
+        error.isOffline = !online;
+        error.serverUnreachable = online;
+        error.userMessage = getFriendlyNetworkMessage(error);
+        if (!online) setGlobalOfflineState(true);
+        console.warn('[apiClient] Network / Connection unavailable:', {
+          method: error?.config?.method?.toUpperCase() || 'GET',
+          fullURL,
+          code: error?.code || 'ERR_NETWORK',
+          internetReachable: online,
+          message,
+        });
+        return Promise.reject(error);
       });
     } else if (
       status === 403 &&
       (responseData?.reason === 'ai_limit_reached' ||
         responseData?.error === 'ai_limit_reached')
     ) {
-      console.info('[apiClient] AI Consultation Quota Limit reached (403):', {
+      devLog('[apiClient] AI Consultation Quota Limit reached (403):', {
         status,
         plan: responseData?.plan,
         limit: responseData?.limit,
@@ -265,7 +275,7 @@ apiClient.interceptors.response.use(
       });
     } else if (status === 404) {
       // 404 Not Found is expected during account/resource lookups (e.g. forgot password, user check)
-      console.info('[apiClient] Resource not found (404):', {
+      devLog('[apiClient] Resource not found (404):', {
         method: error?.config?.method?.toUpperCase() || 'GET',
         url: requestPath,
         fullURL,
@@ -274,7 +284,7 @@ apiClient.interceptors.response.use(
     } else if (status === 400 || isValidationError) {
       // 400 Bad Request or 422 Validation (e.g. OTP cooldown, duplicate account, invalid format)
       // These are expected business validation responses handled by UI toasts/alerts
-      console.info(`[apiClient] Request rejected (${status}):`, {
+      devLog(`[apiClient] Request rejected (${status}):`, {
         method: error?.config?.method?.toUpperCase() || 'GET',
         url: requestPath,
         fullURL,
@@ -283,7 +293,7 @@ apiClient.interceptors.response.use(
       });
     } else if (status >= 400 && status < 500) {
       // Other 4xx client errors
-      console.info(`[apiClient] Client error (${status}):`, {
+      devLog(`[apiClient] Client error (${status}):`, {
         method: error?.config?.method?.toUpperCase() || 'GET',
         url: requestPath,
         fullURL,

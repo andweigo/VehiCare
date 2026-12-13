@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 
 class OtpService
 {
@@ -51,6 +52,16 @@ class OtpService
             }
         }
 
+        // Per-email daily cap: the per-IP route throttle alone lets rotating IPs keep minting codes.
+        $dailyKey = 'otp-daily:' . $purpose . ':' . hash('sha256', $normalizedEmail);
+        if (RateLimiter::tooManyAttempts($dailyKey, 10)) {
+            return [
+                'success' => false,
+                'message' => 'Too many verification codes were requested for this email today. Please try again tomorrow.',
+            ];
+        }
+        RateLimiter::hit($dailyKey, 86400);
+
         // Invalidate previous OTP codes for email + purpose
         // For password_reset, also clear abandoned verified OTPs so a new code isn't shadowed.
         $invalidateQuery = OtpCode::where('email', $normalizedEmail)
@@ -78,7 +89,7 @@ class OtpService
         $lastError = null;
 
         // 1. If BREVO_API_KEY is configured, send via Brevo HTTPS API (Port 443, never blocked by Render)
-        $brevoApiKey = env('BREVO_API_KEY');
+        $brevoApiKey = config('services.brevo.key');
         if (! empty($brevoApiKey)) {
             try {
                 $fromAddress = config('mail.from.address', 'vehicare0@gmail.com');
@@ -151,12 +162,17 @@ class OtpService
             ];
         }
 
-        // A failed delivery must not leave an unusable code blocking retries.
-        $otpRecord->delete();
+        // A failed delivery must not block retries, but the row must stay: login treats an
+        // unverified registration code on file as "email not verified yet". Expire it and
+        // backdate it past the resend cooldown instead of deleting it.
+        $otpRecord->forceFill([
+            'expires_at' => now(),
+            'created_at' => now()->subSeconds(61),
+        ])->save();
 
         return [
             'success' => false,
-            'message' => 'Failed to send verification email: ' . ($lastError ?: 'Unknown delivery error'),
+            'message' => 'We could not send the verification email right now. Please try again in a moment.',
         ];
     }
 

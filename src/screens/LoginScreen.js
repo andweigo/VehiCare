@@ -42,6 +42,14 @@ const LoginScreen = ({ navigation, route }) => {
     ).toLowerCase();
     const code = String(err?.code || '').toLowerCase();
 
+    if (err?.response?.data?.code === 'account_suspended') {
+      return {
+        type: 'error',
+        title: 'Account Suspended',
+        message: 'Your account has been suspended. Please contact VehiCare support for help.',
+      };
+    }
+
     if (
       status === 503 ||
       apiMessage.includes('unavailable') ||

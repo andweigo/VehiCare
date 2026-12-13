@@ -23,7 +23,7 @@ import PaymentModal from '../components/PaymentModal';
 import SkeletonLoader, { useScreenSkeleton } from '../components/SkeletonLoader';
 import SplitScreenHeader from '../components/SplitScreenHeader';
 import SubscriptionReceiptModal from '../components/SubscriptionReceiptModal';
-import { useAIUsage } from '../context/AIUsageContext';
+import { planLimit, useAIUsage } from '../context/AIUsageContext';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import useCustomModal from '../hooks/useCustomModal';
@@ -35,6 +35,7 @@ import {
   STUDIO_PAPER,
 } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { getErrorMessage } from '../utils/networkError';
 
 const formatDate = dateStr => {
   if (!dateStr) return null;
@@ -58,7 +59,7 @@ const ManagePlanScreen = ({ navigation }) => {
   const isDark = theme?.name === 'dark';
   const { user, refreshUser } = useAuth();
   const { openSidebar } = useSidebar();
-  const { refreshUsage } = useAIUsage();
+  const { refreshUsage, usage: liveUsage } = useAIUsage();
   const { modalState, showModal } = useCustomModal();
 
   const surfaceBg = isDark ? '#16161B' : '#FFFFFF';
@@ -157,8 +158,7 @@ const ManagePlanScreen = ({ navigation }) => {
         : null;
       setCancelError(
         firstValidationError ||
-          error?.response?.data?.message ||
-          'Could not send your cancellation request. Please try again.',
+          getErrorMessage(error, 'Could not send your cancellation request. Please try again.'),
       );
     } finally {
       setCancelSubmitting(false);
@@ -207,7 +207,7 @@ const ManagePlanScreen = ({ navigation }) => {
           desc: 'Keep all your rides organized in one place.',
         },
         {
-          title: '100 Revy consultations / month',
+          title: `${planLimit(liveUsage, 'premium')} Revy consultations / month`,
           desc: 'Vehicle-specific guidance whenever you need it.',
         },
         {
@@ -234,7 +234,7 @@ const ManagePlanScreen = ({ navigation }) => {
         desc: 'Save and track your primary vehicle.',
       },
       {
-        title: '20 Revy consultations / month',
+        title: `${planLimit(liveUsage, 'free')} Revy consultations / month`,
         desc: 'Essential vehicle-specific diagnostic help.',
       },
       {
@@ -246,7 +246,7 @@ const ManagePlanScreen = ({ navigation }) => {
         desc: 'General cost expectations before visiting shops.',
       },
     ];
-  }, [isPremium]);
+  }, [isPremium, liveUsage]);
 
   const restrictionStateRef = useRef(restrictionState);
   useEffect(() => {
@@ -538,10 +538,8 @@ const ManagePlanScreen = ({ navigation }) => {
         : null;
       const message =
         firstValidationError ||
-        error?.response?.data?.message ||
         error?.response?.data?.payment?.[0] ||
-        error?.message ||
-        'Failed to process subscription payment.';
+        getErrorMessage(error, 'Failed to process subscription payment.');
       showModal({
         title: 'Submission Failed',
         message,

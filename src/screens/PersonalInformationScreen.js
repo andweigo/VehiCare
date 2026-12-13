@@ -28,6 +28,7 @@ import {
   resolveProfilePhoto,
   toPersistablePhoto,
 } from '../utils/profilePhoto';
+import { getErrorMessage } from '../utils/networkError';
 
 const PersonalInformationScreen = ({ navigation }) => {
   const { theme } = useTheme();
@@ -153,9 +154,7 @@ const PersonalInformationScreen = ({ navigation }) => {
         apiErrors?.avatar?.[0] ||
         apiErrors?.phone_number?.[0] ||
         apiErrors?.name?.[0] ||
-        error?.response?.data?.message ||
-        error?.message ||
-        'Unable to save your information right now. Please try again.';
+        getErrorMessage(error, 'Unable to save your information right now. Please try again.');
       showToast(apiMsg);
     } finally {
       setSaving(false);
@@ -255,6 +254,9 @@ const PersonalInformationScreen = ({ navigation }) => {
               onPickGallery={handlePickPhoto}
               compact
             />
+            <Text style={[styles.photoNote, { color: theme.textSecondary }]}>
+              Character avatars sync to all your devices. A gallery photo is saved on this phone only.
+            </Text>
           </View>
         ) : null}
 
@@ -448,6 +450,11 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_18pt-Regular',
     fontSize: 12.5,
     marginTop: 2,
+  },
+  photoNote: {
+    fontFamily: 'Inter_18pt-Regular',
+    fontSize: 12,
+    marginTop: 8,
   },
   changePhotoText: {
     fontFamily: 'Inter_18pt-SemiBold',

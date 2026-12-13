@@ -14,7 +14,6 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-import vehicleApi from '../api/vehicleApi';
 import { useVehicle } from '../context/VehicleContext';
 import useCustomModal from '../hooks/useCustomModal';
 import useSafeBottomPadding from '../hooks/useSafeBottomInset';
@@ -354,48 +353,8 @@ const DashboardVehicleProfileModal = ({
         console.warn('Vehicle photo local cache save note:', storageErr);
       }
 
-      // 3. Save to backend if vehicle has a valid ID and user is authenticated
-      const isRealBackendId = Boolean(
-        targetVehicle.id && !isNaN(Number(targetVehicle.id)),
-      );
-
-      if (isRealBackendId && typeof vehicleApi?.updateVehicle === 'function') {
-        try {
-          const cleanUpdatePayload = {
-            vehicle_type_id:
-              targetVehicle.vehicle_type_id ||
-              targetVehicle.vehicle_type?.id ||
-              null,
-            vehicle_brand_id:
-              targetVehicle.vehicle_brand_id ||
-              targetVehicle.vehicle_brand?.id ||
-              null,
-            vehicle_model_id:
-              targetVehicle.vehicle_model_id ||
-              targetVehicle.vehicle_model?.id ||
-              null,
-            vehicle_year_id:
-              targetVehicle.vehicle_year_id ||
-              targetVehicle.vehicle_year?.id ||
-              null,
-            custom_brand: targetVehicle.custom_brand || null,
-            custom_model: targetVehicle.custom_model || null,
-            custom_year: targetVehicle.custom_year || null,
-            model_number: targetVehicle.model_number || null,
-            photo_url: photoUri,
-            image_url: photoUri,
-            photo: photoUri,
-            image: photoUri,
-          };
-
-          await vehicleApi.updateVehicle(targetVehicle.id, cleanUpdatePayload);
-        } catch (apiErr) {
-          console.warn(
-            'Vehicle photo backend sync note (saved locally):',
-            apiErr?.message || apiErr,
-          );
-        }
-      }
+      // Vehicle photos are stored on this device only: the server has no photo field and
+      // vehicle edits require an approved correction request, so there is nothing to sync.
     } catch (pickerErr) {
       console.error('Vehicle photo picker error:', pickerErr);
       showModal({
@@ -610,7 +569,7 @@ const DashboardVehicleProfileModal = ({
                               Add vehicle photo
                             </Text>
                             <Text style={[styles.uploadSubtitle, { color: secondaryText }]}>
-                              Tap to pick from gallery (optional)
+                              Optional · saved on this phone only
                             </Text>
                           </>
                         )}

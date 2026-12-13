@@ -131,9 +131,13 @@ describe('ChatErrorHandling & Contextual Messaging', () => {
       },
     };
 
-    const result = getAiErrorMessage({ error: error413, inputType: 'video' });
-    expect(result.message).toContain('30MB');
-    expect(result.message).toContain('video file exceeds');
+    const result = getAiErrorMessage({
+      error: error413,
+      inputType: 'video',
+      media: { max_video_mb: 30, max_video_sec: 60 },
+    });
+    expect(result.message).toContain('up to 30 MB and 60 seconds');
+    expect(result.message).toContain('video is larger than your plan allows');
     expect(result.retryable).toBe(false);
   });
 

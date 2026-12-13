@@ -238,8 +238,8 @@ const NotificationPreferencesScreen = ({ navigation }) => {
           {t('generalSec', 'GENERAL')}
         </Text>
         {renderToggleRow({
-          title: t('pushNotif', 'Push notifications'),
-          subtitle: t('pushNotifSub', 'Receive alerts on your device'),
+          title: t('pushNotif', 'Pop-up alerts'),
+          subtitle: t('pushNotifSub', 'Show a banner for new alerts while VehiCare is open'),
           value: prefs.push_notifications,
           onToggle: () => handleToggle('push_notifications'),
         })}
