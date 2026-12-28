@@ -448,6 +448,10 @@ To maintain code quality and repository cleanliness across the development group
 
 ## Release signing
 
+**Easiest way (Windows):** double-click `release-apk.bat`. It creates your private key the first time, runs `gradlew assembleRelease`, and saves `vehicare.apk` in this folder. Raise the version in `package.json` and `android/app/build.gradle` before each release.
+
+To let GitHub build it instead:
+
 Release APKs must be signed with a private key. Do this once:
 
 1. Create the key and choose a strong password. Keep the file and password safe: without them you cannot publish updates.

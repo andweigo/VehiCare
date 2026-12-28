@@ -28,6 +28,7 @@ import {
 } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { getErrorMessage } from '../utils/networkError';
+import { version as appVersion } from '../../package.json';
 
 const PROBLEM_CATEGORIES = [
   { id: 'crash', label: 'Crash / Freeze', icon: 'phonelink-erase' },
@@ -119,7 +120,7 @@ const ReportProblemScreen = ({ navigation }) => {
       deviceInfo: {
         platform: Platform.OS,
         osVersion: String(Platform.Version),
-        appVersion: '1.0.0',
+        appVersion,
       },
       userEmail: user?.email || 'guest-report',
       reportedAt: new Date().toISOString(),
@@ -132,7 +133,7 @@ const ReportProblemScreen = ({ navigation }) => {
         message: [
           trimmedDesc,
           trimmedSteps ? `\n\nSteps to reproduce:\n${trimmedSteps}` : '',
-          `\n\nDevice: ${Platform.OS} ${String(Platform.Version)} · App 1.0.0`,
+          `\n\nDevice: ${Platform.OS} ${String(Platform.Version)} · App ${appVersion}`,
           screenshotUri ? '\nScreenshot attached locally.' : '',
         ]
           .filter(Boolean)

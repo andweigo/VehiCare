@@ -5,6 +5,7 @@ import RevMascot from '../components/RevMascot';
 import SplitScreenHeader from '../components/SplitScreenHeader';
 import { BRAND } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { version as appVersion } from '../../package.json';
 
 const FEATURES = [
   {
@@ -85,7 +86,7 @@ const AboutScreen = ({ navigation }) => {
             Intelligent Multi-Vehicle Diagnostics & Care
           </Text>
           <Text style={[styles.versionText, { color: theme.textSecondary }]}>
-            Version 1.0.0 · Build 100
+            Version {appVersion}
           </Text>
 
           <Text style={[styles.purposeText, { color: theme.textSecondary }]}>

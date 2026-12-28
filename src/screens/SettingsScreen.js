@@ -27,6 +27,7 @@ import {
 } from '../services/notificationService';
 import { BRAND, STUDIO_INK_DARK, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { version as appVersion } from '../../package.json';
 
 const DEFAULT_PREFS = DEFAULT_APP_PREFS;
 
@@ -139,7 +140,7 @@ const SettingsScreen = ({ navigation }) => {
     { title: 'Help & support', onPress: navigateToHelpSupport },
     { title: 'Send feedback', onPress: () => navigation.navigate('SendFeedback') },
     { title: 'Report a problem', onPress: () => navigation.navigate('ReportProblem') },
-    { title: 'About VehiCare', rightText: 'v1.0.0', onPress: () => navigation.navigate('About') },
+    { title: 'About VehiCare', rightText: `v${appVersion}`, onPress: () => navigation.navigate('About') },
     { title: 'Terms & conditions', onPress: () => navigation.navigate('Terms') },
     { title: 'Privacy policy', onPress: () => navigation.navigate('Privacy') },
   ];
@@ -274,7 +275,7 @@ const SettingsScreen = ({ navigation }) => {
           <RevMascot pose="wave" size={46} />
           <Text style={[styles.brandName, { color: theme.text }]}>VehiCare</Text>
           <Text style={[styles.brandTag, { color: theme.muted }]}>
-            Intelligent Vehicle Care · v1.0.0
+            Intelligent Vehicle Care · v{appVersion}
           </Text>
         </View>
       </ScrollView>

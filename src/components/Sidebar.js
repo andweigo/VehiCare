@@ -22,6 +22,7 @@ import {
 import { getDisplayValue } from '../utils/vehicleDisplay';
 import ConfirmSignOutModal from './ConfirmSignOutModal';
 import NeedHelpSignInModal from './NeedHelpSignInModal';
+import { version as appVersion } from '../../package.json';
 
 const VEHICARE_LOGO = require('../assets/logo.png');
 
@@ -383,7 +384,7 @@ const Sidebar = ({
               {user ? 'Sign Out' : 'Sign In'}
             </Text>
           </View>
-          <Text style={[styles.versionText, { color: theme.muted }]}>v1.0.0</Text>
+          <Text style={[styles.versionText, { color: theme.muted }]}>v{appVersion}</Text>
         </TouchableOpacity>
       </View>
 
