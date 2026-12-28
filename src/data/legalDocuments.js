@@ -26,8 +26,8 @@
 
 export const LEGAL_VERSIONS = {
   terms: '1.0',
-  privacy: '1.0',
-  effectiveDate: '2026-10-24',
+  privacy: '1.1',
+  effectiveDate: '2026-12-28',
 };
 
 /**
@@ -323,8 +323,11 @@ export const PRIVACY_DOCUMENT = {
         note(
           'When you send a diagnostic request, the text you wrote, the images or videos you upload, the vehicle recording you make, and details of the selected vehicle (such as type, brand, model and year) are transmitted from your phone to VehiCare\'s server, then to VehiCare\'s AI service, and from there to the Gemini API provided by Google (or another AI provider VehiCare configures) to generate the answer.',
         ),
+        note(
+          'VehiCare uses the free version of Google\'s Gemini API. Under Google\'s terms for the free version, Google may use what you send to Revy, and the answers Revy gives, to improve and develop its products and AI models. People who review quality for Google may also read them. Google says it first removes the link to VehiCare\'s Google account and API key. Please do not type or upload sensitive or personal details, such as full names, addresses, phone numbers, ID or licence plate numbers, faces, or other people\'s data.',
+        ),
         ul([
-          'The AI request can include your current question or symptom, recent conversation turns, diagnostic state, relevant recent repair and maintenance history, selected vehicle details, language, your internal account ID and plan entitlements, and the image, video or sound file you submit. Google Gemini processes submitted diagnostic content for VehiCare. Depending on a technical fallback, the Laravel backend may send the same non-audio diagnostic content directly to Gemini. Its own terms govern how it handles content, including any retention, human review or product-improvement use. We have not verified that provider-side retention is disabled, so do not include information you do not want processed this way (for example faces, licence plates or other people\'s data).',
+          'The AI request can include your current question or symptom, recent conversation turns, diagnostic state, relevant recent repair and maintenance history, pending tasks, odometer reading, vehicle health score, selected vehicle details, your first name, language, your internal account ID and plan entitlements, and the image, video or sound file you submit. Google Gemini processes submitted diagnostic content for VehiCare. Depending on a technical fallback, the Laravel backend may send the same non-audio diagnostic content directly to Gemini. Google does not state how long it keeps this content (see ai.google.dev/gemini-api/terms).',
           'Recorded sounds and videos are used to produce the response and are not kept as files by VehiCare after the request finishes. Uploaded diagnostic images are saved on VehiCare\'s public storage disk, and their URLs are saved with diagnostic history. Anyone who obtains a public image URL may be able to access that image; access controls and retention need operator review.',
           'The AI response, severity estimate and recommendations are saved in your history so you can review them. Rejected sound recordings are not saved as diagnoses. Before diagnosis, audio is checked to determine whether it clearly contains an identifiable vehicle sound; speech, music, silence and unrelated or unclear audio are rejected.',
           'VehiCare checks the type and size of media before sending it and shows a notice before you submit diagnostic media.',
@@ -339,7 +342,7 @@ export const PRIVACY_DOCUMENT = {
         ul([
           'Firebase Authentication (Google): email address, name, sign-in identifiers and authentication events, to sign you in.',
           'VehiCare backend (Laravel) hosted at vehicare-backend-n3v4.onrender.com and its configured database: account, vehicle, maintenance, diagnostic, notification, subscription and consent records. The database provider and hosting/storage regions must be identified by the operator.',
-          'VehiCare AI service (Node.js) and the Gemini API (Google): diagnostic content as described in Section D.',
+          'VehiCare AI service (Node.js) and the free version of the Gemini API (Google): diagnostic content as described in Section D, which Google may also use to improve its products.',
           'Email delivery: your email address and one-time verification code are sent through the email provider configured by the operator to deliver the code. The production provider must be identified.',
         ]),
         p('Independent services that receive data directly from the app or server:'),

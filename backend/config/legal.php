@@ -21,6 +21,9 @@
 
 return [
 
+    // The app already shows Privacy Policy 1.1 (Google may use Revy messages to improve its products).
+    // Change privacy_version to 1.1 and effective_date to 2026-12-28 when the v1.2.0 APK is published:
+    // earlier would lock out everyone who still has the old APK.
     'terms_version' => env('LEGAL_TERMS_VERSION', '1.0'),
     'privacy_version' => env('LEGAL_PRIVACY_VERSION', '1.0'),
 

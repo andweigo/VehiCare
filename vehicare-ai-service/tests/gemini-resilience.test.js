@@ -995,6 +995,22 @@ await test('The last model gets a second try with little time left when Google i
   assert.strictEqual(result.modelUsed, fallback);
 });
 
+// 26. Flash must not spend the whole time limit thinking
+await test('Gemini 3 Flash thinks at the low level and Lite keeps its own default', async () => {
+  const seen = {};
+  const record = (model) => (_call, genConfig) => {
+    seen[model] = genConfig.thinkingConfig?.thinkingLevel;
+    if (model === 'gemini-3.6-flash') throw Object.assign(new Error('high demand'), { status: 503, code: 'UNAVAILABLE' });
+    return { text: JSON.stringify({ type: 'conversation', response: 'ok' }) };
+  };
+  const saved = { model: config.gemini.model, fallbackModel: config.gemini.fallbackModel };
+  Object.assign(config.gemini, { model: 'gemini-3.6-flash', fallbackModel: 'gemini-3.5-flash-lite' });
+  const client = createMockClient({ 'gemini-3.6-flash': record('gemini-3.6-flash'), 'gemini-3.5-flash-lite': record('gemini-3.5-flash-lite') });
+  await callGemini({ prompt: 'test', requestId: 'req_thinking', startTime: Date.now(), totalBudgetMs: 20000 }, client);
+  Object.assign(config.gemini, saved);
+  assert.deepStrictEqual(seen, { 'gemini-3.6-flash': 'LOW', 'gemini-3.5-flash-lite': undefined });
+});
+
 console.log('================================================================');
 console.log(`Gemini Resilience Suite Results: ${passedTests}/${totalTests} tests passed cleanly.`);
 console.log('================================================================');

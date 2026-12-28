@@ -25,7 +25,6 @@ import { useSidebar } from '../context/SidebarContext';
 import { useVehicle } from '../context/VehicleContext';
 import useMaintenanceRecommendations from '../hooks/useMaintenanceRecommendations';
 import useNeedHelpSignInModal from '../hooks/useNeedHelpSignInModal';
-import useRecentActivities from '../hooks/useRecentActivities';
 import useVehicleHealth from '../hooks/useVehicleHealth';
 
 import {
@@ -119,10 +118,8 @@ const DashboardScreen = ({ navigation, route }) => {
   const [vehicleModalOpen, setVehicleModalOpen] = useState(false);
 
   const helpSignInModal = useNeedHelpSignInModal();
-  const { refreshActivities } = useRecentActivities(3);
 
   const focusRef = useRef({
-    refreshActivities,
     refreshUsage,
     refreshUser,
     refreshActiveVehicle,
@@ -132,7 +129,6 @@ const DashboardScreen = ({ navigation, route }) => {
 
   useEffect(() => {
     focusRef.current = {
-      refreshActivities,
       refreshUsage,
       refreshUser,
       refreshActiveVehicle,
@@ -144,7 +140,6 @@ const DashboardScreen = ({ navigation, route }) => {
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
       const {
-        refreshActivities: doActivities,
         refreshUsage: doUsage,
         refreshUser: doUser,
         refreshActiveVehicle: doVehicle,
@@ -152,7 +147,6 @@ const DashboardScreen = ({ navigation, route }) => {
         activeVehicle: curVehicle,
       } = focusRef.current;
 
-      if (typeof doActivities === 'function') doActivities();
       if (typeof doUsage === 'function') doUsage();
       if (isAuth && typeof doUser === 'function') doUser().catch(() => {});
       if (isAuth && !curVehicle && typeof doVehicle === 'function') {

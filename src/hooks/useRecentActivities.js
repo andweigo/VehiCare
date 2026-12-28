@@ -14,7 +14,7 @@ export const useRecentActivities = (limit = 5) => {
 
   const refreshActivities = useCallback(async () => {
     try {
-      const data = await activityService.getAllActivities(userId);
+      const data = await activityService.getTimeline(userId);
       setActivities(data);
     } catch (err) {
       console.warn('Error refreshing activities in hook:', err);

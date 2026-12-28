@@ -213,6 +213,7 @@ class HistoryController extends Controller
                     'vehicle_id' => $maint->vehicle_id,
                     'vehicleName' => $vehicleData['name'] ?? null,
                     'service_type' => $maint->service_type,
+                    'status' => $maint->status,
                     'cost' => (float) $maint->cost,
                     'odometer' => $maint->odometer,
                     'notes' => $maint->notes,

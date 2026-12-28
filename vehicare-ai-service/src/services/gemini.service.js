@@ -827,6 +827,8 @@ export const callGemini = async (params, client = null) => {
               config: {
                 responseMimeType: 'application/json',
                 maxOutputTokens,
+                // Flash "thinks" at medium by default and ran out of our 13 s on simple questions; Lite already thinks minimally.
+                ...(!/^gemini-2|lite/.test(modelName) && modelName.startsWith('gemini-') ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
                 abortSignal,
                 httpOptions: { timeout: timeoutMs },
               },

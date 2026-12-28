@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { vehicleApi } from '../api/vehicleApi';
 import { getActivityIcon } from '../utils/activityUtils';
 import { getRecentActivitiesStorageKey } from './storageService';
 
@@ -14,6 +15,24 @@ const IGNORED_TYPES = new Set([
   'screen_view',
   'data_refresh',
 ]);
+
+const MAINTENANCE_WORDS = { completed: 'Done', cancelled: 'Cancelled', in_progress: 'In progress', pending: 'Added' };
+
+// One line of the server's history (diagnoses, Revy chats, maintenance, repairs, referrals) as an activity.
+const fromHistory = item => {
+  const isMaintenance = item.type === 'maintenance';
+  const changedLater = isMaintenance && item.status === 'cancelled';
+  return {
+    id: String(item.id),
+    type: item.type,
+    title: isMaintenance ? `${MAINTENANCE_WORDS[item.status] || 'Maintenance'}: ${item.title}` : item.title,
+    description: item.summary || '',
+    createdAt: (changedLater ? item.updated_at : item.performed_at) || item.created_at,
+    vehicleId: item.vehicle_id ? String(item.vehicle_id) : null,
+    vehicleName: item.vehicleName || null,
+    metadata: { sessionId: item.session_id, diagnosisId: item.diagnostic_id, maintenanceId: isMaintenance ? item.raw_id : undefined },
+  };
+};
 
 /**
  * Service to manage cross-app user activity timeline
@@ -38,6 +57,20 @@ export const activityService = {
       console.warn('Failed to load recent activities:', err);
       return [];
     }
+  },
+
+  /**
+   * The account's activity from the server plus garage changes, which only this phone records.
+   * Falls back to what this phone recorded when signed out or offline.
+   */
+  async getTimeline(userId = null) {
+    const local = await this.getAllActivities(userId);
+    if (!userId) return local;
+    const history = await vehicleApi.getHistory({ per_page: 50 });
+    // getHistory answers without a page number when the request failed.
+    if (!history?.meta?.current_page || !Array.isArray(history.data)) return local;
+    return [...history.data.map(fromHistory), ...local.filter(item => item.type.startsWith('vehicle_'))]
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   },
 
   /**

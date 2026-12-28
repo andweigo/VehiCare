@@ -31,7 +31,8 @@ export const sanitizeForLogging = (val) => {
         lowerKey.includes('password') ||
         lowerKey.includes('apikey') ||
         lowerKey === 'authorization' ||
-        lowerKey.includes('token')
+        // Token counts are plain numbers; only token strings are secrets.
+        (lowerKey.includes('token') && typeof prop !== 'number')
       ) {
         clean[key] = '[REDACTED]';
       } else if (lowerKey.includes('base64') || lowerKey === 'media') {
