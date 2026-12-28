@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Alert,
+  DeviceEventEmitter,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -1245,6 +1246,8 @@ export default function AskVehiCareScreen({
       }
 
       const isLookup = LOOKUP_ACTION_RE.test(action);
+      // The dashboard, Maintenance and the health score reload when Revy changed something.
+      if (!isLookup) DeviceEventEmitter.emit('vehicleHealthChanged');
       const feedbackText = res?.message || resultPayload?.message || 'Action executed successfully.';
 
       const modalTitle =
