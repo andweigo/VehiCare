@@ -86,7 +86,11 @@ export const isGeneralQuestion = (symptomsText, history = [], diagnosticState = 
   }
 
   // Inside a diagnosis, a question like "what should I do first?" is about that diagnosis.
-  return !hasHistory && !hasDiagnosticAssessments && isPlainQuestion(symptomsText);
+  // Revy's welcome message and earlier plain questions do not make a chat a diagnosis.
+  const reportedTrouble = hasDiagnosticAssessments || (hasHistory && history.some(
+    (turn) => String(turn?.role || '').toLowerCase() === 'user' && describesTrouble(String(turn?.content || turn?.text || '')),
+  ));
+  return !reportedTrouble && isPlainQuestion(symptomsText);
 };
 
 export const formatHistory = (history = [], maxTurns = 4, currentSymptom = '') => {

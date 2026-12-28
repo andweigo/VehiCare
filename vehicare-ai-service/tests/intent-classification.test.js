@@ -213,6 +213,8 @@ console.log('================================================================');
   for (const q of symptoms) assert.strictEqual(isGeneralQuestion(q), false, `"${q}" is a symptom`);
   const talk = [{ role: 'user', content: 'my brakes squeal' }, { role: 'assistant', content: 'The pads may be worn.' }];
   assert.strictEqual(isGeneralQuestion('what should I do first', talk), false, 'Inside a diagnosis this is about the diagnosis');
+  const welcome = [{ role: 'assistant', content: "Hello! I'm ready to analyze your Sniper. Describe any symptoms, sounds, or issues." }];
+  assert.strictEqual(isGeneralQuestion('what oil should i use', welcome), true, 'The welcome message is not a diagnosis');
   assert.strictEqual(isGeneralQuestion('when is my next oil change', talk), true, 'Records questions always go to the assistant');
   console.log('[PASS] Test 8: Assistant requests and symptoms are told apart');
 }
