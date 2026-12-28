@@ -611,8 +611,8 @@ export const extractMaintenanceTasks = (diagnostics, confirmedRepairs = [], vehi
         const actName = typeof first === 'string' ? first : (first.action || first.title || '');
         if (actName) actionTitle = actName;
       }
-      // "No apparent faults" or a wrong photo leaves nothing to inspect.
-      if (/\bno (?:apparent |visible |obvious )?(?:fault|issue|problem|defect|damage)|\bnormal operat|\b(?:incorrect|wrong|unrelated) (?:image|photo|video|vehicle)/i.test(actionTitle)) return;
+      // "No apparent faults", a wrong photo or an unclear recording leaves nothing to inspect.
+      if (/\bno (?:apparent |visible |obvious )?(?:fault|issue|problem|defect|damage)|\bnormal operat|\b(?:incorrect|wrong|unrelated) (?:image|photo|video|vehicle)|\binconclusive\b|\bsilence\b|\binspection required\b/i.test(actionTitle)) return;
       taskItems = [{
         title: actionTitle,
         serviceType: 'General Inspection',

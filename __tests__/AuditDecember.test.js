@@ -149,6 +149,8 @@ describe('December 2026 defense audit', () => {
     const tasks = cause => extractMaintenanceTasks([{ id: 1, problem: 'Checkup', possible_causes: [{ cause }] }], [], moto);
     expect(tasks('Normal operating condition with no apparent faults')).toEqual([]);
     expect(tasks('Incorrect image uploaded')).toEqual([]);
+    expect(tasks('Inconclusive audio recording or silence')).toEqual([]);
+    expect(tasks('Component inspection required')).toEqual([]);
     expect(tasks('Worn brake pads')).toHaveLength(1);
   });
 

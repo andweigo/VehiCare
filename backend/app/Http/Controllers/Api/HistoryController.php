@@ -151,7 +151,7 @@ class HistoryController extends Controller
 
                 $rawTitle = trim((string) ($sess->title ?? ''));
                 $isGenericTitle = $rawTitle === ''
-                    || in_array(strtolower($rawTitle), ['ask vehicare chat', 'ask revy consultation'], true);
+                    || in_array(strtolower($rawTitle), ['ask vehicare chat', 'ask revy chat', 'ask revy consultation'], true);
                 $derivedTitle = ! $isGenericTitle
                     ? $rawTitle
                     : \Illuminate\Support\Str::limit(trim((string) $firstUserMsg->text), 55);
