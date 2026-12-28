@@ -97,6 +97,8 @@ export const useMaintenanceRecommendationsInternal = () => {
   const [serviceHistory, setServiceHistory] = useState([]);
   const [maintenanceRecords, setMaintenanceRecords] = useState([]);
   const [repairRecords, setRepairRecords] = useState([]);
+  // Vehicle whose records really came from the server in this session.
+  const [syncedVehicleId, setSyncedVehicleId] = useState(null);
   const [loadedVehicleId, setLoadedVehicleId] = useState(() => activeVehicleId);
   const [loadingDiagnostics, setLoadingDiagnostics] = useState(() => Boolean(activeVehicleId));
   const [initialDiagnosticsLoaded, setInitialDiagnosticsLoaded] = useState(false);
@@ -385,7 +387,8 @@ export const useMaintenanceRecommendationsInternal = () => {
             Promise.all([
               vehicleApi.getDiagnosticsHistory(),
               activeVehicleId ? vehicleApi.getRepairRecords({ vehicle_id: activeVehicleId }) : Promise.resolve([]),
-              activeVehicleId ? vehicleApi.getMaintenanceRecords({ vehicle_id: activeVehicleId }) : Promise.resolve([]),
+              // A failed load must not look like an empty garage: throw, and keep what is already shown.
+              activeVehicleId ? vehicleApi.getMaintenanceRecords({ vehicle_id: activeVehicleId }, { throwOnError: true }) : Promise.resolve([]),
             ]),
             timeoutPromise,
           ]);
@@ -413,6 +416,7 @@ export const useMaintenanceRecommendationsInternal = () => {
             const vehicleMaintenance = filterMaintenanceByVehicle(apiMaintenance);
             resolvedMaint = vehicleMaintenance;
             setMaintenanceRecords(vehicleMaintenance);
+            setSyncedVehicleId(activeVehicleId);
             const completedBackendServices = vehicleMaintenance.filter(
               m => (m.status || 'completed') === 'completed'
             );
@@ -1358,6 +1362,7 @@ export const useMaintenanceRecommendationsInternal = () => {
   return {
     vehicleProfile: vehicleProfile || null,
     activeVehicleId: activeVehicleId || null,
+    recordsSynced: !isAuthenticated || !activeVehicleId || syncedVehicleId === activeVehicleId,
     maintenanceTasks: Array.isArray(maintenanceTasks) ? maintenanceTasks : [],
     smartRecommendations: Array.isArray(datedSmartRecommendations) ? datedSmartRecommendations : [],
     resolvedTasks: Array.isArray(resolvedTasks) ? resolvedTasks : [],

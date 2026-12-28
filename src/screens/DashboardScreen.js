@@ -107,6 +107,7 @@ const DashboardScreen = ({ navigation, route }) => {
   const {
     dueSoonCount,
     overdueCount,
+    recordsSynced,
     completedCount,
     allRecommendations,
     isRecommendationCompleted,
@@ -495,7 +496,7 @@ const DashboardScreen = ({ navigation, route }) => {
                           { color: STUDIO_INK_DARK },
                         ]}
                       >
-                        {totalDue > 0 ? `${totalDue} Due` : 'All clear'}
+                        {totalDue > 0 ? `${totalDue} Due` : recordsSynced === false ? '--' : 'All clear'}
                       </Text>
                     </View>
                   </TouchableOpacity>

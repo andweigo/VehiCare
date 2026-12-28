@@ -100,6 +100,13 @@ describe('December 2026 defense audit', () => {
     expect([planned.dueSoonCount, planned.overdueCount]).toEqual([2, 1]);
   });
 
+  it('does not report "all clear" when the records could not be loaded', async () => {
+    vehicleApi.getMaintenanceRecords.mockRejectedValueOnce(new Error('server asleep'));
+    const failed = await loadHook();
+    expect(failed.recordsSynced).toBe(false);
+    expect((await loadHook()).recordsSynced).toBe(true);
+  });
+
   it('does not call a new vehicle overdue, and never claims the manufacturer said so', () => {
     const recs = extractSmartRecommendations([], [], moto);
     expect(groupRecommendationsByTriSections(recs).doThisNow).toEqual([]);
