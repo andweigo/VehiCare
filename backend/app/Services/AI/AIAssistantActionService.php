@@ -12,6 +12,7 @@ use App\Notifications\MaintenanceRecommendationNotification;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class AIAssistantActionService
 {
@@ -42,7 +43,7 @@ class AIAssistantActionService
             'params' => array_keys($params),
         ]);
 
-        return match ($action) {
+        $result = match ($action) {
             // Group A: Vehicle Management
             'create_vehicle' => $this->createVehicle($user, $params),
             'update_vehicle' => $this->updateVehicle($user, $params),
@@ -86,6 +87,13 @@ class AIAssistantActionService
                 'code' => 'UNKNOWN_ACTION',
             ],
         };
+
+        // Every successful action must say what it found: the app shows this text to the user.
+        if (($result['success'] ?? false) && empty($result['message'])) {
+            $result['message'] = $this->describeResult($action, $result);
+        }
+
+        return $result;
     }
 
     // =========================================================================
@@ -578,7 +586,7 @@ class AIAssistantActionService
 
         return [
             'success' => true,
-            'message' => "Scheduled '{$title}' successfully.",
+            'message' => $dueDate ? "Scheduled '{$title}' for {$dueDate->format('M j, Y')}." : "Added '{$title}' to your maintenance list.",
             'record_id' => $record->id,
             'vehicle_id' => $vehicle->id,
             'record' => $record,
@@ -617,13 +625,12 @@ class AIAssistantActionService
 
     public function updateMaintenanceSchedule(User $user, array $params): array
     {
-        $recordId = $params['record_id'] ?? null;
-        $record = MaintenanceRecord::where('user_id', $user->id)->find($recordId);
+        $record = $this->findRecord($user, $params, true);
 
         if (!$record) {
             return [
                 'success' => false,
-                'message' => 'Maintenance record not found.',
+                'message' => "I couldn't find that pending maintenance task.",
                 'code' => 'RECORD_NOT_FOUND',
             ];
         }
@@ -647,11 +654,19 @@ class AIAssistantActionService
             $updates['notes'] = $params['notes'];
         }
 
+        if ($updates === []) {
+            return ['success' => false, 'message' => 'Tell me the new date for this task.', 'code' => 'MISSING_REQUIRED_FIELDS'];
+        }
+
         $record->update($updates);
 
         return [
             'success' => true,
-            'message' => 'Maintenance schedule updated.',
+            'message' => match (true) {
+                ($updates['status'] ?? null) === 'cancelled' => "Cancelled '{$record->title}'.",
+                isset($updates['due_date']) => "Moved '{$record->title}' to {$record->due_date->format('M j, Y')}.",
+                default => "Updated '{$record->title}'.",
+            },
             'record' => $record,
         ];
     }
@@ -952,13 +967,12 @@ class AIAssistantActionService
 
     public function updateMaintenanceRecord(User $user, array $params): array
     {
-        $recordId = $params['record_id'] ?? null;
-        $record = MaintenanceRecord::where('user_id', $user->id)->find($recordId);
+        $record = $this->findRecord($user, $params, false);
 
         if (!$record) {
             return [
                 'success' => false,
-                'message' => 'Record not found.',
+                'message' => "I couldn't find that maintenance record.",
                 'code' => 'RECORD_NOT_FOUND',
             ];
         }
@@ -969,11 +983,15 @@ class AIAssistantActionService
         if (isset($params['notes'])) $updates['notes'] = $params['notes'];
         if (isset($params['title'])) $updates['title'] = trim($params['title']);
 
+        if ($updates === []) {
+            return ['success' => false, 'message' => 'Tell me what to change on this record.', 'code' => 'MISSING_REQUIRED_FIELDS'];
+        }
+
         $record->update($updates);
 
         return [
             'success' => true,
-            'message' => 'Record updated successfully.',
+            'message' => "Updated '{$record->title}'.",
             'record' => $record,
         ];
     }
@@ -1111,7 +1129,7 @@ class AIAssistantActionService
                     $maintReasons[] = "Overdue task: {$task->title} (was due {$dueDate->diffForHumans()})";
                 } elseif ($dueDate->diffInDays($now) <= 7) {
                     $pMaint += 10;
-                    $maintReasons[] = "Task due soon: {$task->title} (in {$dueDate->diffInDays($now)} days)";
+                    $maintReasons[] = "Task due soon: {$task->title} (due {$dueDate->format('M j')})";
                 } elseif ($dueDate->diffInDays($now) <= 30) {
                     $pMaint += 4;
                 }
@@ -1253,23 +1271,23 @@ class AIAssistantActionService
         $upcomingCount = count($upcoming['upcoming_tasks']);
 
         $lines = [];
-        $lines[] = "🚗 **VehiCare Daily Care Briefing for {$vName}**";
+        $lines[] = "**VehiCare Daily Care Briefing for {$vName}**";
         $lines[] = "• Health Score: **{$health}%** ({$category})";
 
         if ($overdueCount > 0) {
-            $lines[] = "⚠️ **{$overdueCount} overdue maintenance task(s)** require immediate attention:";
+            $lines[] = "**{$overdueCount} overdue maintenance task(s)** require immediate attention:";
             foreach (array_slice($upcoming['overdue_tasks'], 0, 2) as $task) {
                 $lines[] = "   - {$task->title}";
             }
         } elseif ($upcomingCount > 0) {
             $next = $upcoming['upcoming_tasks'][0];
-            $lines[] = "📅 Next scheduled service: **{$next->title}** (due " . Carbon::parse($next->due_date)->format('M d') . ").";
+            $lines[] = "Next scheduled service: **{$next->title}** (due " . Carbon::parse($next->due_date)->format('M d') . ").";
         } else {
-            $lines[] = "✅ All maintenance schedules are up to date! No immediate service required.";
+            $lines[] = "All maintenance schedules are up to date! No immediate service required.";
         }
 
         if (!empty($priority['reasons'])) {
-            $lines[] = "💡 Focus: " . $priority['reasons'][0];
+            $lines[] = "Focus: " . $priority['reasons'][0];
         }
 
         return [
@@ -1285,6 +1303,95 @@ class AIAssistantActionService
     // =========================================================================
     // HELPER METHODS
     // =========================================================================
+
+    /** Plain-language answer for the "show me" actions, which only return data. */
+    protected function describeResult(string $action, array $result): string
+    {
+        $day = fn ($date) => $date ? Carbon::parse($date)->format('M j, Y') : null;
+        $peso = fn ($amount) => '₱' . number_format((float) $amount, 2);
+        $list = fn (string $heading, iterable $items, callable $line, string $empty) => count($lines = collect($items)->map($line)->all())
+            ? $heading . "\n" . implode("\n", array_map(fn ($text) => "• {$text}", $lines))
+            : $empty;
+        $task = fn ($t) => $t->title . ($t->due_date ? " (due {$day($t->due_date)})" : ' (no due date)');
+
+        return match ($action) {
+            'get_upcoming_maintenance' => implode("\n\n", array_filter([
+                $list('Overdue:', $result['overdue_tasks'], $task, ''),
+                $list('Coming up:', $result['upcoming_tasks'], $task, ''),
+            ])) ?: 'You have no pending maintenance right now.',
+            'get_maintenance_history' => $list(
+                'Completed services:',
+                $result['records'],
+                fn ($r) => $r->title . ($r->performed_at ? ", {$day($r->performed_at)}" : '') . ($r->cost > 0 ? ", {$peso($r->cost)}" : ''),
+                'No completed services are recorded yet.'
+            ),
+            'get_diagnostic_history' => $list(
+                'Past diagnoses:',
+                $result['diagnostics'],
+                fn ($d) => "{$day($d->created_at)}: " . Str::limit((string) ($d->summary ?: $d->symptoms), 120),
+                'No past diagnoses are recorded yet.'
+            ),
+            'get_all_user_vehicles' => $list(
+                'Your vehicles:',
+                $result['vehicles'],
+                fn ($v) => trim("{$v['year']} {$v['name']}") . ", health {$v['health_score']}%" . ($v['is_active'] ? ' (active)' : ''),
+                'You have no saved vehicles yet.'
+            ),
+            'get_vehicle_details' => $this->vehicleName($result['vehicle']) . ": health score {$result['health_score']}%.\n\n"
+                . $list('Pending maintenance:', $result['pending_tasks'], $task, 'No pending maintenance.')
+                . (count($result['active_diagnostics']) ? "\n\n" . $list('Open issues:', $result['active_diagnostics'], fn ($d) => Str::limit((string) ($d->summary ?: $d->symptoms), 120), '') : ''),
+            'generate_maintenance_plan' => $list(
+                "Suggested maintenance plan for your {$result['vehicle_type']}:",
+                $result['recommended_plan'],
+                fn ($p) => "{$p['title']}: every " . number_format($p['interval_km']) . " km or {$p['interval_months']} month" . ($p['interval_months'] > 1 ? 's' : ''),
+                'No plan is available for this vehicle.'
+            ),
+            'summarize_vehicle_expenses' => "Total spent on your {$result['vehicle_name']}: {$peso($result['total_spent'])}\n"
+                . "• Maintenance: {$peso($result['maintenance_spent'])}\n• Repairs: {$peso($result['repair_spent'])}",
+            'generate_vehicle_care_report' => "{$result['vehicle_name']} report\n• Health score: {$result['health_score']}%\n"
+                . "• Overdue tasks: {$result['overdue_tasks_count']}\n• Upcoming tasks: {$result['upcoming_tasks_count']}\n• Total spent: {$peso($result['total_spent'])}",
+            'calculate_vehicle_priority', 'get_vehicle_attention_summary' => $this->describeAttention($result['priority'] ?? $result, $list),
+            'rank_user_vehicles' => $list(
+                'Vehicles that need attention first:',
+                $result['ranked_vehicles'],
+                fn ($v) => "{$v['vehicle_name']}: health {$v['health_score']}%" . (!empty($v['reasons'][0]) ? ", {$v['reasons'][0]}" : ''),
+                'You have no saved vehicles yet.'
+            ),
+            'generate_proactive_briefing' => $result['briefing'],
+            default => 'Done.',
+        };
+    }
+
+    private function describeAttention(array $priority, callable $list): string
+    {
+        return $list(
+            "What needs attention on your {$priority['vehicle_name']} (health score {$priority['health_score']}%):",
+            $priority['reasons'],
+            fn ($reason) => $reason,
+            "Nothing needs attention on your {$priority['vehicle_name']} right now. Health score: {$priority['health_score']}%."
+        );
+    }
+
+    private function vehicleName(Vehicle $vehicle): string
+    {
+        return trim(($vehicle->custom_brand ?: $vehicle->vehicleBrand?->name ?: '') . ' ' . ($vehicle->custom_model ?: $vehicle->vehicleModel?->name ?: '')) ?: 'Vehicle';
+    }
+
+    /** Revy knows tasks by title, so an ID is optional. Newest match wins. */
+    private function findRecord(User $user, array $params, bool $pendingOnly): ?MaintenanceRecord
+    {
+        $records = MaintenanceRecord::where('user_id', $user->id)
+            ->when($pendingOnly, fn ($q) => $q->whereIn('status', ['pending', 'in_progress']));
+
+        $id = $params['record_id'] ?? $params['maintenance_record_id'] ?? null;
+        if ($id) {
+            return $records->find($id);
+        }
+
+        $title = trim((string) ($params['task_title'] ?? ''));
+
+        return $title === '' ? null : $records->where('title', 'like', "%{$title}%")->latest('id')->first();
+    }
 
     public function calculateVehicleHealthScore(Vehicle $vehicle, $activeDiags = null, $pendingTasks = null): int
     {

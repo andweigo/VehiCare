@@ -257,6 +257,9 @@ export const getRandomOpener = () => {
   return FRIENDLY_OPENERS[idx];
 };
 
+// Actions that only show information: nothing is saved, so no confirmation or success popup.
+const LOOKUP_ACTION_RE = /^(?:get|generate|calculate|rank|summarize|reassess)_/;
+
 const stripMarkdownSymbols = (text) => {
   if (typeof text !== 'string') return text;
   return text
@@ -1241,6 +1244,7 @@ export default function AskVehiCareScreen({
         }
       }
 
+      const isLookup = LOOKUP_ACTION_RE.test(action);
       const feedbackText = res?.message || resultPayload?.message || 'Action executed successfully.';
 
       const modalTitle =
@@ -1265,21 +1269,24 @@ export default function AskVehiCareScreen({
           ? 'MAINTENANCE SAVED'
           : 'SUCCESS';
 
-      setActionResultModal({
-        visible: true,
-        type: 'success',
-        badgeLabel: modalBadge,
-        title: modalTitle,
-        message: feedbackText,
-        primaryLabel: action === 'create_vehicle' ? 'Awesome' : 'Done',
-      });
+      // A lookup's answer belongs in the chat; only saved changes get the success popup.
+      if (!isLookup) {
+        setActionResultModal({
+          visible: true,
+          type: 'success',
+          badgeLabel: modalBadge,
+          title: modalTitle,
+          message: feedbackText,
+          primaryLabel: action === 'create_vehicle' ? 'Awesome' : 'Done',
+        });
+      }
 
       const confirmMessage = {
         id: `assistant-confirmed-${Date.now()}`,
         role: 'assistant',
         sender: 'assistant',
-        text: `✅ ${feedbackText}`,
-        message: `✅ ${feedbackText}`,
+        text: feedbackText,
+        message: feedbackText,
         maintenanceActionTarget: maintenanceTarget,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
@@ -1346,7 +1353,7 @@ export default function AskVehiCareScreen({
         params.vehicle_id = Number(rawVid);
       }
 
-      if (suggestion.requires_confirmation === false) {
+      if (suggestion.requires_confirmation === false || LOOKUP_ACTION_RE.test(suggestion.action)) {
         handleConfirmAIAction(`${messageId}-sug-${suggestion.action}`, suggestion.action, params);
         return;
       }

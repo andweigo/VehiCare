@@ -908,6 +908,7 @@ class DiagnosticController extends Controller
                 );
             }
 
+            $analysis = $this->withoutEmoji($analysis);
             $intentType = strtolower($analysis['type'] ?? 'conversation');
             // Covers the direct-Gemini fallback too: a proposal for an action we cannot run is shown as plain conversation.
             if ($intentType === 'action_proposal' && !in_array($analysis['action'] ?? null, \App\Services\AI\AIAssistantActionService::ACTIONS, true)) {
@@ -1272,6 +1273,18 @@ class DiagnosticController extends Controller
                 Storage::disk('public')->delete($tempStoredPath);
             }
         }
+    }
+
+    /** Revy never uses emojis, but a model can ignore that rule. This covers every AI source, cached answers included. */
+    private function withoutEmoji(array $data): array
+    {
+        array_walk_recursive($data, function (&$value) {
+            if (is_string($value)) {
+                $value = preg_replace('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}\x{200D}\x{20E3}]+ ?/u', '', $value) ?? $value;
+            }
+        });
+
+        return $data;
     }
 
     public function index()

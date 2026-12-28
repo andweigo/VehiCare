@@ -698,7 +698,7 @@ export const ChatProvider = ({ children }) => {
 
       let text = formatResponse(data);
       if (data?.media_notice) {
-        text = `⚠️ Note: ${data.media_notice}\n\n${text}`;
+        text = `Note: ${data.media_notice}\n\n${text}`;
       }
       const assistantMessage = {
         id: `assistant-${userMessageId}`,

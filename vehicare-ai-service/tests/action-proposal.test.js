@@ -95,6 +95,15 @@ assert.strictEqual(isReplyToAssistantOffer('yes', DIAG_HISTORY), false);
 assert.strictEqual(isGeneralQuestion('yes', DIAG_HISTORY), false);
 console.log('[PASS] Short replies route by what Revy said last');
 
+// 5b. Moving or cancelling a task is a calendar request, not a symptom
+for (const text of ['move my oil change to Friday', 'postpone the brake check', 'ilipat mo sa Friday yung oil change', 'cancel my oil change']) {
+  assert.strictEqual(isGeneralQuestion(text, []), true, text);
+}
+for (const text of ['engine light on after oil change', 'smoke started after the oil change', 'hard to move the car, brake stuck']) {
+  assert.strictEqual(isGeneralQuestion(text, []), false, text);
+}
+console.log('[PASS] Reschedule requests go to the assistant, symptoms to the diagnosis');
+
 // 6. Long assistant turns keep their closing question in history
 {
   const long = `${'Here is a detailed explanation of your chain maintenance. '.repeat(10)}Want me to schedule a chain service?`;

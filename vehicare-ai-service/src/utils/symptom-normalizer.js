@@ -224,6 +224,9 @@ export const isAddVehicleFlowContinuation = (text, history = []) => {
  * Check if a query represents a conversational vehicle management, maintenance planning,
  * logging, expense inquiry, priority ranking, or proactive briefing action.
  */
+// "Move my oil change to Friday" or "ilipat mo yung brake check sa Lunes" is a calendar request, not a symptom.
+const RESCHEDULE_RE = /\b(?:reschedule|postpone|ipagpaliban)\b|\b(?:move|cancel|ilipat|i-?move|i-?cancel|i-?reschedule)\b.{0,40}\b(?:service|maintenance|reminder|schedule|appointment|oil change|check-?up|inspection|tune-?up|task|brake check|replacement)\b/i;
+
 export const isVehicleOrMaintenanceActionIntent = (text, history = []) => {
   if (!text || typeof text !== 'string') return false;
   const norm = normalizeText(text);
@@ -232,6 +235,8 @@ export const isVehicleOrMaintenanceActionIntent = (text, history = []) => {
   if (ADD_VEHICLE_REQUEST_RE.test(text) || NEW_VEHICLE_RE.test(text) || isAddVehicleFlowContinuation(text, history)) {
     return true;
   }
+
+  if (RESCHEDULE_RE.test(text)) return true;
 
   const actionPhrases = [
     'add vehicle', 'add my vehicle', 'add a vehicle', 'register vehicle', 'create vehicle',

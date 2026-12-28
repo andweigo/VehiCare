@@ -19,6 +19,7 @@ import notificationService, {
   NOTIFICATION_READ_STATE_CHANGED,
 } from '../services/notificationService';
 import { requestNotificationPermission } from '../services/permissionService';
+import { syncMaintenanceReminders } from '../services/reminderService';
 import { BRAND, STUDIO_INK_DARK } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import CustomToast from './CustomToast';
@@ -140,6 +141,10 @@ const GlobalBottomTabBar = ({ navigationRef }) => {
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (user?.id) syncMaintenanceReminders();
+  }, [user?.id]);
 
   useEffect(() => {
     loadUnread();

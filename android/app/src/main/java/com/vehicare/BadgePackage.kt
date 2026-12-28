@@ -9,7 +9,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class BadgePackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
-        return listOf(BadgeModule(reactContext))
+        return listOf(BadgeModule(reactContext), ReminderModule(reactContext))
     }
 
     @Suppress("DEPRECATION")

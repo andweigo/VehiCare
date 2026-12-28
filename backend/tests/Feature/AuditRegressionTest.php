@@ -265,4 +265,72 @@ class AuditRegressionTest extends TestCase
             $this->assertEmpty(array_filter($update['bindings'], 'is_float'));
         }
     }
+
+    /** A tapped suggestion used to answer only "Action executed successfully". */
+    public function test_every_lookup_action_answers_in_words(): void
+    {
+        $user = User::factory()->create();
+        $vehicle = $this->makeVehicle($user);
+        $this->makeTask($user, $vehicle, null, 'Oil change')->update(['due_date' => now()->addDays(3)]);
+        $this->makeDiagnostic($user, $vehicle);
+        Sanctum::actingAs($user);
+
+        foreach (preg_grep('/^(get|generate|calculate|rank|summarize)_/', AIAssistantActionService::ACTIONS) as $action) {
+            $message = $this->postJson('/api/ai/actions/execute', ['action' => $action, 'parameters' => ['vehicle_id' => $vehicle->id]])
+                ->assertOk()->json('message');
+            $this->assertNotContains($message, ['Action executed successfully.', 'Done.', ''], $action);
+            $this->assertDoesNotMatchRegularExpression('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $message, $action);
+        }
+
+        $upcoming = $this->postJson('/api/ai/actions/execute', ['action' => 'get_upcoming_maintenance'])->json('message');
+        $this->assertStringContainsString('Oil change (due ' . now()->addDays(3)->format('M j, Y') . ')', $upcoming);
+    }
+
+    public function test_lookup_actions_answer_in_words_for_an_empty_garage(): void
+    {
+        $user = User::factory()->create();
+        $this->makeVehicle($user);
+        Sanctum::actingAs($user);
+
+        foreach (preg_grep('/^(get|generate|calculate|rank|summarize)_/', AIAssistantActionService::ACTIONS) as $action) {
+            $message = $this->postJson('/api/ai/actions/execute', ['action' => $action])->assertOk()->json('message');
+            $this->assertNotContains($message, ['Action executed successfully.', 'Done.', ''], $action);
+        }
+    }
+
+    public function test_revy_can_move_cancel_and_correct_a_task_by_name(): void
+    {
+        $user = User::factory()->create();
+        $task = $this->makeTask($user, $this->makeVehicle($user), null, 'Oil change');
+        $stranger = User::factory()->create();
+        $theirs = $this->makeTask($stranger, $this->makeVehicle($stranger), null, 'Oil change');
+        $revy = app(AIAssistantActionService::class);
+
+        $this->assertSame("Moved 'Oil change' to Jan 8, 2027.", $revy->execute($user, 'update_maintenance_schedule', ['task_title' => 'oil change', 'due_date' => '2027-01-08'])['message']);
+        $this->assertSame('2027-01-08', $task->fresh()->due_date->format('Y-m-d'));
+        $this->assertFalse($revy->execute($user, 'update_maintenance_schedule', ['task_title' => 'oil change'])['success']);
+        $this->assertSame("Updated 'Oil change'.", $revy->execute($user, 'update_maintenance_record', ['task_title' => 'Oil change', 'cost' => 500])['message']);
+        $this->assertSame("Cancelled 'Oil change'.", $revy->execute($user, 'update_maintenance_schedule', ['task_title' => 'Oil change', 'status' => 'cancelled'])['message']);
+        $this->assertFalse($revy->execute($user, 'update_maintenance_schedule', ['record_id' => $theirs->id, 'due_date' => '2027-01-08'])['success']);
+        $this->assertNull($theirs->fresh()->due_date);
+    }
+
+    public function test_emojis_are_removed_from_revys_answers(): void
+    {
+        $user = User::factory()->create();
+        $vehicle = $this->makeVehicle($user);
+        Sanctum::actingAs($user);
+        $client = Mockery::mock(AIServiceClient::class);
+        $client->shouldReceive('analyzeSymptoms')->andReturn([
+            'type' => 'conversation', 'status' => 'conversation', 'response' => '🚗 All good! ✅ Ride safe ⚠️',
+            'suggested_actions' => [['label' => '📅 Schedule', 'kind' => 'prompt', 'prompt' => 'Schedule']],
+        ]);
+        $client->shouldIgnoreMissing();
+        $this->app->instance(AIServiceClient::class, $client);
+
+        $data = $this->postJson('/api/diagnostics', ['vehicle_id' => $vehicle->id, 'symptoms' => 'what oil should I use for my car', 'input_type' => 'text'])->assertOk()->json('data');
+
+        $this->assertSame('All good! Ride safe ', $data['response']);
+        $this->assertSame('Schedule', $data['suggested_actions'][0]['label']);
+    }
 }

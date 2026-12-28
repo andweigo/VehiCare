@@ -1,6 +1,7 @@
 import { getToken } from '../services/storageService';
 import { deduplicateRepairShops } from '../services/repairShopApi';
 import apiClient, { isSessionChangedError } from './apiClient';
+import { syncMaintenanceReminders } from '../services/reminderService';
 
 /*
 |--------------------------------------------------------------------------
@@ -842,13 +843,14 @@ const vehicleApi = {
     return response?.data?.data || null;
   },
 
-  getMaintenanceRecords: async (params = {}) => {
+  getMaintenanceRecords: async (params = {}, { throwOnError = false } = {}) => {
     try {
       const config = await buildAuthConfig();
       const response = await apiClient.get('/maintenance', { ...config, params });
       return response?.data?.data || response?.data || [];
     } catch (error) {
       console.warn('API Error in getMaintenanceRecords:', error?.message);
+      if (throwOnError) throw error;
       return [];
     }
   },
@@ -857,6 +859,7 @@ const vehicleApi = {
     try {
       const config = await buildAuthConfig();
       const response = await apiClient.post('/maintenance', payload, config);
+      syncMaintenanceReminders();
       return response?.data?.data || response?.data;
     } catch (error) {
       console.warn('API Error in createMaintenanceRecord:', error?.message);
@@ -868,6 +871,7 @@ const vehicleApi = {
     try {
       const config = await buildAuthConfig();
       const response = await apiClient.put(`/maintenance/${id}`, payload, config);
+      syncMaintenanceReminders();
       return response?.data?.data || response?.data;
     } catch (error) {
       console.warn('API Error in updateMaintenanceRecord:', error?.message);
@@ -879,6 +883,7 @@ const vehicleApi = {
     try {
       const config = await buildAuthConfig();
       const response = await apiClient.delete(`/maintenance/${id}`, config);
+      syncMaintenanceReminders();
       return response?.data;
     } catch (error) {
       console.warn('API Error in deleteMaintenanceRecord:', error?.message);
@@ -939,6 +944,7 @@ const vehicleApi = {
     try {
       const config = await buildAuthConfig();
       const response = await apiClient.post('/ai/actions/execute', { action, parameters }, config);
+      syncMaintenanceReminders();
       return response?.data;
     } catch (error) {
       console.warn('API Error in executeAIAction:', error?.message);

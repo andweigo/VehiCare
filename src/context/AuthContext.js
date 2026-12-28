@@ -72,6 +72,7 @@ import {
 import {
   transferGuestVehicleToAccount,
 } from '../services/vehicleService';
+import { clearMaintenanceReminders } from '../services/reminderService';
 
 const AuthContext =
   createContext(null);
@@ -394,6 +395,7 @@ export const AuthProvider = ({
       setIsGuest(false);
       setIsNewRegistrationState(false);
       setLogoutSignal(current => current + 1);
+      clearMaintenanceReminders();
 
       // 3. Clear persisted account data BEFORE signing out of Firebase so
       //    onAuthStateChanged never sees a stale persisted token.

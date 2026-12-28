@@ -728,9 +728,9 @@ class ConversationalVehicleOnboardingService
     protected function buildConfirmedExecutionMessage(array $params, string $language): string
     {
         return match ($language) {
-            'fil' => "✅ Matagumpay na naidagdag ang **{$params['year']} {$params['brand']} {$params['model']} ({$params['vehicle_type']})** sa iyong garage at naitakda bilang iyong active vehicle!",
-            'taglish' => "✅ Successfully added na ang **{$params['year']} {$params['brand']} {$params['model']} ({$params['vehicle_type']})** sa iyong garage at naka-set na bilang active vehicle mo!",
-            default => "✅ Your **{$params['year']} {$params['brand']} {$params['model']} ({$params['vehicle_type']})** has been added to your garage and set as your active vehicle!",
+            'fil' => "Matagumpay na naidagdag ang **{$params['year']} {$params['brand']} {$params['model']} ({$params['vehicle_type']})** sa iyong garage at naitakda bilang iyong active vehicle!",
+            'taglish' => "Successfully added na ang **{$params['year']} {$params['brand']} {$params['model']} ({$params['vehicle_type']})** sa iyong garage at naka-set na bilang active vehicle mo!",
+            default => "Your **{$params['year']} {$params['brand']} {$params['model']} ({$params['vehicle_type']})** has been added to your garage and set as your active vehicle!",
         };
     }
 }

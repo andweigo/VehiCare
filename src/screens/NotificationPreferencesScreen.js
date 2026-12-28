@@ -25,6 +25,7 @@ import {
 import { requestNotificationPermission } from '../services/permissionService';
 import { BRAND, STUDIO_LIME } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { syncMaintenanceReminders } from '../services/reminderService';
 
 const TIME_OPTIONS = Array.from({ length: 24 }, (_, i) => {
   const hour = i.toString().padStart(2, '0');
@@ -122,6 +123,7 @@ const NotificationPreferencesScreen = ({ navigation }) => {
       sessionCachedPrefs = finalPrefs;
       sessionCachedPrefsUserId = currentUserId;
       setPrefs(finalPrefs);
+      syncMaintenanceReminders();
       showToast('success', 'Saved', 'Notification settings updated.');
     } catch (e) {
       setPrefs(previousPrefs);
