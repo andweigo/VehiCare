@@ -42,6 +42,7 @@ jest.mock('../src/api/vehicleApi', () => ({
   ]),
   getMaintenanceRecords: jest.fn().mockResolvedValue([]),
   getRepairRecords: jest.fn().mockResolvedValue([]),
+  getVehicleHealth: jest.fn().mockResolvedValue(null),
   createMaintenanceRecord: jest.fn().mockResolvedValue({ id: 999, status: 'completed' }),
 }));
 

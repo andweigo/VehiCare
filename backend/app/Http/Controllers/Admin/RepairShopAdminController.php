@@ -100,8 +100,7 @@ class RepairShopAdminController extends Controller
             'operating_hours' => $validated['operating_hours'] ?? null,
             'source' => 'admin',
             'is_active' => $request->has('is_active') ? (bool)$request->is_active : true,
-            'rating' => 4.8,
-            'is_certified' => true,
+            'is_certified' => false,
         ]);
         app(AdminActionAuditService::class)->record($request->user(), 'repair_shop_created', 'repair_shop', $shop->id);
 

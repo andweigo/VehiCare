@@ -80,6 +80,9 @@ return [
 
     'admin_timezone' => env('ADMIN_TIMEZONE', 'Asia/Manila'),
 
+    // Password for the first admin account. Only used when the seeder creates that account.
+    'admin_initial_password' => env('ADMIN_INITIAL_PASSWORD'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

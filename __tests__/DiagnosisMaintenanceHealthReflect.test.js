@@ -4,6 +4,7 @@ import renderer, { act } from 'react-test-renderer';
 import { useMaintenanceRecommendations } from '../src/hooks/useMaintenanceRecommendations';
 import useVehicleHealth from '../src/hooks/useVehicleHealth';
 import { VehicleHealthProvider } from '../src/context/VehicleHealthContext';
+import vehicleApi from '../src/api/vehicleApi';
 
 jest.mock('../src/context/AuthContext', () => ({
   useAuth: () => ({
@@ -36,6 +37,7 @@ jest.mock('../src/api/vehicleApi', () => ({
   getDiagnosticsHistory: jest.fn().mockResolvedValue([]),
   getMaintenanceRecords: jest.fn().mockResolvedValue([]),
   getRepairRecords: jest.fn().mockResolvedValue([]),
+  getVehicleHealth: jest.fn().mockResolvedValue(null),
   createMaintenanceRecord: jest.fn().mockResolvedValue({ id: 999, status: 'pending' }),
   updateMaintenanceRecord: jest.fn().mockResolvedValue({ id: 999, status: 'completed' }),
 }));
@@ -79,7 +81,18 @@ describe('Diagnosis to Maintenance and Vehicle Health Score Integrity', () => {
     };
   };
 
+  it('shows no score, never "Optimal", when the server score cannot be loaded', async () => {
+    const hook = await renderHook();
+
+    expect(hook.health.healthPercentage).toBeNull();
+    expect(hook.health.healthStatus.label).toBe('Score unavailable');
+    expect(await AsyncStorage.getItem('@vehicare_cached_health_77')).toBeNull();
+
+    hook.unmount();
+  });
+
   it('calculates 100% health for a clean vehicle without bugging to 80%', async () => {
+    vehicleApi.getVehicleHealth.mockResolvedValueOnce({ score: 100, label: 'Optimal', code: 'OPTIMAL', factors: [] });
     const hook = await renderHook();
 
     // When there are no diagnostics and no overdue items, vehicle score must be 100%

@@ -295,12 +295,12 @@ const MaintenanceScreen = ({ navigation, route }) => {
   const completedNum = maxCompletedCount;
 
   // Health display values
-  const displayHealth = typeof healthPercentage === 'number' ? healthPercentage : 100;
+  const displayHealth = typeof healthPercentage === 'number' ? healthPercentage : null;
 
   const displayStatusLabel = (
     healthStatus?.label && healthStatus.label !== 'No maintenance activity yet'
       ? healthStatus.label
-      : (displayHealth >= 80 ? 'Looking good' : 'Needs attention')
+      : (displayHealth === null ? 'Checking…' : displayHealth >= 80 ? 'Looking good' : 'Needs attention')
   );
 
   const careItemsCount = safeDiagnosticItems.length > 0 ? safeDiagnosticItems.length : dueSoonNum;
@@ -536,7 +536,7 @@ const MaintenanceScreen = ({ navigation, route }) => {
                 <View
                   style={[
                     styles.studioDot,
-                    { backgroundColor: displayHealth < 45 ? ORANGE : isDark ? STUDIO_LIME : '#16A34A' },
+                    { backgroundColor: displayHealth === null ? theme.textSecondary : displayHealth < 45 ? ORANGE : isDark ? STUDIO_LIME : '#16A34A' },
                   ]}
                 />
                 <Text

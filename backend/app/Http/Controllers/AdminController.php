@@ -26,7 +26,7 @@ class AdminController extends Controller
         ]);
 
         if (! Auth::attempt($validated, $request->boolean('remember'))) {
-            return back()->withErrors(['email' => 'Invalid credentials'])->withInput();
+            return back()->withErrors(['email' => 'Invalid credentials'])->onlyInput('email');
         }
 
         $user = Auth::user();

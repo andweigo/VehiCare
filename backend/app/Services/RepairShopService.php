@@ -84,9 +84,10 @@ class RepairShopService
                     'opening_hours' => $shop->operating_hours,
                     'source' => $shop->source ?? 'admin',
                     'is_active' => (bool) $shop->is_active,
-                    'rating' => (float) ($shop->rating ?? 4.8),
-                    'verified' => (bool) ($shop->is_certified ?? true),
-                    'is_certified' => (bool) ($shop->is_certified ?? true),
+                    // The stored ratings and badges are defaults nobody checked, so they are not shown as facts.
+                    'rating' => null,
+                    'verified' => false,
+                    'is_certified' => false,
                     'distance' => $distanceKm,
                     'distance_km' => $distanceKm,
                     'distance_meters' => round($distanceMeters),

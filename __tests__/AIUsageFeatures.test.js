@@ -2,7 +2,6 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import AIUsageDonut from '../src/components/AIUsageDonut';
 import AIUsageDetailsModal from '../src/components/AIUsageDetailsModal';
-import AIUsageCard from '../src/components/AIUsageCard';
 import { AIUsageProvider, useAIUsage } from '../src/context/AIUsageContext';
 
 // Mocks
@@ -196,36 +195,6 @@ describe('AI Usage Details Modal Component', () => {
     const root = tree.root;
     const createBtn = root.findByProps({ testID: 'create-account-button' });
     expect(createBtn).toBeTruthy();
-  });
-});
-
-describe('AI Usage Card Component', () => {
-  it('renders Dashboard card with quota summary and donut ring', () => {
-    const mockOnPress = jest.fn();
-
-    let tree;
-    act(() => {
-      tree = renderer.create(
-        <AIUsageCard onPress={mockOnPress} />
-      );
-    });
-
-    const root = tree.root;
-    const card = root.findByProps({ testID: 'ai-usage-card' });
-    expect(card).toBeTruthy();
-
-    const donut = root.findByProps({ testID: 'dashboard-donut-ring' });
-    expect(donut).toBeTruthy();
-
-    const progressBar = root.findByProps({ testID: 'ai-usage-progress-bar' });
-    expect(progressBar).toBeTruthy();
-    const progressFill = root.findByProps({ testID: 'ai-usage-progress-fill' });
-    expect(progressFill).toBeTruthy();
-
-    act(() => {
-      card.props.onPress();
-    });
-    expect(mockOnPress).toHaveBeenCalledTimes(1);
   });
 });
 

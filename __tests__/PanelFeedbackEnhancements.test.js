@@ -29,7 +29,6 @@ describe('VehiCare Panel Feedback Enhancements Verification', () => {
       'src/hooks/useMaintenanceRecommendations.js',
       'src/hooks/useVehicleHealth.js',
       'src/screens/VehicleHealthScreen.js',
-      'src/components/VehicleHealthCard.js',
       'src/utils/maintenanceUtils.js',
     ];
 

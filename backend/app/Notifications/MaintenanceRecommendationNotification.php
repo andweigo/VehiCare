@@ -42,7 +42,7 @@ class MaintenanceRecommendationNotification extends Notification
     public function toArray($notifiable): array
     {
         $vName = $this->vehicle
-            ? (trim(($this->vehicle->custom_brand || $this->vehicle->vehicleBrand?->name || '') . ' ' . ($this->vehicle->custom_model || $this->vehicle->vehicleModel?->name || '')) ?: 'Vehicle')
+            ? (trim(($this->vehicle->custom_brand ?: $this->vehicle->vehicleBrand?->name ?: '') . ' ' . ($this->vehicle->custom_model ?: $this->vehicle->vehicleModel?->name ?: '')) ?: 'Vehicle')
             : 'Vehicle';
 
         return [

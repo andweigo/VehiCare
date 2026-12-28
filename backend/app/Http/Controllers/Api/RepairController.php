@@ -160,38 +160,20 @@ class RepairController extends Controller
             return;
         }
 
-        $pendingQuery = \App\Models\MaintenanceRecord::where('user_id', $userId)
-            ->where('vehicle_id', $record->vehicle_id)
-            ->where('status', 'pending');
-
-        if ($record->diagnostic_id) {
-            $pendingQuery->where('diagnostic_id', $record->diagnostic_id)
-                ->update([
-                    'status' => 'completed',
-                    'performed_at' => now(),
-                    'notes' => 'Verified and resolved by repair: ' . $record->title,
-                ]);
-        } else {
-            $rawKeywords = explode(' ', strtolower($record->title . ' ' . ($record->problem ?? '')));
-            $cleanKeywords = array_filter($rawKeywords, fn($w) => strlen(trim($w)) >= 4);
-
-            if (!empty($cleanKeywords)) {
-                $pendingRecords = $pendingQuery->get();
-                foreach ($pendingRecords as $pending) {
-                    $pText = strtolower($pending->title . ' ' . ($pending->description ?? ''));
-                    foreach ($cleanKeywords as $kw) {
-                        if (str_contains($pText, $kw)) {
-                            $pending->update([
-                                'status' => 'completed',
-                                'performed_at' => now(),
-                                'notes' => 'Verified and resolved by repair: ' . $record->title,
-                            ]);
-                            break;
-                        }
-                    }
-                }
-            }
+        // Only tasks from the same diagnosis: guessing from shared words closed unrelated safety tasks.
+        if (! $record->diagnostic_id) {
+            return;
         }
+
+        \App\Models\MaintenanceRecord::where('user_id', $userId)
+            ->where('vehicle_id', $record->vehicle_id)
+            ->where('status', 'pending')
+            ->where('diagnostic_id', $record->diagnostic_id)
+            ->update([
+                'status' => 'completed',
+                'performed_at' => now(),
+                'notes' => 'Verified and resolved by repair: ' . $record->title,
+            ]);
     }
 
     public function destroy(Request $request, int $id): JsonResponse

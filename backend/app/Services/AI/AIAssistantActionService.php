@@ -815,6 +815,14 @@ class AIAssistantActionService
         }
 
         $diagnosticId = $params['diagnostic_id'] ?? null;
+        if ($diagnosticId && ! Diagnostic::where('user_id', $user->id)->whereKey($diagnosticId)->exists()) {
+            return [
+                'success' => false,
+                'message' => 'Diagnostic record not found.',
+                'code' => 'DIAGNOSTIC_NOT_FOUND',
+            ];
+        }
+
         $title = trim((string) ($params['title'] ?? 'Vehicle Repair'));
         $problem = $params['problem'] ?? null;
         $solution = $params['solution'] ?? null;
@@ -832,7 +840,7 @@ class AIAssistantActionService
             'performed_at' => now(),
         ]);
 
-        // Auto-resolve pending maintenance inspection records linked to this diagnosis or title
+        // Auto-resolve pending maintenance inspection records linked to this diagnosis
         $this->resolvePendingInspections($user->id, $repair);
 
         $newHealth = $this->calculateVehicleHealthScore($vehicle);
@@ -1286,38 +1294,20 @@ class AIAssistantActionService
 
     protected function resolvePendingInspections(int $userId, RepairRecord $record): void
     {
-        $pendingQuery = MaintenanceRecord::where('user_id', $userId)
-            ->where('vehicle_id', $record->vehicle_id)
-            ->where('status', 'pending');
-
-        if ($record->diagnostic_id) {
-            $pendingQuery->where('diagnostic_id', $record->diagnostic_id)
-                ->update([
-                    'status' => 'completed',
-                    'performed_at' => now(),
-                    'notes' => 'Verified and resolved by repair: ' . $record->title,
-                ]);
-        } else {
-            $rawKeywords = explode(' ', strtolower($record->title . ' ' . ($record->problem ?? '')));
-            $cleanKeywords = array_filter($rawKeywords, fn($w) => strlen(trim($w)) >= 4);
-
-            if (!empty($cleanKeywords)) {
-                $pendingRecords = $pendingQuery->get();
-                foreach ($pendingRecords as $pending) {
-                    $pText = strtolower($pending->title . ' ' . ($pending->description ?? ''));
-                    foreach ($cleanKeywords as $kw) {
-                        if (str_contains($pText, $kw)) {
-                            $pending->update([
-                                'status' => 'completed',
-                                'performed_at' => now(),
-                                'notes' => 'Verified and resolved by repair: ' . $record->title,
-                            ]);
-                            break;
-                        }
-                    }
-                }
-            }
+        // Only tasks from the same diagnosis: guessing from shared words closed unrelated safety tasks.
+        if (! $record->diagnostic_id) {
+            return;
         }
+
+        MaintenanceRecord::where('user_id', $userId)
+            ->where('vehicle_id', $record->vehicle_id)
+            ->where('status', 'pending')
+            ->where('diagnostic_id', $record->diagnostic_id)
+            ->update([
+                'status' => 'completed',
+                'performed_at' => now(),
+                'notes' => 'Verified and resolved by repair: ' . $record->title,
+            ]);
     }
 
     protected function resolveVehicle(User $user, ?int $vehicleId = null): ?Vehicle

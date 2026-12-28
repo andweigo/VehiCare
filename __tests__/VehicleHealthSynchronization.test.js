@@ -62,6 +62,7 @@ jest.mock('../src/api/vehicleApi', () => ({
   ),
   getMaintenanceRecords: jest.fn().mockResolvedValue([]),
   getRepairRecords: jest.fn().mockResolvedValue([]),
+  getVehicleHealth: jest.fn().mockResolvedValue(null),
 }));
 
 describe('Task 2: Vehicle Health Synchronization and Flicker Prevention', () => {

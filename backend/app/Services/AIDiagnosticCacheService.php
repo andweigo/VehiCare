@@ -55,7 +55,7 @@ class AIDiagnosticCacheService
         return Cache::lock($lockKey, 15)->block(10, function () use ($vType, $vBrand, $vModel, $vYear, $symptomKey, $lang) {
             Log::info('[AI Cache] Lock acquired for cache lookup', ['symptom_key' => $symptomKey]);
 
-            // Query matching active cache entry (exact vehicle match first)
+            // Query matching active cache entry (exact vehicle only)
             $cached = AiDiagnosisCache::active()
                 ->where('symptom_key', $symptomKey)
                 ->where('language', $lang)
@@ -63,15 +63,6 @@ class AIDiagnosticCacheService
                 ->where('brand', $vBrand)
                 ->where('model', $vModel)
                 ->first();
-
-            // Fallback query matching vehicle_type + symptom_key + language
-            if (!$cached) {
-                $cached = AiDiagnosisCache::active()
-                    ->where('symptom_key', $symptomKey)
-                    ->where('language', $lang)
-                    ->where('vehicle_type', $vType)
-                    ->first();
-            }
 
             if ($cached) {
                 $cached->increment('hit_count');

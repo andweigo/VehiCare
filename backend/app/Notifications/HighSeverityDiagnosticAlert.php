@@ -43,7 +43,7 @@ class HighSeverityDiagnosticAlert extends Notification
     public function toArray($notifiable): array
     {
         $vName = $this->diagnostic->vehicle
-            ? ($this->diagnostic->vehicle->custom_brand || $this->diagnostic->vehicle->vehicleBrand?->name || 'Vehicle')
+            ? ($this->diagnostic->vehicle->custom_brand ?: $this->diagnostic->vehicle->vehicleBrand?->name ?: 'Vehicle')
             : 'Vehicle';
 
         return [

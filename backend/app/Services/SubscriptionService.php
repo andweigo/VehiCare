@@ -754,7 +754,24 @@ class SubscriptionService
 
             if ($wasApproved) {
                 $user = User::whereKey($payment->user_id)->lockForUpdate()->firstOrFail();
-                if ($user->subscription_source === 'payment' && $user->subscription_plan === User::SUBSCRIPTION_PREMIUM) {
+                $previousPayment = Payment::where('user_id', $user->id)
+                    ->whereKeyNot($payment->id)
+                    ->where('status', Payment::STATUS_APPROVED)
+                    ->whereNull('subscription_revoked_at')
+                    ->orderByDesc('verified_at')
+                    ->orderByDesc('id')
+                    ->first();
+                if ($user->subscription_source === 'payment' && $previousPayment && $user->subscription_started_at?->isFuture()) {
+                    // The cancelled renewal has not started yet: keep the time already paid for before it.
+                    $paidUntil = $user->subscription_started_at->copy();
+                    $user->update([
+                        'subscription_cycle' => $previousPayment->billing_cycle,
+                        'subscription_started_at' => $previousPayment->billing_cycle === User::SUBSCRIPTION_CYCLE_YEARLY
+                            ? $paidUntil->copy()->subYearNoOverflow()
+                            : $paidUntil->copy()->subMonthNoOverflow(),
+                        'subscription_expires_at' => $paidUntil,
+                    ]);
+                } elseif ($user->subscription_source === 'payment' && $user->subscription_plan === User::SUBSCRIPTION_PREMIUM) {
                     $user->update([
                         'subscription_plan' => User::SUBSCRIPTION_FREE,
                         'subscription_status' => User::SUBSCRIPTION_STATUS_NONE,

@@ -332,6 +332,7 @@ class DiagnosticController extends Controller
             'model_number' => 'nullable|string|max:120',
             // The app sends the last 6 turns; cap size so a crafted request cannot overload the AI pipeline.
             'history' => 'nullable|array|max:20',
+            'history.*.role' => 'nullable|string|in:user,assistant',
             'history.*.content' => 'nullable|string|max:20000',
             'diagnostic_state' => 'nullable',
             'step_context' => 'nullable',
@@ -828,6 +829,8 @@ class DiagnosticController extends Controller
 
             // 2. Fast local database cache lookup for non-personalized Free/Guest text diagnoses only
             // Never read/write shared DB cache for Premium users or personalized historical context (prevents cross-user history_insights leak & tier mismatch).
+            // The garage summary holds the user's name, tasks and health score, so an answer built with it is private.
+            $garageSummary = $this->entitlementService->getGarageSummary($user, $vehicle);
             $isCacheEligible = $analysis === null
                 && $stepContext === null
                 && $inputType === 'text'
@@ -835,7 +838,8 @@ class DiagnosticController extends Controller
                 && empty($validated['history'])
                 && $analysisDepth === 'balanced'
                 && ($entitlements['plan'] ?? 'free') !== 'premium'
-                && empty($historicalContext);
+                && empty($historicalContext)
+                && empty($garageSummary);
 
             if ($isCacheEligible) {
                 $cached = $this->cacheService->find($vehicleInfo, $validated['symptoms']);
@@ -862,7 +866,7 @@ class DiagnosticController extends Controller
                         $rootSymptom,
                         $analysisDepth,
                         $stepContext,
-                        $this->entitlementService->getGarageSummary($user, $vehicle)
+                        $garageSummary
                     );
                     $aiSource = $analysis['ai_source'] ?? 'gemini';
                 } catch (AIServiceException $microserviceException) {
@@ -1152,6 +1156,7 @@ class DiagnosticController extends Controller
                 && $analysisDepth === 'balanced'
                 && ($entitlements['plan'] ?? 'free') !== 'premium'
                 && empty($historicalContext)
+                && empty($garageSummary)
                 && empty($analysis['history_insights'])
                 && ($analysis['status'] ?? null) === 'diagnosis_ready'
             ) {

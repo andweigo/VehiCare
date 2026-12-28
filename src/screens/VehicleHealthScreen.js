@@ -184,7 +184,7 @@ const VehicleHealthScreen = ({ navigation }) => {
           topLabel="Vehicle"
           bottomLabel="health"
           rightContent={
-            <RevMascot pose={healthPercentage < 45 ? 'alert' : 'clear'} size={36} />
+            <RevMascot pose={healthPercentage === null ? 'scan' : healthPercentage < 45 ? 'alert' : 'clear'} size={36} />
           }
         />
 

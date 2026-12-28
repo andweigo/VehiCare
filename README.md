@@ -144,10 +144,15 @@ VehiCare's AI diagnostics require a Google Gemini API key. Each developer must s
      cd backend
      php artisan migrate --seed
      ```
+     This creates `admin@vehicare.local` and prints its password once. To choose the password yourself, set `ADMIN_INITIAL_PASSWORD` in `backend/.env` first.
 
    * **Option B: Import Clean SQL Dump (Alternative)**
      ```bash
      mysql -u root vehicare_db < database/vehicare_demo.sql
+     ```
+     The demo admin has no usable password. Set one from `backend/` with `php artisan tinker`, then:
+     ```php
+     App\Models\User::where('email', 'admin@vehicare.local')->first()->update(['password' => 'YOUR-NEW-PASSWORD']);
      ```
 
 ### Step 6 — Install Laravel Backend Dependencies
@@ -438,3 +443,21 @@ To maintain code quality and repository cleanliness across the development group
    * **NEVER** remove `.env` from `.gitignore`.
    * **NEVER** commit `node_modules/`, `vendor/`, or Android `build/` directories.
    * Keep developer-specific credentials local to your own machine.
+
+---
+
+## Release signing
+
+Release APKs must be signed with a private key. Do this once:
+
+1. Create the key and choose a strong password. Keep the file and password safe: without them you cannot publish updates.
+   ```bash
+   keytool -genkeypair -v -keystore vehicare-release.keystore -alias vehicare -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. In GitHub, open **Settings > Secrets and variables > Actions** and add:
+   * `VEHICARE_KEYSTORE_BASE64`: the keystore file as base64 text. In PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\vehicare-release.keystore")) | Set-Clipboard`
+   * `VEHICARE_KEYSTORE_PASSWORD`: the password you chose
+3. Add the key's SHA-1 to the Android app in Firebase, or Google sign-in stops working. Show it with `keytool -list -v -keystore vehicare-release.keystore -alias vehicare`, then download the new `google-services.json` into `android/app/`.
+4. Raise `versionCode` and `versionName` in `android/app/build.gradle`, then push a tag such as `v1.2.0`.
+
+People who installed an older APK must uninstall it once, because the key changed. Never commit the keystore file.

@@ -289,7 +289,7 @@ class AIUsageService
             'status' => 'success',
             'completed_at' => $completedAt,
             'duration_ms' => $log->created_at
-                ? max(0, $log->created_at->diffInMilliseconds($completedAt))
+                ? (int) max(0, $log->created_at->diffInMilliseconds($completedAt))
                 : null,
             'error_code' => null,
             'response_payload' => $responsePayload,
@@ -312,7 +312,7 @@ class AIUsageService
             'error_code' => mb_substr($errorCode, 0, 100),
             'completed_at' => $completedAt,
             'duration_ms' => $log->created_at
-                ? max(0, $log->created_at->diffInMilliseconds($completedAt))
+                ? (int) max(0, $log->created_at->diffInMilliseconds($completedAt))
                 : null,
         ]);
     }

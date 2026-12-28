@@ -28,12 +28,13 @@ try {
     \Illuminate\Support\Facades\Log::warning('Broadcast routes registration skipped: ' . $e->getMessage());
 }
 
+// Render calls this every 5 seconds: no throttle, because throttling reads and writes the database.
 Route::get('/health', function () {
     return response()->json([
         'status' => 'success',
         'message' => 'VehiCare API is running',
     ]);
-})->middleware('throttle:api-public');
+});
 
 Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:5,1');
 

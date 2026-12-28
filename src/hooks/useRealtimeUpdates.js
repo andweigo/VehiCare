@@ -4,7 +4,7 @@ import { subscribeToPrivateUserChannel } from '../services/realtimeService';
 
 /**
  * Custom React hook to subscribe to private user real-time WebSocket events.
- * Reference counts subscriptions so background components (BottomTabBar, Sidebar)
+ * Reference counts subscriptions so background components (GlobalBottomTabBar, Sidebar)
  * remain active when foreground screens mount and unmount.
  *
  * @param {number|string} userId - Current logged-in user ID

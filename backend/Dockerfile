@@ -46,4 +46,5 @@ COPY certs/ca.pem /etc/ssl/certs/aiven-ca.pem
 
 EXPOSE 80
 
-CMD ["sh", "-c", "php artisan migrate --force && exec apache2-foreground"]
+# schedule:work sends scheduled announcements while the service is awake; late ones go out when it wakes up.
+CMD ["sh", "-c", "php artisan migrate --force && (su www-data -s /bin/sh -c 'php artisan schedule:work' &) && exec apache2-foreground"]

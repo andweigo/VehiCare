@@ -164,7 +164,8 @@ class DiagnosisDrivenMaintenanceTest extends TestCase
             $this->assertEquals('pending', $record->status);
             $this->assertTrue((bool) $record->is_inspection);
             $this->assertEquals($diagnostic->id, $record->diagnostic_id);
-            $this->assertNotNull($record->due_date);
+            // The user picks the date, so an ignored suggestion never counts as overdue.
+            $this->assertNull($record->due_date);
         }
     }
 

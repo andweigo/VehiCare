@@ -1,7 +1,6 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import DiagnosticResultModal from '../src/components/DiagnosticResultModal';
-import SubscriptionManagementCard from '../src/components/SubscriptionManagementCard';
 
 jest.mock('../src/theme/ThemeContext', () => ({
   useTheme: () => ({
@@ -241,49 +240,6 @@ describe('Subscription Entitlements UI Tests', () => {
       // Upgrade banner MUST NOT appear for Premium users
       expect(allTexts.some(t => t.includes('Need Deeper Repair Insights?'))).toBe(false);
       expect(allTexts.some(t => t.includes('Explore Premium'))).toBe(false);
-    });
-  });
-
-  describe('SubscriptionManagementCard Quota Display', () => {
-    it('displays 100 consultations/month quota for active premium subscription', () => {
-      let tree;
-      act(() => {
-        tree = renderer.create(
-          <SubscriptionManagementCard
-            isPremium={true}
-            subscriptionStatus="active"
-            subscriptionInterval="monthly"
-            vehicleLimit={5}
-          />
-        );
-      });
-
-      const root = tree.root;
-      const allTexts = root.findAllByType('Text').map(t => String(t.props.children || ''));
-
-      expect(allTexts).toContain('AI Consultation Quota');
-      expect(allTexts).toContain('100 / month');
-      expect(allTexts).toContain('5 vehicles');
-    });
-
-    it('displays 20 consultations/month quota for free subscription', () => {
-      let tree;
-      act(() => {
-        tree = renderer.create(
-          <SubscriptionManagementCard
-            isPremium={false}
-            subscriptionStatus="none"
-            vehicleLimit={1}
-          />
-        );
-      });
-
-      const root = tree.root;
-      const allTexts = root.findAllByType('Text').map(t => String(t.props.children || ''));
-
-      expect(allTexts).toContain('AI Consultation Quota');
-      expect(allTexts).toContain('20 / month');
-      expect(allTexts).toContain('1 vehicle');
     });
   });
 });

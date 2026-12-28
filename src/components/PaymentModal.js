@@ -96,7 +96,7 @@ const PaymentModal = ({
   }, [selectedCycle]);
 
   const handleCopyAccount = async () => {
-    const accountNumber = '09987654321';
+    const accountNumber = '09000000000';
     try {
       if (typeof NativeModules?.VehiCareBadge?.copyToClipboard === 'function') {
         await NativeModules.VehiCareBadge.copyToClipboard(accountNumber);
@@ -371,7 +371,7 @@ const PaymentModal = ({
               ) : (
                 <View style={styles.fieldsContainer}>
                   <Text style={[styles.gcashSubtitle, { color: theme.textSecondary }]}>
-                    Scan the QR code below or send {priceFormatted} to our GCash account.
+                    Demo only. Please don't send real money. {priceFormatted} is the sample price.
                   </Text>
 
                   {/* QR Container */}
@@ -392,7 +392,7 @@ const PaymentModal = ({
                         GCASH ACCOUNT
                       </Text>
                       <Text style={[styles.accountName, { color: theme.text }]}>
-                        VehiCare · 0998 765 4321
+                        VehiCare Demo · 0900 000 0000
                       </Text>
                     </View>
 

@@ -187,8 +187,8 @@ const NearbyShopsModal = ({
               {item.distance_formatted ||
                 (item.distance_km !== undefined && item.distance_km !== null
                   ? `${item.distance_km} km`
-                  : 'Nearby')}{' '}
-              · ★ {item.rating?.toFixed(1) || '4.8'}
+                  : 'Nearby')}
+              {typeof item.rating === 'number' ? ` · ★ ${item.rating.toFixed(1)}` : ''}
             </Text>
           </View>
         </View>

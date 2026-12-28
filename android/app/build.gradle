@@ -92,15 +92,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Private release key, passed in by the release workflow (see "Release signing" in README.md).
+        if (System.getenv('VEHICARE_KEYSTORE_FILE')) {
+            release {
+                storeFile file(System.getenv('VEHICARE_KEYSTORE_FILE'))
+                storePassword System.getenv('VEHICARE_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('VEHICARE_KEY_ALIAS')
+                keyPassword System.getenv('VEHICARE_KEYSTORE_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Without the private key this is only a local test build. Never share it: the debug key is public.
+            signingConfig signingConfigs.findByName('release') ?: signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }

@@ -20,6 +20,15 @@ import {
 import activityService from '../services/activity.service';
 import { isAutoLogEnabled, isOfflineCacheEnabled } from '../services/appPreferencesService';
 
+// Shown when the server score could not be loaded: an unknown score must never read as "Optimal".
+const UNKNOWN_HEALTH_STATUS = {
+  label: 'Score unavailable',
+  code: 'UNKNOWN',
+  color: '#64748B',
+  icon: 'sync',
+  explanation: 'We could not load the health score. Check your connection and refresh.',
+};
+
 const DEFAULT_HEALTH_STATUS = {
   label: 'No maintenance activity yet',
   code: 'NO_HISTORY',
@@ -1136,6 +1145,16 @@ export const useMaintenanceRecommendationsInternal = () => {
     );
   }, [effectiveMaintenanceRecords]);
 
+  // Signed in without a server score, "no problems found" only means nothing was loaded.
+  // Known local problems still count, so a warning is never hidden.
+  const isScoreKnown =
+    !isAuthenticated ||
+    !activeVehicleId ||
+    Boolean(activeServerHealth) ||
+    typeof vehicleInitialScore === 'number' ||
+    activeUnresolvedDiags.length > 0 ||
+    overdueMaintenanceTasks.length > 0;
+
   const calculatedScore = useMemo(() => {
     if (activeServerHealth) return activeServerHealth.score;
     // If backend profile provides an authoritative vehicle health score, use it
@@ -1252,7 +1271,7 @@ export const useMaintenanceRecommendationsInternal = () => {
       return null;
     }
 
-    if (isCurrentVehicleLoaded && initialDiagnosticsLoaded && !loadingDiagnostics) {
+    if (isScoreKnown && isCurrentVehicleLoaded && initialDiagnosticsLoaded && !loadingDiagnostics) {
       return calculatedScore;
     }
     if (activeVehicleId && healthScoreMemoryCache.has(activeVehicleId)) {
@@ -1272,6 +1291,7 @@ export const useMaintenanceRecommendationsInternal = () => {
     // cleanly at "--" until the real score resolves.
     return activeVehicleId ? null : calculatedScore;
   }, [
+    isScoreKnown,
     isCurrentVehicleLoaded,
     initialDiagnosticsLoaded,
     loadingDiagnostics,
@@ -1283,11 +1303,11 @@ export const useMaintenanceRecommendationsInternal = () => {
 
   // Keep memory and persistent health cache updated
   useEffect(() => {
-    if (isCurrentVehicleLoaded && !loadingDiagnostics && initialDiagnosticsLoaded && activeVehicleId && typeof calculatedScore === 'number') {
+    if (isScoreKnown && isCurrentVehicleLoaded && !loadingDiagnostics && initialDiagnosticsLoaded && activeVehicleId && typeof calculatedScore === 'number') {
       healthScoreMemoryCache.set(activeVehicleId, calculatedScore);
       AsyncStorage.setItem(`@vehicare_cached_health_${activeVehicleId}`, String(calculatedScore)).catch(() => {});
     }
-  }, [isCurrentVehicleLoaded, loadingDiagnostics, initialDiagnosticsLoaded, activeVehicleId, calculatedScore]);
+  }, [isScoreKnown, isCurrentVehicleLoaded, loadingDiagnostics, initialDiagnosticsLoaded, activeVehicleId, calculatedScore]);
 
   const resolvedTasks = useMemo(
     () => maintenanceTasks.filter(item => item.isResolved),
@@ -1320,7 +1340,7 @@ export const useMaintenanceRecommendationsInternal = () => {
     dueSoonCount: Number.isInteger(dueSoonCount) ? dueSoonCount : 0,
     overdueCount: Number.isInteger(overdueCount) ? overdueCount : 0,
     completedCount: Number.isInteger(completedCount) ? completedCount : 0,
-    healthStatus: healthStatus || DEFAULT_HEALTH_STATUS,
+    healthStatus: isScoreKnown ? (healthStatus || DEFAULT_HEALTH_STATUS) : UNKNOWN_HEALTH_STATUS,
     maintenanceHealth: typeof maintenanceHealth === 'number' ? maintenanceHealth : null,
     healthScore: typeof maintenanceHealth === 'number' ? maintenanceHealth : null,
     healthFactors: activeServerHealth?.factors || [],

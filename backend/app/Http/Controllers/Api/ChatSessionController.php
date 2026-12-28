@@ -210,6 +210,14 @@ class ChatSessionController extends Controller
 
         // Process messages if present
         if (! empty($validated['messages']) && is_array($validated['messages'])) {
+            // The app sends the whole chat every time. Save a message only when the chat has more copies of it
+            // than the database, so a second "Yes" is kept and a resend adds nothing.
+            $copyKey = fn ($role, $text) => $role . '|' . $text;
+            $savedCopies = ChatMessage::where('chat_session_id', $session->id)
+                ->get(['role', 'text'])
+                ->countBy(fn (ChatMessage $m) => $copyKey($m->role, $m->text))
+                ->all();
+
             foreach ($validated['messages'] as $msg) {
                 $text = $msg['text'] ?? $msg['message'] ?? '';
                 if (trim((string) $text) === '') {
@@ -217,22 +225,19 @@ class ChatSessionController extends Controller
                 }
 
                 $role = $msg['role'] ?? (($msg['sender'] ?? null) === 'assistant' ? 'assistant' : 'user');
-                $sender = $msg['sender'] ?? $role;
 
-                // Deduplicate by text and role within recent messages of session
-                $exists = ChatMessage::where('chat_session_id', $session->id)
-                    ->where('role', $role)
-                    ->where('text', $text)
-                    ->exists();
-
-                if (! $exists) {
-                    ChatMessage::create([
-                        'chat_session_id' => $session->id,
-                        'role' => $role,
-                        'sender' => $sender,
-                        'text' => $text,
-                    ]);
+                $key = $copyKey($role, $text);
+                if (($savedCopies[$key] ?? 0) > 0) {
+                    $savedCopies[$key]--;
+                    continue;
                 }
+
+                ChatMessage::create([
+                    'chat_session_id' => $session->id,
+                    'role' => $role,
+                    'sender' => $msg['sender'] ?? $role,
+                    'text' => $text,
+                ]);
             }
         }
 

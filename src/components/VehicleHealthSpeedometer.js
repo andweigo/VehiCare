@@ -142,9 +142,9 @@ const VehicleHealthSpeedometer = ({
   }, [score, hasScore, isDark]);
 
   const statusInfo = useMemo(() => {
-    if (!hasScore || isResolvingScore) {
+    if (!hasScore) {
       return {
-        summary: 'Syncing active vehicle health...',
+        summary: isResolvingScore ? 'Syncing active vehicle health...' : 'Score unavailable. Check your connection.',
       };
     }
 
