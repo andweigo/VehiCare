@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleType;
 use App\Notifications\MaintenanceRecommendationNotification;
+use App\Services\VehicleHealthService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -35,6 +36,22 @@ class AIAssistantActionService
         // The model may send a name or "" as vehicle_id; anything non-numeric falls back to the active vehicle.
         if (array_key_exists('vehicle_id', $params)) {
             $params['vehicle_id'] = is_numeric($params['vehicle_id']) ? (int) $params['vehicle_id'] : null;
+        }
+
+        // Parameters come from an AI reply: lists and objects are dropped, long text is cut to what the columns hold.
+        $params = array_filter($params, fn ($value) => $value === null || is_scalar($value));
+        foreach ($params as $key => $value) {
+            if (is_string($value)) {
+                $params[$key] = mb_substr($value, 0, match ($key) {
+                    'title', 'task_title' => 255,
+                    'service_type' => 100,
+                    'urgency' => 30,
+                    default => 5000,
+                });
+            }
+        }
+        if ($problem = $this->unrealisticValue($params)) {
+            return ['success' => false, 'message' => $problem, 'code' => 'MISSING_REQUIRED_FIELDS'];
         }
 
         Log::info('[AIAssistantActionService] Executing action', [
@@ -94,6 +111,28 @@ class AIAssistantActionService
         }
 
         return $result;
+    }
+
+    private function unrealisticValue(array $params): ?string
+    {
+        if ((float) ($params['cost'] ?? 0) > MaintenanceRecord::MAX_COST) {
+            return 'That cost looks too high. Please check the amount.';
+        }
+        if ((float) ($params['odometer'] ?? 0) > MaintenanceRecord::MAX_ODOMETER) {
+            return 'That odometer reading looks too high. Please check the number.';
+        }
+        foreach (['due_date' => MaintenanceRecord::LATEST_DATE, 'performed_at' => 'tomorrow'] as $key => $latest) {
+            try {
+                $date = empty($params[$key]) ? null : Carbon::parse($params[$key]);
+            } catch (\Throwable) {
+                continue; // Unreadable dates already have their own fallback.
+            }
+            if ($date && ! $date->between(MaintenanceRecord::EARLIEST_DATE, $latest)) {
+                return $key === 'due_date' ? 'That due date does not look right. Please check the year.' : 'The service date cannot be in the future.';
+            }
+        }
+
+        return null;
     }
 
     // =========================================================================
@@ -347,13 +386,7 @@ class AIAssistantActionService
             ->limit(5)
             ->get();
 
-        $activeDiagnostics = Diagnostic::where('vehicle_id', $vehicle->id)
-            ->whereDoesntHave('repairRecords', function ($q) {
-                $q->where('status', 'completed');
-            })
-            ->latest('created_at')
-            ->limit(3)
-            ->get();
+        $activeDiagnostics = app(VehicleHealthService::class)->openDiagnostics($vehicle)->take(3)->values();
 
         return [
             'success' => true,
@@ -417,7 +450,7 @@ class AIAssistantActionService
                     'title' => 'Engine Oil & Filter Service',
                     'interval_km' => 3000,
                     'interval_months' => 3,
-                    'source' => 'Manufacturer standard interval',
+                    'source' => 'General maintenance guide',
                     'urgency' => 'Routine',
                     'service_type' => 'Oil Change',
                 ],
@@ -441,7 +474,7 @@ class AIAssistantActionService
                     'title' => 'Spark Plug & Air Filter Check',
                     'interval_km' => 6000,
                     'interval_months' => 6,
-                    'source' => 'Manufacturer standard interval',
+                    'source' => 'General maintenance guide',
                     'urgency' => 'Routine',
                     'service_type' => 'Engine Tuning',
                 ],
@@ -480,7 +513,7 @@ class AIAssistantActionService
                     'title' => 'Engine Oil & Filter Replacement',
                     'interval_km' => 7500,
                     'interval_months' => 6,
-                    'source' => 'Manufacturer standard interval',
+                    'source' => 'General maintenance guide',
                     'urgency' => 'Routine',
                     'service_type' => 'Oil Change',
                 ],
@@ -488,7 +521,7 @@ class AIAssistantActionService
                     'title' => 'Tire Rotation & Wheel Alignment Check',
                     'interval_km' => 10000,
                     'interval_months' => 6,
-                    'source' => 'Manufacturer standard interval',
+                    'source' => 'General maintenance guide',
                     'urgency' => 'Routine',
                     'service_type' => 'Tire Service',
                 ],
@@ -686,15 +719,16 @@ class AIAssistantActionService
         $tasks = MaintenanceRecord::where('user_id', $user->id)
             ->where('vehicle_id', $vehicle->id)
             ->where('status', 'pending')
-            ->orderBy('due_date', 'asc')
+            ->orderByRaw('due_date IS NULL, due_date ASC')
             ->get();
 
-        $now = now();
+        // A task is overdue the day after its due date, the same rule as the health score.
+        $today = now()->startOfDay();
         $overdue = [];
         $upcoming = [];
 
         foreach ($tasks as $task) {
-            if ($task->due_date && Carbon::parse($task->due_date)->lt($now)) {
+            if ($task->due_date && $task->due_date->lt($today)) {
                 $overdue[] = $task;
             } else {
                 $upcoming[] = $task;
@@ -1085,17 +1119,14 @@ class AIAssistantActionService
             return [
                 'success' => false,
                 'message' => 'No active vehicle found to assess priority.',
+                'code' => 'VEHICLE_NOT_FOUND',
                 'priority_score' => 0,
                 'category' => 'STABLE',
             ];
         }
 
         // 1. Diagnostics score (P_diag)
-        $activeDiags = Diagnostic::where('vehicle_id', $vehicle->id)
-            ->whereDoesntHave('repairRecords', function ($q) {
-                $q->where('status', 'completed');
-            })
-            ->get();
+        $activeDiags = app(VehicleHealthService::class)->openDiagnostics($vehicle);
 
         $pDiag = 0;
         $diagReasons = [];
@@ -1119,18 +1150,18 @@ class AIAssistantActionService
             ->get();
 
         $pMaint = 0;
-        $now = now();
+        $today = now()->startOfDay();
         $maintReasons = [];
         foreach ($pendingTasks as $task) {
             if ($task->due_date) {
                 $dueDate = Carbon::parse($task->due_date);
-                if ($dueDate->isPast()) {
+                if ($dueDate->lt($today)) {
                     $pMaint += 20;
                     $maintReasons[] = "Overdue task: {$task->title} (was due {$dueDate->diffForHumans()})";
-                } elseif ($dueDate->diffInDays($now) <= 7) {
+                } elseif ($today->diffInDays($dueDate) <= 7) {
                     $pMaint += 10;
                     $maintReasons[] = "Task due soon: {$task->title} (due {$dueDate->format('M j')})";
-                } elseif ($dueDate->diffInDays($now) <= 30) {
+                } elseif ($today->diffInDays($dueDate) <= 30) {
                     $pMaint += 4;
                 }
             }
@@ -1239,6 +1270,10 @@ class AIAssistantActionService
     public function getVehicleAttentionSummary(User $user, array $params): array
     {
         $priority = $this->calculateVehiclePriority($user, $params);
+        if (! $priority['success']) {
+            return $priority;
+        }
+
         return [
             'success' => true,
             'summary' => $priority['reasons'],
@@ -1281,7 +1316,7 @@ class AIAssistantActionService
             }
         } elseif ($upcomingCount > 0) {
             $next = $upcoming['upcoming_tasks'][0];
-            $lines[] = "Next scheduled service: **{$next->title}** (due " . Carbon::parse($next->due_date)->format('M d') . ").";
+            $lines[] = "Next scheduled service: **{$next->title}**" . ($next->due_date ? " (due {$next->due_date->format('M d')})." : ' (no date yet).');
         } else {
             $lines[] = "All maintenance schedules are up to date! No immediate service required.";
         }
@@ -1364,12 +1399,15 @@ class AIAssistantActionService
 
     private function describeAttention(array $priority, callable $list): string
     {
+        $reasons = collect($priority['reasons'])->unique()->values();
+        $more = $reasons->count() - 4;
+
         return $list(
             "What needs attention on your {$priority['vehicle_name']} (health score {$priority['health_score']}%):",
-            $priority['reasons'],
-            fn ($reason) => $reason,
+            $reasons->take(4),
+            fn ($reason) => Str::limit($reason, 110),
             "Nothing needs attention on your {$priority['vehicle_name']} right now. Health score: {$priority['health_score']}%."
-        );
+        ) . ($more > 0 ? "\n\nPlus {$more} more. Open Vehicle Health to see everything." : '');
     }
 
     private function vehicleName(Vehicle $vehicle): string
@@ -1396,7 +1434,7 @@ class AIAssistantActionService
     public function calculateVehicleHealthScore(Vehicle $vehicle, $activeDiags = null, $pendingTasks = null): int
     {
         // One formula for the app, Revy and every screen (see VehicleHealthService).
-        return app(\App\Services\VehicleHealthService::class)->forVehicle($vehicle)['score'];
+        return app(VehicleHealthService::class)->forVehicle($vehicle)['score'];
     }
 
     protected function resolvePendingInspections(int $userId, RepairRecord $record): void

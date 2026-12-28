@@ -48,12 +48,12 @@ class RepairController extends Controller
                 \Illuminate\Validation\Rule::exists('diagnostics', 'id')->where('user_id', $user->id),
             ],
             'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'problem' => 'nullable|string',
-            'solution' => 'nullable|string',
-            'cost' => 'nullable|numeric|min:0',
+            'description' => 'nullable|string|max:5000',
+            'problem' => 'nullable|string|max:5000',
+            'solution' => 'nullable|string|max:5000',
+            'cost' => 'nullable|numeric|min:0|max:9999999',
             'status' => 'nullable|string|in:pending,in_progress,completed,cancelled',
-            'performed_at' => 'nullable|date',
+            'performed_at' => 'nullable|date|after_or_equal:1980-01-01|before_or_equal:tomorrow',
         ]);
 
         $ownsVehicle = $user->vehicles()->where('id', $validated['vehicle_id'])->exists();
@@ -129,12 +129,12 @@ class RepairController extends Controller
                 \Illuminate\Validation\Rule::exists('diagnostics', 'id')->where('user_id', $user->id),
             ],
             'title' => 'sometimes|required|string|max:255',
-            'description' => 'nullable|string',
-            'problem' => 'nullable|string',
-            'solution' => 'nullable|string',
-            'cost' => 'nullable|numeric|min:0',
+            'description' => 'nullable|string|max:5000',
+            'problem' => 'nullable|string|max:5000',
+            'solution' => 'nullable|string|max:5000',
+            'cost' => 'nullable|numeric|min:0|max:9999999',
             'status' => 'nullable|string|in:pending,in_progress,completed,cancelled',
-            'performed_at' => 'nullable|date',
+            'performed_at' => 'nullable|date|after_or_equal:1980-01-01|before_or_equal:tomorrow',
         ]);
 
         $record->update($validated);

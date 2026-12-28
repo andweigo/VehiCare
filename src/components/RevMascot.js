@@ -119,7 +119,7 @@ const RevMascot = React.memo(({
         {
           width: size,
           height: size,
-          transform: animated ? [{ translateY }, { rotate }, { scale }] : undefined,
+          transform: animated ? [{ translateY }, { rotate }, { scale }] : [],
         },
         style,
       ]}

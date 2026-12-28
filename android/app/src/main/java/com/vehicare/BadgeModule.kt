@@ -260,7 +260,7 @@ class BadgeModule(private val reactContext: ReactApplicationContext) : ReactCont
             val pendingIntent = PendingIntent.getActivity(reactContext, 0, intent, flags)
 
             val builder = NotificationCompat.Builder(reactContext, CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(displayTitle)
                 .setContentText(displayMessage)
                 .setStyle(

@@ -333,4 +333,96 @@ class AuditRegressionTest extends TestCase
         $this->assertSame('All good! Ride safe ', $data['response']);
         $this->assertSame('Schedule', $data['suggested_actions'][0]['label']);
     }
+
+    public function test_the_attention_answer_is_short_and_has_no_repeats(): void
+    {
+        $user = User::factory()->create();
+        $vehicle = $this->makeVehicle($user);
+        foreach (['A', 'B', 'C', 'D', 'Same issue', 'Same issue'] as $summary) {
+            $this->makeDiagnostic($user, $vehicle)->update(['summary' => $summary, 'symptoms' => $summary]);
+        }
+
+        $message = app(AIAssistantActionService::class)->execute($user, 'calculate_vehicle_priority', ['vehicle_id' => $vehicle->id])['message'];
+
+        $this->assertSame(1, substr_count($message, 'Same issue'));
+        $this->assertSame(4, substr_count($message, '•'));
+        $this->assertStringContainsString('more. Open Vehicle Health', $message);
+    }
+
+    public function test_one_problem_asked_many_times_lowers_the_score_once_and_stays_fixed(): void
+    {
+        $user = User::factory()->create();
+        $vehicle = $this->makeVehicle($user);
+        $user->update(['active_vehicle_id' => $vehicle->id]);
+        $report = fn (string $symptoms, string $summary) => Diagnostic::create([
+            'user_id' => $user->id, 'vehicle_id' => $vehicle->id, 'symptoms' => $symptoms, 'summary' => $summary,
+            'severity' => 'MODERATE', 'confidence' => 80,
+        ]);
+        $score = fn () => app(\App\Services\VehicleHealthService::class)->forVehicle($vehicle)['score'];
+
+        $report('my brakes squeal when I stop', 'Brake squeal, likely worn pads');
+        $report('brakes squeaking', 'Squeaking brakes, likely worn or glazed pads');
+        $last = $report('my brakes squeal when I stop', 'Worn brake pads are squealing');
+        $this->assertSame(88, $score());
+
+        $report('engine oil is leaking', 'Engine oil leak near the gasket');
+        $this->assertSame(76, $score(), 'A different problem still counts');
+
+        Sanctum::actingAs($user);
+        $this->postJson("/api/diagnostics/{$last->id}/resolve")->assertOk();
+        $this->assertSame(88, $score(), 'Fixing it closes the earlier reports too');
+
+        $answer = app(AIAssistantActionService::class)->execute($user, 'calculate_vehicle_priority')['message'];
+        $this->assertStringNotContainsStringIgnoringCase('squeal', $answer);
+        $this->assertStringContainsString('oil leak', $answer);
+    }
+
+    public function test_front_and_rear_are_different_problems(): void
+    {
+        $same = fn ($a, $b) => \App\Services\VehicleHealthService::sameProblem(['summary' => $a], ['summary' => $b]);
+
+        $this->assertFalse($same('Front brake pads worn', 'Rear brake pads worn'));
+        $this->assertFalse($same('Engine makes a knocking noise', 'Engine makes a rattling noise'));
+        $this->assertTrue($same('Brake squeal', 'Brakes squealing'));
+    }
+
+    public function test_a_task_due_today_is_not_overdue_yet(): void
+    {
+        $user = User::factory()->create();
+        $vehicle = $this->makeVehicle($user);
+        $user->update(['active_vehicle_id' => $vehicle->id]);
+        $task = $this->makeTask($user, $vehicle, null, 'Oil change');
+        $task->update(['due_date' => now()->startOfDay()]);
+        $service = app(AIAssistantActionService::class);
+
+        $this->assertCount(0, $service->getUpcomingMaintenance($user, [])['overdue_tasks']);
+        $this->assertStringNotContainsString('Overdue', implode(' ', $service->calculateVehiclePriority($user)['reasons']));
+
+        $task->update(['due_date' => now()->addDays(60)]);
+        $this->assertStringNotContainsString('due soon', implode(' ', $service->calculateVehiclePriority($user)['reasons']));
+
+        $task->update(['due_date' => now()->subDay()]);
+        $this->assertCount(1, $service->getUpcomingMaintenance($user, [])['overdue_tasks']);
+    }
+
+    public function test_impossible_values_get_a_clear_message_instead_of_a_server_error(): void
+    {
+        $user = User::factory()->create();
+        $vehicle = $this->makeVehicle($user);
+        $user->update(['active_vehicle_id' => $vehicle->id]);
+        Sanctum::actingAs($user);
+
+        foreach ([['odometer' => 99999999999], ['cost' => 1e12], ['due_date' => '2045-01-01'], ['performed_at' => '2090-01-01'], ['description' => str_repeat('a', 6000)]] as $bad) {
+            $this->postJson('/api/maintenance', ['vehicle_id' => $vehicle->id, 'title' => 'T'] + $bad)
+                ->assertStatus(422)->assertJsonValidationErrors(array_keys($bad));
+        }
+        $this->postJson('/api/maintenance', ['vehicle_id' => $vehicle->id, 'title' => 'Done today', 'status' => 'completed', 'performed_at' => now()->toIso8601String()])->assertCreated();
+
+        $act = fn (string $action, array $parameters) => $this->postJson('/api/ai/actions/execute', compact('action', 'parameters'));
+        $act('log_maintenance_record', ['title' => 'T', 'cost' => 1e12])->assertStatus(422);
+        $act('create_maintenance_task', ['title' => 'T', 'due_date' => '2090-01-01'])->assertStatus(422);
+        $act('create_maintenance_task', ['title' => ['a' => 1]])->assertStatus(422);
+        $act('reassess_vehicle_issue', ['diagnostic_id' => [1]])->assertStatus(404);
+        $act('get_vehicle_attention_summary', ['vehicle_id' => 999999])->assertStatus(404);
+    }
 }

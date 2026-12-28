@@ -1291,6 +1291,7 @@ export default function AskVehiCareScreen({
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       addMessageToSession(currentSessionId, ownerUserId, confirmMessage);
+      scrollToBottom();
     } catch (err) {
       const msg = getErrorMessage(err, 'Could not execute requested action.');
       setActionResultModal({

@@ -37,6 +37,7 @@ import {
   getHealthBarColor,
   getVehicleIconName,
   getVehicleRecommendations,
+  describeDue,
   groupRecommendationsByTriSections,
   isTaskSafetyCritical,
   mergeRecommendations,
@@ -244,9 +245,20 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     return ids;
   }, [hookCompletedIds, localCompletedIds]);
 
+  const isRecommendationCompleted = useCallback(
+    itemOrId => {
+      if (typeof isRecCompletedHook === 'function') {
+        return isRecCompletedHook(itemOrId);
+      }
+      const id = typeof itemOrId === 'object' ? itemOrId?.id : itemOrId;
+      return completedRecommendationIds.has(String(id));
+    },
+    [isRecCompletedHook, completedRecommendationIds],
+  );
+
   const triSections = useMemo(
-    () => groupRecommendationsByTriSections(recommendations, completedRecommendationIds, vehicleProfile),
-    [recommendations, completedRecommendationIds, vehicleProfile],
+    () => groupRecommendationsByTriSections(recommendations.filter(item => !isRecommendationCompleted(item)), undefined, vehicleProfile),
+    [recommendations, isRecommendationCompleted, vehicleProfile],
   );
 
   const allOrderedItems = useMemo(() => {
@@ -280,17 +292,6 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     setActiveTab(tabKey);
     setVisibleRecCount(REC_LAZY_STEP);
   }, []);
-
-  const isRecommendationCompleted = useCallback(
-    itemOrId => {
-      if (typeof isRecCompletedHook === 'function') {
-        return isRecCompletedHook(itemOrId);
-      }
-      const id = typeof itemOrId === 'object' ? itemOrId?.id : itemOrId;
-      return completedRecommendationIds.has(String(id));
-    },
-    [isRecCompletedHook, completedRecommendationIds],
-  );
 
   const completeRecommendation = useCallback(
     async item => {
@@ -447,7 +448,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
   const vehicleIconName = getVehicleIconName(vehicleProfile);
 
   const renderRecommendation = ({ item, isLast }) => {
-    const completed = isRecommendationCompleted(item.id || item);
+    const completed = isRecommendationCompleted(item);
     const categoryName = typeof item.category === 'string'
       ? item.category
       : (item.category?.name || 'Routine');
@@ -462,8 +463,11 @@ const SmartRecommendationsScreen = ({ navigation }) => {
         : 'Preventive inspection tailored for your vehicle.'
     );
 
-    const dueShort = isSafety
-      ? 'Overdue'
+    // "Overdue" needs a real date; without service history we only suggest checking it first.
+    const dueShort = item.nextDueAt
+      ? describeDue(item)
+      : isSafety
+      ? 'Check first'
       : item.timing || item.when_due || (item.source === 'diagnostic' ? 'Soon' : 'Routine');
 
     return (

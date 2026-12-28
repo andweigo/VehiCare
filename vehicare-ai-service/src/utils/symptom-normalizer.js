@@ -227,10 +227,23 @@ export const isAddVehicleFlowContinuation = (text, history = []) => {
 // "Move my oil change to Friday" or "ilipat mo yung brake check sa Lunes" is a calendar request, not a symptom.
 const RESCHEDULE_RE = /\b(?:reschedule|postpone|ipagpaliban)\b|\b(?:move|cancel|ilipat|i-?move|i-?cancel|i-?reschedule)\b.{0,40}\b(?:service|maintenance|reminder|schedule|appointment|oil change|check-?up|inspection|tune-?up|task|brake check|replacement)\b/i;
 
+// Something is wrong with the vehicle: these messages belong to the diagnosis, even when phrased as a question.
+const TROUBLE_RE = /\b(?:(?:knock|squeak|squeal|grind|rattl|clunk|leak|smok|vibrat|overheat|stall|misfir|wobbl)\w*|smell|shaking|slip|damaged|stuck|fail\w*|defect\w*|problem\w*|issue|symptom|fault|wrong|caus\w*|pull(?:s|ing)?|rough|idling|hard to|flicker\w*|dies|dead|drain\w*|lost|loose|umuusok|namamatay|namatay|nanginginig|tumutunog|lumalagutok|mahina|matigas|mabagal|hirap|umiinit|nag-?iinit|hindi gumagana)\b/i;
+export const describesTrouble = (text) => SYMPTOM_CUE_RE.test(text) || TROUBLE_RE.test(text);
+
+// The user's own records, dates, money and app data. Only the assistant prompt can see or change those.
+const RECORDS_RE = /\b(?:health score|registration|rehistro|insurance|spend|spent|na?gastos|gastos|(?:service|maintenance|repair) (?:history|record|log)s?|history ng (?:maintenance|service)|next (?:oil change|service|maintenance|tune-?up|check-?up|pms)|repair shops?|talyer|mechanic near|near me|(?:summary|summarize|buod)\b.{0,20}\b(?:vehicle|car|motor|motorcycle|bike|maintenance|sasakyan)|(?:mark|set|tag)\b.{0,40}\b(?:done|completed?|finished)|(?:delete|remove|burahin|tanggalin)\b.{0,40}\b(?:task|reminder|record|schedule|maintenance)|(?:remind|paalala\w*)|(?:since|mula)\b.{0,20}\b(?:last|huling))\b/i;
+
+// "What oil should I use", "ano dapat unahin": a question or request, not a report of something wrong.
+const ASKING_RE = /^(?:(?:hey|hi|revy|please|pls|can you|could you|pwede (?:mo )?bang?)[, ]+)*(?:what|which|when (?:is|was|does|do|did|should|will)|how (?:much|many|often|long|far|do|does|should|can)|where|show|find|list|give|log|record|i-?log|ano|anong|alin|kailan|magkano|ilan|ilang|gaano|paano|saan|ipakita)\b/i;
+export const isPlainQuestion = (text) => ASKING_RE.test(String(text || '').trim()) && !describesTrouble(text);
+
 export const isVehicleOrMaintenanceActionIntent = (text, history = []) => {
   if (!text || typeof text !== 'string') return false;
   const norm = normalizeText(text);
   if (!norm) return false;
+
+  if (RECORDS_RE.test(text) && !describesTrouble(text)) return true;
 
   if (ADD_VEHICLE_REQUEST_RE.test(text) || NEW_VEHICLE_RE.test(text) || isAddVehicleFlowContinuation(text, history)) {
     return true;

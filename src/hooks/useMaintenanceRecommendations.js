@@ -9,6 +9,7 @@ import { getHistoryStorageKey, loadActiveChatSessions } from '../services/storag
 import {
   extractDiagnosticRecommendations,
   extractMaintenanceTasks,
+  daysUntil,
   extractSmartRecommendations,
   getCategoryFromDiagnosticItem,
   getVehicleMaintenanceCategories,
@@ -36,6 +37,8 @@ const DEFAULT_HEALTH_STATUS = {
   icon: 'info-outline',
   explanation: 'Log a service or schedule a task to start tracking this vehicle.',
 };
+
+const DUE_SOON_DAYS = 30;
 
 // Global in-memory cache to prevent flickering during vehicle switching
 const healthScoreMemoryCache = new Map();
@@ -484,7 +487,7 @@ export const useMaintenanceRecommendationsInternal = () => {
 
   // Distinct Smart Recommendations (Educational & Preventive Habits)
   const smartRecommendations = useMemo(
-    () => extractSmartRecommendations(effectiveDiagnostics, effectiveRepairRecords, vehicleProfile),
+    () => extractSmartRecommendations((effectiveDiagnostics || []).filter(d => !d?.resolved_at), effectiveRepairRecords, vehicleProfile),
     [effectiveDiagnostics, effectiveRepairRecords, vehicleProfile],
   );
 
@@ -532,19 +535,30 @@ export const useMaintenanceRecommendationsInternal = () => {
     [maintenanceTasks],
   );
 
+  // A routine check only has a due date once it was done before; without history nothing is overdue.
+  const withDueDate = useCallback(
+    item => {
+      const lastDoneAt = item.intervalDays ? lastDoneAtByTitle.get(normalizeKey(item.title)) : null;
+      if (!lastDoneAt) return item;
+      const nextDueAt = new Date(lastDoneAt + item.intervalDays * 86400000).toISOString();
+      return {
+        ...item,
+        lastDoneAt: new Date(lastDoneAt).toISOString(),
+        nextDueAt,
+        isOverdue: daysUntil(nextDueAt) < 0,
+      };
+    },
+    [lastDoneAtByTitle],
+  );
+
   const allRecommendations = useMemo(
-    () => mergeRecommendations(diagnosticRecommendations, baselineRecommendations, vehicleProfile).map(item => {
-      if (!item.intervalDays) return item;
-      const lastDoneAt = lastDoneAtByTitle.get(normalizeKey(item.title));
-      return lastDoneAt
-        ? {
-          ...item,
-          lastDoneAt: new Date(lastDoneAt).toISOString(),
-          nextDueAt: new Date(lastDoneAt + item.intervalDays * 86400000).toISOString(),
-        }
-        : item;
-    }),
-    [diagnosticRecommendations, baselineRecommendations, vehicleProfile, lastDoneAtByTitle],
+    () => mergeRecommendations(diagnosticRecommendations, baselineRecommendations, vehicleProfile).map(withDueDate),
+    [diagnosticRecommendations, baselineRecommendations, vehicleProfile, withDueDate],
+  );
+
+  const datedSmartRecommendations = useMemo(
+    () => smartRecommendations.map(withDueDate),
+    [smartRecommendations, withDueDate],
   );
 
   // Set of completed item IDs and normalized title keys for active vehicle
@@ -620,6 +634,16 @@ export const useMaintenanceRecommendationsInternal = () => {
         return norm ? completedIdsSet.has(norm) : false;
       }
       if (typeof itemOrId === 'object') {
+        // A new problem stays open until something is done about it after it was reported:
+        // an old "Check brake condition" must never hide today's "Inspect brakes".
+        const reportedAt = itemOrId.source === 'diagnostic' ? Date.parse(itemOrId.createdAt || '') : NaN;
+        if (!Number.isNaN(reportedAt)) {
+          const lastDoneAt = Math.max(
+            0,
+            ...[itemOrId.title, itemOrId.what_to_do].map(text => lastDoneAtByTitle.get(normalizeKey(text)) || 0),
+          );
+          return completedIdsSet.has(String(itemOrId.id)) || lastDoneAt >= reportedAt;
+        }
         if (itemOrId.id) {
           const idStr = String(itemOrId.id);
           if (completedIdsSet.has(idStr)) return true;
@@ -638,7 +662,7 @@ export const useMaintenanceRecommendationsInternal = () => {
       }
       return false;
     },
-    [completedIdsSet],
+    [completedIdsSet, lastDoneAtByTitle],
   );
 
   // Recommendations stay suggestions until the user acts on them: marking one done creates its record
@@ -1002,17 +1026,27 @@ export const useMaintenanceRecommendationsInternal = () => {
   );
 
   const preventiveItems = useMemo(
-    () => todoItems.filter(item => item.source === 'preventive'),
+    () => todoItems.filter(item => item.source === 'scheduled'),
     [todoItems],
   );
 
   const urgentDiagnosticItems = useMemo(
-    () => diagnosticItems.filter(item => item.priority === 'Urgent'),
+    () => diagnosticItems.filter(item => /^(?:urgent|immediate|critical)$/i.test(item.priority || '')),
     [diagnosticItems],
   );
 
-  const overdueCount = urgentDiagnosticItems.length;
-  const dueSoonCount = preventiveItems.length;
+  // One count for every screen, from real dates only: tasks the user scheduled, and routine checks whose time is up.
+  const scheduledDays = useMemo(
+    () => (effectiveMaintenanceRecords || [])
+      .filter(record => ['pending', 'in_progress'].includes(record?.status))
+      .map(record => daysUntil(record.due_date))
+      .filter(days => days !== null),
+    [effectiveMaintenanceRecords],
+  );
+  const overdueCount = urgentDiagnosticItems.length + scheduledDays.filter(days => days < 0).length;
+  const dueSoonCount =
+    scheduledDays.filter(days => days >= 0 && days <= DUE_SOON_DAYS).length +
+    preventiveItems.filter(item => item.nextDueAt).length;
   const completedCount = historyItems.length;
 
   // Group Recommendations into AI-Diagnostic-Driven Categories
@@ -1139,10 +1173,7 @@ export const useMaintenanceRecommendationsInternal = () => {
   ]);
 
   const overdueMaintenanceTasks = useMemo(() => {
-    const now = Date.now();
-    return (effectiveMaintenanceRecords || []).filter(
-      r => r.status === 'pending' && r.due_date && new Date(r.due_date).getTime() < now,
-    );
+    return (effectiveMaintenanceRecords || []).filter(r => r.status === 'pending' && daysUntil(r.due_date) < 0);
   }, [effectiveMaintenanceRecords]);
 
   // Signed in without a server score, "no problems found" only means nothing was loaded.
@@ -1324,7 +1355,7 @@ export const useMaintenanceRecommendationsInternal = () => {
     vehicleProfile: vehicleProfile || null,
     activeVehicleId: activeVehicleId || null,
     maintenanceTasks: Array.isArray(maintenanceTasks) ? maintenanceTasks : [],
-    smartRecommendations: Array.isArray(smartRecommendations) ? smartRecommendations : [],
+    smartRecommendations: Array.isArray(datedSmartRecommendations) ? datedSmartRecommendations : [],
     resolvedTasks: Array.isArray(resolvedTasks) ? resolvedTasks : [],
     repairRecords: Array.isArray(effectiveRepairRecords) ? effectiveRepairRecords : [],
     allRecommendations: Array.isArray(allRecommendations) ? allRecommendations : [],

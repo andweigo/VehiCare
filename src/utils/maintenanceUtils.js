@@ -234,6 +234,9 @@ const getBaseVehicleRecommendations = vehicleProfile => {
   ];
 };
 
+// These lists are our own general checklist, not a maker's schedule: always say so.
+const GENERAL_GUIDE_NOTE = "From a general maintenance guide for this type of vehicle. Your owner's manual has the exact schedule.";
+
 // How often each routine check comes back after it is marked done (days).
 const ROUTINE_INTERVALS = {
   'check-tire-pressure': { days: 14, label: 'Every 2 weeks' },
@@ -306,23 +309,40 @@ export const getVehicleRecommendations = vehicleProfile => {
   });
 };
 
+/** Whole days from today to a date (negative = past, 0 = today), or null without a valid date. */
+export const daysUntil = (raw, now = new Date()) => {
+  const due = raw ? new Date(raw) : null;
+  if (!due || Number.isNaN(due.getTime())) return null;
+  return Math.round((due.setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
+};
+
 /**
  * Short due label from real dates only (never guessed from priority).
  */
 export const describeDue = (rec = {}, now = new Date()) => {
   const raw = rec.nextDueAt || rec.dueDate || rec.due_date || null;
-  const due = raw ? new Date(raw) : null;
-  if (due && !Number.isNaN(due.getTime())) {
-    const days = Math.round((new Date(due).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
+  const days = daysUntil(raw, now);
+  if (days !== null) {
     if (days < 0) return 'Overdue';
     if (days === 0) return 'Due today';
     if (days === 1) return 'Due tomorrow';
     if (days <= 14) return `Due in ${days} days`;
-    return `Due ${due.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+    return `Due ${new Date(raw).toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
   }
   if (rec.intervalLabel) return rec.intervalLabel;
   if (rec.isDiagnostic || rec.source === 'diagnostic') return 'From diagnosis';
   return 'Routine check';
+};
+
+// Whole words only: "coil" is not oil, "trim" is not a rim, a "key pad" is not a brake pad.
+const PART = {
+  brake: /\bbrak(?:e|es|ing)\b|\brotors?\b|\bcalipers?\b|\bpads\b(?! of)|\bpad wear\b/,
+  tire: /\bt[iy]res?\b|\bwheels?\b|\brims?\b|\bspokes?\b|\btread\b|\bsidewall\b|\b(?:wheel|tire) alignment\b|\bair pressure\b/,
+  electrical: /\bbatter(?:y|ies)\b|\bvoltage\b|\balternator\b|\bfuses?\b|\belectrical\b|\bstarter\b|\bstarting\b|\bdifficult to start\b|\bclick(?:s|ing)\b|\bignition\b/,
+  cooling: /\bcoolant\b|\bradiator\b|\boverheat\w*|\bthermostat\b/,
+  chain: /\bchains?\b|\bsprockets?\b|\bcvt\b|\bdrive belt\b/,
+  engine: /\boils?\b|\bengine\b|\bfilters?\b|\blubricat\w*|\bspark plugs?\b|\bthrottle\b|\b(?:timing|serpentine|drive) belt\b/,
+  lights: /\b(?:head|tail|brake )?lights?\b|\blamps?\b|\bsignals?\b|\bbulbs?\b/,
 };
 
 /**
@@ -422,63 +442,13 @@ export const normalizeDiagnosticRecord = record => {
 export const getCategoryAndIconFromAction = (actionText, problemText = '') => {
   const combined = `${actionText} ${problemText}`.toLowerCase();
 
-  if (
-    combined.includes('battery') ||
-    combined.includes('voltage') ||
-    combined.includes('alternator') ||
-    combined.includes('fuse') ||
-    combined.includes('electrical')
-  ) {
-    return { category: 'Electrical', icon: 'battery-alert' };
-  }
-  if (
-    combined.includes('coolant') ||
-    combined.includes('radiator') ||
-    combined.includes('overheat') ||
-    combined.includes('thermostat') ||
-    combined.includes('temperature')
-  ) {
-    return { category: 'Cooling', icon: 'thermostat' };
-  }
-  if (
-    combined.includes('brake') ||
-    combined.includes('pad') ||
-    combined.includes('rotor') ||
-    combined.includes('stopping')
-  ) {
-    return { category: 'Safety', icon: 'warning' };
-  }
-  if (
-    combined.includes('oil') ||
-    combined.includes('lubricat') ||
-    combined.includes('filter') ||
-    combined.includes('engine')
-  ) {
-    return { category: 'Engine', icon: 'oil-barrel' };
-  }
-  if (
-    combined.includes('tire') ||
-    combined.includes('wheel') ||
-    combined.includes('pressure') ||
-    combined.includes('alignment')
-  ) {
-    return { category: 'Tires', icon: 'speed' };
-  }
-  if (
-    combined.includes('chain') ||
-    combined.includes('belt') ||
-    combined.includes('transmission')
-  ) {
-    return { category: 'Maintenance', icon: 'link' };
-  }
-  if (
-    combined.includes('light') ||
-    combined.includes('headlight') ||
-    combined.includes('lamp') ||
-    combined.includes('signal')
-  ) {
-    return { category: 'Visibility', icon: 'lightbulb' };
-  }
+  if (PART.electrical.test(combined)) return { category: 'Electrical', icon: 'battery-alert' };
+  if (PART.cooling.test(combined)) return { category: 'Cooling', icon: 'thermostat' };
+  if (PART.brake.test(combined)) return { category: 'Safety', icon: 'warning' };
+  if (PART.chain.test(combined)) return { category: 'Maintenance', icon: 'link' };
+  if (PART.engine.test(combined)) return { category: 'Engine', icon: 'oil-barrel' };
+  if (PART.tire.test(combined)) return { category: 'Tires', icon: 'speed' };
+  if (PART.lights.test(combined)) return { category: 'Visibility', icon: 'lightbulb' };
 
   return { category: 'Diagnostic', icon: 'build' };
 };
@@ -504,6 +474,16 @@ export const mapSeverityToPriority = severityStr => {
   return { priority: 'Recommended', scoreImpact: 3, sortOrder: 3 };
 };
 
+// Parts a repair can settle. "Brake" alone is too wide: new pads do not settle a brake fluid check.
+const REPAIR_PARTS = [
+  /\bbatter(?:y|ies)\b/, /\bpads?\b/, /\brotors?\b/, /\bcalipers?\b/, /\bstarter\b/, /\brelay\b/, /\balternator\b/, /\bchains?\b/,
+  /\bt[iy]res?\b/, /\boil\b/, /\bcables?\b/, /\bspark plugs?\b/, /\bderailleur\b/, /\bspokes?\b/,
+];
+const OPPOSITE_SIDES = [[/\bfront\b/, /\b(?:rear|back)\b/], [/\bleft\b/, /\bright\b/]];
+
+const isOtherSide = (a, b) => OPPOSITE_SIDES.some(([x, y]) =>
+  (x.test(a) && !y.test(a) && y.test(b) && !x.test(b)) || (y.test(a) && !x.test(a) && x.test(b) && !y.test(b)));
+
 /**
  * Check if a maintenance task has been confirmed repaired by user or mechanic.
  */
@@ -513,98 +493,42 @@ export const isRepairConfirmedForTask = (task, confirmedRepairs = []) => {
   }
 
   const taskDiagId = String(task.diagnosisId || '');
-  const taskText = `${task.title || ''} ${task.description || ''} ${task.relatedProblem || ''}`.toLowerCase();
+  const taskText = String(task.title || '').toLowerCase();
+  const reportedAt = Date.parse(task.createdAt || '');
 
-  for (const repair of confirmedRepairs) {
-    const status = String(repair.status || 'completed').toLowerCase();
-    if (status !== 'completed') continue;
+  return confirmedRepairs.find(repair => {
+    if (String(repair.status || 'completed').toLowerCase() !== 'completed') return false;
 
     // Direct diagnosis foreign key match
     const repDiagId = String(repair.diagnostic_id || repair.diagnosticId || '');
-    if (repDiagId && taskDiagId && repDiagId === taskDiagId) {
-      return repair;
-    }
+    if (repDiagId && taskDiagId && repDiagId === taskDiagId) return true;
 
-    // Component keyword match
-    const repText = `${repair.title || ''} ${repair.problem || ''} ${repair.solution || ''}`.toLowerCase();
-    const keywords = ['battery', 'brake', 'pad', 'rotor', 'starter', 'relay', 'alternator', 'chain', 'tire', 'oil', 'cable', 'plug', 'derailleur', 'spoke'];
-    for (const kw of keywords) {
-      if (taskText.includes(kw) && repText.includes(kw)) {
-        return repair;
-      }
-    }
-  }
+    // An older repair cannot have fixed a problem reported after it.
+    if (Date.parse(repair.performed_at || repair.created_at || '') < reportedAt) return false;
 
-  return null;
+    const repText = `${repair.title || ''} ${repair.solution || ''}`.toLowerCase();
+    if (isOtherSide(taskText, repText) || (/\bleak/.test(taskText) && !/\bleak/.test(repText))) return false;
+    return REPAIR_PARTS.some(part => part.test(taskText) && part.test(repText));
+  }) || null;
 };
 
 /**
  * Determine if a task is strictly safety-critical (brakes, tires, steering, fluid leaks, stall hazards).
  * Prevents non-safety items like air filters or cosmetic chains from being over-prioritized into 'Do This Now'.
  */
+const SAFETY_RE = new RegExp([
+  PART.brake.source,
+  '\\bt[iy]res?\\b', '\\btread\\b', '\\bblowout\\b', '\\bpuncture\\w*', '\\bsidewall\\b', '\\bwheels?\\b',
+  '\\bstopping\\b', '\\bsteering\\b', '\\bhandlebars?\\b', '\\bsuspension\\b', '\\bwobbl\\w*', '\\bball joint',
+  '\\bforks?\\b.{0,20}\\b(?:leak|bent|crack|damage|loose)', '\\b(?:leak|bent|crack|damaged|loose)\\w*\\b.{0,20}\\bforks?\\b',
+  '\\boverheat\\w*', '\\bcoolant boil', '\\b(?:fuel|gas) leak', '\\bfire risk\\b',
+  '\\bstall(?:s|ing) while', '\\bengine cut off while',
+].join('|'));
+
 export const isTaskSafetyCritical = (task = {}) => {
-  const text = `${task.title || ''} ${task.problem || ''} ${task.relatedProblem || ''} ${task.description || ''} ${task.why_it_matters || ''}`.toLowerCase();
-  const cat = `${task.category?.id || task.category || ''}`.toLowerCase();
-
-  // Brakes (strictly safety-critical)
-  if (
-    cat.includes('brake') ||
-    text.includes('brake') ||
-    text.includes('stopping') ||
-    text.includes('rotor') ||
-    text.includes('pad') ||
-    text.includes('caliper')
-  ) {
-    return true;
-  }
-
-  // Tires & wheels (blowout risks, puncture, bald tread)
-  if (
-    cat.includes('tire') ||
-    cat.includes('wheel') ||
-    text.includes('tire') ||
-    text.includes('tread') ||
-    text.includes('blowout') ||
-    text.includes('puncture') ||
-    text.includes('sidewall')
-  ) {
-    return true;
-  }
-
-  // Steering & Suspension
-  if (
-    text.includes('steering') ||
-    text.includes('handlebar') ||
-    text.includes('suspension') ||
-    text.includes('fork') ||
-    text.includes('wobble') ||
-    text.includes('ball joint')
-  ) {
-    return true;
-  }
-
-  // Engine overheating / active leaks
-  if (
-    text.includes('coolant boil') ||
-    text.includes('overheat') ||
-    text.includes('fuel leak') ||
-    text.includes('gas leak') ||
-    text.includes('brake fluid leak') ||
-    text.includes('fire risk')
-  ) {
-    return true;
-  }
-
-  // Sudden stalling hazards
-  if (
-    text.includes('stalling while driving') ||
-    text.includes('engine cut off while') ||
-    text.includes('stalls while riding')
-  ) {
-    return true;
-  }
-
-  return false;
+  const category = task.category?.id || (typeof task.category === 'string' ? task.category : '');
+  const text = `${task.title || ''} ${task.problem || ''} ${task.relatedProblem || ''} ${task.description || ''} ${task.why_it_matters || ''} ${category}`;
+  return SAFETY_RE.test(text.replace(/_/g, ' ').toLowerCase());
 };
 
 /**
@@ -949,11 +873,12 @@ export const extractSmartRecommendations = (diagnostics, confirmedRepairs = [], 
         source: 'scheduled',
         source_label: 'Scheduled Maintenance',
         sources: ['scheduled'],
-        category_section: isSafety ? 'do_this_now' : (item.priority === 'Important' ? 'coming_up_soon' : 'helpful_tips'),
+        // A routine check is not urgent by itself; it moves to "Do This Now" once a real date has passed.
+        category_section: isSafety || item.priority === 'Important' ? 'coming_up_soon' : 'helpful_tips',
         preventive_action: item.description,
         what_to_do: item.title,
         why_it_matters: item.description || 'Regular service ensures vehicle safety and prevents premature component failure.',
-        why_suggested: 'Based on standard manufacturer service schedule and recommended intervals.',
+        why_suggested: GENERAL_GUIDE_NOTE,
         when_due: 'Check records / owner manual schedule',
         timing: 'Last service date unknown — check your records or vehicle manual',
         skill_level: 'Beginner-friendly',
@@ -1084,7 +1009,7 @@ export const normalizeKey = str => {
   return `${str || ''}`
     .toLowerCase()
     .replace(/^(check|inspect|verify|clean|monitor|have)\s+/, '')
-    .replace(/\s+(condition|system|level|pads|terminals|pressure|wear|alignment)$/, '')
+    .replace(/\s+(condition|system|wear)$/, '')
     .replace(/[^a-z0-9]/g, '')
     .trim();
 };
@@ -1134,7 +1059,7 @@ export const mergeRecommendations = (diagnosticRecs, baselineRecs, vehicleProfil
         source: 'scheduled',
         source_label: 'Scheduled Maintenance',
         sources: ['scheduled'],
-        why_suggested: item.why_suggested || 'Based on standard vehicle maintenance intervals.',
+        why_suggested: item.why_suggested || GENERAL_GUIDE_NOTE,
         timing: item.timing || 'Last service date unknown — check your records',
         sortOrder,
       });
@@ -1273,32 +1198,32 @@ export const getCategoryFromDiagnosticItem = (item, vehicleProfile) => {
   const isBicycle = !isMotorcycle && (normalizedType.includes('bike') || normalizedType.includes('bicycle') || normalizedType.includes('cycle'));
 
   // ELECTRICAL / BATTERY (Invalid for bicycles)
-  if (!isBicycle && (rawCategory.includes('battery') || rawCategory.includes('electrical') || text.includes('battery') || text.includes('voltage') || text.includes('alternator') || text.includes('fuse') || text.includes('starter') || text.includes('starting') || text.includes('difficult to start') || text.includes('click'))) {
+  if (!isBicycle && (rawCategory.includes('battery') || rawCategory.includes('electrical') || PART.electrical.test(text))) {
     return { id: 'electrical', name: 'Electrical', icon: 'battery-alert' };
   }
 
   // BRAKES
-  if (rawCategory.includes('brake') || text.includes('brake') || text.includes('pad') || text.includes('rotor') || text.includes('grinding') || text.includes('stopping')) {
+  if (rawCategory.includes('brake') || PART.brake.test(text) || /\bgrinding\b|\bstopping\b/.test(text)) {
     return { id: 'brakes', name: 'Brakes', icon: 'do-not-step' };
   }
 
   // TIRES & WHEELS
-  if (rawCategory.includes('tire') || rawCategory.includes('wheel') || text.includes('tire') || text.includes('tyre') || text.includes('wheel') || text.includes('pressure') || text.includes('alignment') || text.includes('rim') || text.includes('spoke')) {
+  if (rawCategory.includes('tire') || rawCategory.includes('wheel') || PART.tire.test(text)) {
     return { id: 'tires_wheels', name: 'Tires & Wheels', icon: 'tire-repair' };
   }
 
   // CHAIN & DRIVE (Motorcycle or Bicycle)
-  if (rawCategory.includes('chain') || text.includes('chain') || text.includes('sprocket') || text.includes('drive chain')) {
+  if (rawCategory.includes('chain') || ((isMotorcycle || isBicycle || !/\bbelt\b/.test(text)) && PART.chain.test(text))) {
     return { id: 'chain_drive', name: 'Chain & Drive', icon: 'settings' };
   }
 
   // ENGINE & OIL (Invalid for bicycles)
-  if (!isBicycle && (rawCategory.includes('engine') || rawCategory.includes('oil') || text.includes('oil') || text.includes('engine') || text.includes('filter') || text.includes('lubricat'))) {
+  if (!isBicycle && (rawCategory.includes('engine') || /\boil\b/.test(rawCategory) || PART.engine.test(text))) {
     return { id: 'engine_oil', name: 'Engine & Oil', icon: 'build' };
   }
 
   // COOLING SYSTEM (Invalid for bicycles)
-  if (!isBicycle && (rawCategory.includes('cooling') || text.includes('coolant') || text.includes('radiator') || text.includes('overheat') || text.includes('thermostat'))) {
+  if (!isBicycle && (rawCategory.includes('cooling') || PART.cooling.test(text))) {
     return { id: 'cooling', name: 'Cooling System', icon: 'ac-unit' };
   }
 
@@ -1308,7 +1233,7 @@ export const getCategoryFromDiagnosticItem = (item, vehicleProfile) => {
   }
 
   // SUSPENSION
-  if (rawCategory.includes('suspension') || text.includes('shock') || text.includes('strut') || text.includes('suspension') || text.includes('fork') || text.includes('steering')) {
+  if (rawCategory.includes('suspension') || /\bshocks?\b|\bstruts?\b|\bforks?\b/.test(text) || text.includes('suspension') || text.includes('steering')) {
     return { id: 'suspension', name: 'Suspension', icon: 'tune' };
   }
 
@@ -1318,17 +1243,17 @@ export const getCategoryFromDiagnosticItem = (item, vehicleProfile) => {
   }
 
   // GEARS & DRIVETRAIN
-  if (rawCategory.includes('gear') || text.includes('gear') || text.includes('derailleur') || text.includes('drivetrain') || text.includes('shifter')) {
+  if (rawCategory.includes('gear') || /\bgears?\b/.test(text) || text.includes('derailleur') || text.includes('drivetrain') || text.includes('shifter')) {
     return { id: 'gears_drivetrain', name: 'Gears & Drivetrain', icon: 'settings' };
   }
 
   // BEARINGS & HUBS
-  if (rawCategory.includes('bearing') || text.includes('bearing') || text.includes('hub')) {
+  if (rawCategory.includes('bearing') || text.includes('bearing') || /\bhubs?\b/.test(text)) {
     return { id: 'bearings', name: 'Bearings & Hubs', icon: 'radio-button-checked' };
   }
 
   // LIGHTS & ELECTRICAL (Invalid for bicycles)
-  if (!isBicycle && (rawCategory.includes('light') || text.includes('light') || text.includes('headlight') || text.includes('signal') || text.includes('bulb'))) {
+  if (!isBicycle && (rawCategory.includes('light') || PART.lights.test(text))) {
     return { id: 'lights', name: 'Lights & Electrical', icon: 'lightbulb-outline' };
   }
 
@@ -1589,7 +1514,7 @@ export const ensureRecommendationGuide = (item, vehicleProfile) => {
   }
 
   // TIRES GUIDE
-  if (titleText.includes('tire') || titleText.includes('pressure') || problemText.includes('tire')) {
+  if (PART.tire.test(titleText) || PART.tire.test(problemText)) {
     return {
       difficulty: 'Easy',
       estimatedTime: '5-10 minutes',
@@ -1604,8 +1529,11 @@ export const ensureRecommendationGuide = (item, vehicleProfile) => {
         {
           number: 1,
           title: 'Locate Recommended PSI Rating',
-          instructions: isBicycle || isMotorcycle
-            ? 'Read the recommended PSI pressure printed directly on the tire sidewall or vehicle frame plaque.'
+          // The sidewall number is the tire's limit; only bicycle tires print the range to ride at.
+          instructions: isBicycle
+            ? 'Read the PSI range printed on the tire sidewall and stay inside that range.'
+            : isMotorcycle
+            ? "Find the recommended PSI in the owner's manual or on the sticker near the chain guard, swingarm, or under the seat. Do not use the number on the tire sidewall: that is the maximum."
             : 'Check the tire information placard on the driver-side door jamb for front/rear cold tire pressures.',
           check: 'Note the exact PSI number (e.g. 33 PSI).',
         },
@@ -1689,10 +1617,11 @@ export const ensureRecommendationGuide = (item, vehicleProfile) => {
   }
 
   // GENERAL DEFAULT GUIDE
+  const partName = `${item.title || 'component'}`.replace(/^(?:check|inspect|verify|clean|replace|monitor)\s+(?:the\s+)?/i, '').toLowerCase();
   return {
     difficulty: 'Easy',
     estimatedTime: '10-15 minutes',
-    whyItMatters: `Routine maintenance and inspection of ${item.title || 'vehicle components'} prevents unexpected mechanical failures and maintains safety.`,
+    whyItMatters: `Regular checks of the ${partName} help prevent unexpected failures and keep you safe.`,
     tools: ['Flashlight', 'Protective gloves', 'Basic tool set'],
     safetyNotes: [
       'Ensure vehicle engine is turned OFF before performing inspections.',
@@ -1707,14 +1636,14 @@ export const ensureRecommendationGuide = (item, vehicleProfile) => {
       },
       {
         number: 2,
-        title: `Inspect ${item.title || 'Component'} Condition`,
-        instructions: `Visually inspect ${item.title || 'component'} for signs of wear, looseness, fluid leaks, or damage.`,
+        title: item.title || 'Inspect the component',
+        instructions: `Look at the ${partName} for signs of wear, looseness, fluid leaks, or damage.`,
         check: 'Verify all mountings and connections are intact.',
       },
       {
         number: 3,
         title: 'Perform Cleaning or Required Adjustment',
-        instructions: `Follow recommended maintenance procedures to clean, adjust, or service the ${item.title || 'component'}.`,
+        instructions: `Follow recommended maintenance procedures to clean, adjust, or service the ${partName}.`,
         check: 'Ensure all fasteners are properly tightened.',
       },
       {

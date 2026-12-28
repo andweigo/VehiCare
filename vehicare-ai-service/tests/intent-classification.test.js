@@ -195,6 +195,28 @@ console.log('================================================================');
   console.log('[PASS] Test 7: Diagnostic prompt includes explicit intent re-classification & maintenance override');
 }
 
+// -------------------------------------------------------------
+// Test 8: Assistant requests vs symptoms (December 2026 audit)
+// -------------------------------------------------------------
+{
+  const assistant = [
+    'when is my next oil change', 'what oil should I use', 'how much did I spend this year', 'magkano na nagastos ko sa motor',
+    'mark my oil change as done', 'what does the health score mean', 'bakit 33 ang health score ko', 'may malapit bang talyer',
+    'show my service history', 'what should I do first', 'paalalahanan mo ako sa registration', 'when does my registration expire',
+    'delete the test wash task', 'what can you do', 'ilang km na since last oil change',
+  ];
+  const symptoms = [
+    'there is a burning smell', 'yung preno ko mahina na', 'strange vibration at high speed', 'biglang namatay habang tumatakbo',
+    'ang hirap ikambyo', 'hindi gumagana busina ko', 'what is causing the rough idle', 'after the talyer visit the engine knocks',
+  ];
+  for (const q of assistant) assert.strictEqual(isGeneralQuestion(q), true, `"${q}" is for the assistant`);
+  for (const q of symptoms) assert.strictEqual(isGeneralQuestion(q), false, `"${q}" is a symptom`);
+  const talk = [{ role: 'user', content: 'my brakes squeal' }, { role: 'assistant', content: 'The pads may be worn.' }];
+  assert.strictEqual(isGeneralQuestion('what should I do first', talk), false, 'Inside a diagnosis this is about the diagnosis');
+  assert.strictEqual(isGeneralQuestion('when is my next oil change', talk), true, 'Records questions always go to the assistant');
+  console.log('[PASS] Test 8: Assistant requests and symptoms are told apart');
+}
+
 console.log('================================================================');
-console.log('Intent Classification Suite Results: All 7 tests passed cleanly!');
+console.log('Intent Classification Suite Results: All 8 tests passed cleanly!');
 console.log('================================================================');

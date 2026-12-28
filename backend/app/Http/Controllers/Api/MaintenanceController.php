@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MaintenanceRecord;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class MaintenanceController extends Controller
@@ -48,17 +49,11 @@ class MaintenanceController extends Controller
                 \Illuminate\Validation\Rule::exists('diagnostics', 'id')->where('user_id', $user->id),
             ],
             'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
             'service_type' => 'nullable|string|max:100',
             'status' => 'nullable|string|in:pending,in_progress,completed,cancelled',
-            'performed_at' => 'nullable|date',
-            'due_date' => 'nullable|date',
-            'cost' => 'nullable|numeric|min:0',
-            'odometer' => 'nullable|integer|min:0',
-            'notes' => 'nullable|string',
             'is_inspection' => 'nullable|boolean',
             'urgency' => 'nullable|string|max:30',
-        ]);
+        ] + MaintenanceRecord::valueRules());
 
         $ownsVehicle = $user->vehicles()->where('id', $validated['vehicle_id'])->exists();
         if (! $ownsVehicle) {
@@ -67,53 +62,58 @@ class MaintenanceController extends Controller
 
         // A record only counts as a finished service when the caller says so (or gives the date it was done).
         $status = $validated['status'] ?? (! empty($validated['performed_at']) ? 'completed' : 'pending');
-        $duplicateQuery = MaintenanceRecord::where('user_id', $user->id)
-            ->where('vehicle_id', $validated['vehicle_id'])
-            ->where('title', trim($validated['title']))
-            ->where('status', $status);
 
-        // Recommendations are synchronized whenever the maintenance screen
-        // loads. Keep one pending record per vehicle/title rather than adding
-        // duplicates on every refresh. Completed records retain the original
-        // short duplicate window so users can log the same service again later.
-        if ($status !== 'pending') {
-            $duplicateQuery->where('created_at', '>=', now()->subMinutes(2));
-        }
+        return DB::transaction(function () use ($user, $validated, $status) {
+            // Two taps at the same moment wait for each other here, so the second one sees the first record.
+            $user->vehicles()->whereKey($validated['vehicle_id'])->lockForUpdate()->first();
+            $duplicateQuery = MaintenanceRecord::where('user_id', $user->id)
+                ->where('vehicle_id', $validated['vehicle_id'])
+                ->where('title', trim($validated['title']))
+                ->where('status', $status);
 
-        $recentDuplicate = $duplicateQuery->latest('id')->first();
+            // Recommendations are synchronized whenever the maintenance screen
+            // loads. Keep one pending record per vehicle/title rather than adding
+            // duplicates on every refresh. Completed records retain the original
+            // short duplicate window so users can log the same service again later.
+            if ($status !== 'pending') {
+                $duplicateQuery->where('created_at', '>=', now()->subMinutes(2));
+            }
 
-        if ($recentDuplicate) {
+            $recentDuplicate = $duplicateQuery->latest('id')->lockForUpdate()->first();
+
+            if ($recentDuplicate) {
+                return response()->json([
+                    'message' => 'Maintenance record already saved.',
+                    'data' => $recentDuplicate->load(['vehicle.vehicleBrand', 'vehicle.vehicleModel', 'vehicle.vehicleYear']),
+                ], 200);
+            }
+
+            $record = MaintenanceRecord::create([
+                'user_id' => $user->id,
+                'vehicle_id' => $validated['vehicle_id'],
+                'diagnostic_id' => $validated['diagnostic_id'] ?? null,
+                'title' => $validated['title'],
+                'description' => $validated['description'] ?? null,
+                'service_type' => $validated['service_type'] ?? 'General Inspection',
+                'status' => $status,
+                'performed_at' => $status === 'completed'
+                    ? ($validated['performed_at'] ?? now())
+                    : ($validated['performed_at'] ?? null),
+                'due_date' => $validated['due_date'] ?? null,
+                'cost' => $validated['cost'] ?? 0,
+                'odometer' => $validated['odometer'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'is_inspection' => $validated['is_inspection'] ?? true,
+                'urgency' => $validated['urgency'] ?? 'Routine',
+            ]);
+
+            $record->load(['vehicle.vehicleBrand', 'vehicle.vehicleModel', 'vehicle.vehicleYear']);
+
             return response()->json([
-                'message' => 'Maintenance record already saved.',
-                'data' => $recentDuplicate->load(['vehicle.vehicleBrand', 'vehicle.vehicleModel', 'vehicle.vehicleYear']),
-            ], 200);
-        }
-
-        $record = MaintenanceRecord::create([
-            'user_id' => $user->id,
-            'vehicle_id' => $validated['vehicle_id'],
-            'diagnostic_id' => $validated['diagnostic_id'] ?? null,
-            'title' => $validated['title'],
-            'description' => $validated['description'] ?? null,
-            'service_type' => $validated['service_type'] ?? 'General Inspection',
-            'status' => $status,
-            'performed_at' => $status === 'completed'
-                ? ($validated['performed_at'] ?? now())
-                : ($validated['performed_at'] ?? null),
-            'due_date' => $validated['due_date'] ?? null,
-            'cost' => $validated['cost'] ?? 0,
-            'odometer' => $validated['odometer'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'is_inspection' => $validated['is_inspection'] ?? true,
-            'urgency' => $validated['urgency'] ?? 'Routine',
-        ]);
-
-        $record->load(['vehicle.vehicleBrand', 'vehicle.vehicleModel', 'vehicle.vehicleYear']);
-
-        return response()->json([
-            'message' => 'Maintenance record created successfully.',
-            'data' => $record,
-        ], 201);
+                'message' => 'Maintenance record created successfully.',
+                'data' => $record,
+            ], 201);
+        });
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -154,17 +154,11 @@ class MaintenanceController extends Controller
 
         $validated = $request->validate([
             'title' => 'sometimes|required|string|max:255',
-            'description' => 'nullable|string',
             'service_type' => 'nullable|string|max:100',
             'status' => 'nullable|string|in:pending,in_progress,completed,cancelled',
-            'performed_at' => 'nullable|date',
-            'due_date' => 'nullable|date',
-            'cost' => 'nullable|numeric|min:0',
-            'odometer' => 'nullable|integer|min:0',
-            'notes' => 'nullable|string',
             'is_inspection' => 'nullable|boolean',
             'urgency' => 'nullable|string|max:30',
-        ]);
+        ] + MaintenanceRecord::valueRules());
 
         if (array_key_exists('status', $validated) && $record->blocksStatusChangeTo($validated['status'])) {
             return response()->json([

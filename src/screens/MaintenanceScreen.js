@@ -262,30 +262,9 @@ const MaintenanceScreen = ({ navigation, route }) => {
     ];
   }, [safeAllRecommendations, safeDiagnosticItems, safePreventiveItems, fallbackRecommendations, isRecommendationCompleted]);
 
-  const now = Date.now();
-  const soonLimit = now + (30 * 24 * 60 * 60 * 1000);
-  const scheduledRecords = safeMaintenanceRecords.filter(record =>
-    ['pending', 'in_progress'].includes(record.status),
-  );
-  const overdueRecords = scheduledRecords.filter(
-    record => record.due_date && new Date(record.due_date).getTime() < now,
-  );
-  const dueSoonRecords = scheduledRecords.filter(record => {
-    if (!record.due_date) return false;
-    const due = new Date(record.due_date).getTime();
-    return due >= now && due <= soonLimit;
-  });
   const completedRecords = safeMaintenanceRecords.filter(
     record => record.status === 'completed',
   );
-
-  const dueSoonNum = dueSoonRecords.length > 0
-    ? dueSoonRecords.length
-    : (dueSoonCount > 0 ? dueSoonCount : safeDiagnosticItems.length);
-
-  const overdueNum = overdueRecords.length > 0
-    ? overdueRecords.length
-    : (overdueCount > 0 ? overdueCount : 0);
 
   const maxCompletedCount = Math.max(
     completedRecords.length,
@@ -303,7 +282,7 @@ const MaintenanceScreen = ({ navigation, route }) => {
       : (displayHealth === null ? 'Checking…' : displayHealth >= 80 ? 'Looking good' : 'Needs attention')
   );
 
-  const careItemsCount = safeDiagnosticItems.length > 0 ? safeDiagnosticItems.length : dueSoonNum;
+  const careItemsCount = safeDiagnosticItems.length;
   const careText = careItemsCount > 0
     ? `${careItemsCount} item${careItemsCount === 1 ? '' : 's'} need care after recent diagnostics.`
     : 'All items up to date after recent diagnostics.';
@@ -564,7 +543,7 @@ const MaintenanceScreen = ({ navigation, route }) => {
               activeOpacity={0.75}
               onPress={scrollToRecommendations}
             >
-              <Text style={[styles.studioStatNum, { color: theme.text }]}>{dueSoonNum}</Text>
+              <Text style={[styles.studioStatNum, { color: theme.text }]}>{dueSoonCount || 0}</Text>
               <Text style={[styles.studioStatLabel, { color: theme.textSecondary }]}>Due soon</Text>
             </TouchableOpacity>
 
@@ -576,7 +555,7 @@ const MaintenanceScreen = ({ navigation, route }) => {
               onPress={scrollToRecommendations}
             >
               <Text style={[styles.studioStatNum, { color: ORANGE }]}>
-                {overdueNum || (safeDiagnosticItems.length > 0 ? safeDiagnosticItems.length : 0)}
+                {overdueCount || 0}
               </Text>
               <Text style={[styles.studioStatLabel, { color: theme.textSecondary }]}>Urgent</Text>
             </TouchableOpacity>

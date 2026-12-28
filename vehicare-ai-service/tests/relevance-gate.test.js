@@ -8,6 +8,7 @@ import {
 } from '../src/safety/relevance.js';
 import { isAddVehicleFlowContinuation, isVehicleOrMaintenanceActionIntent } from '../src/utils/symptom-normalizer.js';
 import { processDiagnosisRequest } from '../src/services/diagnosis.service.js';
+import { __setMockCallGemini } from '../src/services/gemini.service.js';
 import { buildCompactGeneralPrompt, buildDiagnosisPrompt } from '../src/prompts/diagnosis.prompt.js';
 
 console.log('================================================================');
@@ -314,6 +315,34 @@ console.log('[PASS] Corpus: zero false acceptances, zero false rejections, mixed
   assert(premium.includes('registrable as a custom vehicle'));
   assert(premium.includes('A VIN is optional'));
   console.log('[PASS] Add-vehicle intent detection and Free/Premium plan context');
+}
+
+// ---------------------------------------------------------------------------
+// Unclear messages reach the model; model-flagged strays and empty answers do not reach the user
+// ---------------------------------------------------------------------------
+{
+  let calls = 0;
+  const ask = (symptoms, reply) => {
+    __setMockCallGemini(async () => {
+      calls += 1;
+      return { text: JSON.stringify(reply), modelUsed: 'mock', fallbackUsed: false, durationMs: 1 };
+    });
+    return processDiagnosisRequest({
+      request_id: `unclear_${calls}`, user_context: { id: 1, language: 'en', plan: 'free' }, entitlements: { plan: 'free' },
+      vehicle_context: vehicle, diagnosis: { symptoms, input_type: 'text', history: [] },
+    });
+  };
+  const smell = await ask('there is a burning smell', { type: 'conversation', response: 'Pull over and check for smoke.' });
+  assert.strictEqual(calls, 1, 'An unlisted symptom must reach the model');
+  assert.strictEqual(smell.diagnosis.response, 'Pull over and check for smoke.');
+
+  const stray = await ask('what is the best phone to buy', { type: 'out_of_scope', status: 'out_of_scope', response: 'The Pixel' });
+  assert.strictEqual(stray.diagnosis.out_of_scope, true);
+  assert(!/pixel/i.test(JSON.stringify(stray)), 'The stray answer is replaced');
+
+  await assert.rejects(ask('ang hirap ikambyo', {}), { code: 'INVALID_AI_RESPONSE' }, 'An empty answer is never a diagnosis');
+  __setMockCallGemini(null);
+  console.log('[PASS] Unclear messages are answered, strays refused, empty answers rejected');
 }
 
 console.log('================================================================');

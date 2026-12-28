@@ -6,6 +6,7 @@ use App\Models\Diagnostic;
 use App\Models\MaintenanceRecord;
 use App\Models\Vehicle;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 
 /**
  * The one vehicle health score used by the app, Revy and every screen.
@@ -24,24 +25,80 @@ class VehicleHealthService
 
     public function forVehicle(Vehicle $vehicle): array
     {
-        $diagnostics = Diagnostic::where('vehicle_id', $vehicle->id)
-            // Works before the resolved_at migration has run.
-            ->when(self::hasResolvedColumn(), fn ($q) => $q->whereNull('resolved_at'))
-            ->whereDoesntHave('repairRecords', fn ($q) => $q->where('status', 'completed'))
-            ->get(['id', 'summary', 'symptoms', 'severity', 'confidence', 'created_at']);
-
         $records = MaintenanceRecord::where('vehicle_id', $vehicle->id)
             ->whereIn('status', ['pending', 'in_progress', 'completed'])
-            ->get(['id', 'diagnostic_id', 'title', 'status', 'due_date']);
+            ->get(['id', 'diagnostic_id', 'title', 'status', 'due_date', 'performed_at']);
 
-        return $this->score($diagnostics, $records, now());
+        return $this->score($this->openDiagnostics($vehicle, $records), $records, now());
     }
 
-    private static ?bool $hasResolvedColumn = null;
-
-    private static function hasResolvedColumn(): bool
+    /** Problems still open on this vehicle. Asking about one problem several times is still one problem. */
+    public function openDiagnostics(Vehicle $vehicle, ?Collection $records = null): Collection
     {
-        return self::$hasResolvedColumn ??= \Illuminate\Support\Facades\Schema::hasColumn('diagnostics', 'resolved_at');
+        $records ??= MaintenanceRecord::where('vehicle_id', $vehicle->id)
+            ->whereIn('status', ['pending', 'in_progress', 'completed'])
+            ->get(['id', 'diagnostic_id', 'status', 'performed_at']);
+
+        [$fixed, $open] = Diagnostic::where('vehicle_id', $vehicle->id)
+            ->with(['repairRecords' => fn ($q) => $q->where('status', 'completed')])
+            ->latest('id')
+            ->get(['id', 'summary', 'symptoms', 'severity', 'confidence', 'created_at', 'resolved_at'])
+            ->each(fn ($d) => $d->setAttribute('fixed_at', $this->fixedAt($d, $records->where('diagnostic_id', $d->id))))
+            ->partition(fn ($d) => $d->fixed_at !== null);
+
+        return $open
+            // Fixing a problem also closes the earlier reports of it.
+            ->reject(fn ($d) => $fixed->contains(fn ($f) => $f->fixed_at >= $d->created_at && self::sameProblem($f, $d)))
+            ->sortByDesc(fn ($d) => self::SEVERITY_POINTS[strtoupper((string) $d->severity)] ?? 12)
+            ->reduce(fn ($kept, $d) => $kept->contains(fn ($k) => self::sameProblem($k, $d)) ? $kept : $kept->push($d), collect());
+    }
+
+    /** When it was marked fixed, repaired, or had its last follow-up task finished; null while open. */
+    private function fixedAt(Diagnostic $diagnostic, Collection $tasks): ?CarbonInterface
+    {
+        $tasksDone = $tasks->isNotEmpty() && $tasks->every(fn ($t) => $t->status === 'completed');
+        $repair = $diagnostic->repairRecords->sortByDesc('performed_at')->first();
+
+        return $diagnostic->resolved_at
+            ?? ($repair ? ($repair->performed_at ?? $repair->created_at) : null)
+            ?? ($tasksDone ? ($tasks->max('performed_at') ?? $diagnostic->created_at) : null);
+    }
+
+    /**
+     * shortcut: compares words, so the same problem described in two languages counts twice; use an AI-given problem id if that matters.
+     */
+    public static function sameProblem($a, $b): bool
+    {
+        foreach (['symptoms', 'summary'] as $field) {
+            $one = self::problemWords((string) data_get($a, $field));
+            $two = self::problemWords((string) data_get($b, $field));
+            if (! $one || ! $two) {
+                continue;
+            }
+            foreach ([['fron', 'rear'], ['fron', 'back'], ['left', 'righ'], ['hara', 'liko'], ['kali', 'kana']] as [$x, $y]) {
+                if ((in_array($x, $one) && in_array($y, $two)) || (in_array($y, $one) && in_array($x, $two))) {
+                    return false;
+                }
+            }
+            $shared = count(array_intersect($one, $two));
+            if (($shared >= 2 && $shared / min(count($one), count($two)) >= 0.6) || ($shared === count($one) && $shared === count($two))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return string[] first letters of the words that say what is wrong ("brakes", "braking" => "brak") */
+    private static function problemWords(string $text): array
+    {
+        preg_match_all('/\pL{3,}/u', mb_strtolower($text), $matches);
+        $filler = ['the', 'and', 'for', 'with', 'when', 'while', 'from', 'that', 'this', 'there', 'your', 'you', 'its', 'has', 'have', 'are', 'was',
+            'can', 'may', 'could', 'should', 'very', 'like', 'likely', 'possible', 'possibly', 'caused', 'cause', 'due', 'issue', 'problem',
+            'vehicle', 'motorcycle', 'motor', 'car', 'bike', 'make', 'makes', 'making', 'noise', 'noises', 'sound', 'sounds',
+            'ang', 'mga', 'yung', 'kapag', 'pag', 'may', 'aking', 'ito', 'habang', 'kong'];
+
+        return array_values(array_unique(array_map(fn ($w) => mb_substr($w, 0, 4), array_diff($matches[0], $filler))));
     }
 
     /**

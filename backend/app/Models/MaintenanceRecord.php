@@ -50,6 +50,25 @@ class MaintenanceRecord extends Model
         return $this->belongsTo(Diagnostic::class);
     }
 
+    // The database columns hold no more than this (TIMESTAMP ends in January 2038).
+    public const MAX_COST = 9999999;
+    public const MAX_ODOMETER = 9999999;
+    public const EARLIEST_DATE = '1980-01-01';
+    public const LATEST_DATE = '2037-12-31';
+
+    /** Rules shared by adding and editing a record. "Tomorrow" leaves room for time zones ahead of the server. */
+    public static function valueRules(): array
+    {
+        return [
+            'description' => 'nullable|string|max:5000',
+            'notes' => 'nullable|string|max:5000',
+            'cost' => 'nullable|numeric|min:0|max:' . self::MAX_COST,
+            'odometer' => 'nullable|integer|min:0|max:' . self::MAX_ODOMETER,
+            'performed_at' => 'nullable|date|after_or_equal:' . self::EARLIEST_DATE . '|before_or_equal:tomorrow',
+            'due_date' => 'nullable|date|after_or_equal:' . self::EARLIEST_DATE . '|before_or_equal:' . self::LATEST_DATE,
+        ];
+    }
+
     /** Minutes after completion during which a mistaken "done" can still be reopened. */
     public const REOPEN_GRACE_MINUTES = 10;
 

@@ -25,7 +25,7 @@ import { classifyVehicleSound } from './vehicle-sound-validation.service.js';
 
 // Bumped when prompt policy changes so previously cached answers (for example
 // answers generated before Revy persona, anti-hallucination grounding, & adaptive language) are never reused.
-const PROMPT_POLICY_VERSION = 'diagnosis-v5';
+const PROMPT_POLICY_VERSION = 'diagnosis-v6';
 
 const OBD_CODE_REGEX = /\b[PBCU][0-3][0-9A-F]{3}\b/gi;
 
@@ -810,11 +810,17 @@ const runDiagnosisPipeline = async (payload) => {
             ];
           }
         } else {
-          jsonObject.summary = typeof jsonObject.summary === 'string' && jsonObject.summary.trim().length >= 5
-            ? jsonObject.summary.trim()
-            : (typeof jsonObject.response === 'string' && jsonObject.response.trim().length >= 5
-              ? jsonObject.response.trim()
-              : 'Diagnostic assessment completed for reported vehicle issue.');
+          const summary = [jsonObject.summary, jsonObject.response, jsonObject.whats_happening, jsonObject.possible_causes?.[0]?.cause]
+            .find((text) => typeof text === 'string' && text.trim().length >= 5);
+          if (!summary) {
+            // An empty answer is not a diagnosis: saving one would lower the vehicle's health score.
+            const error = new Error('The AI response could not be validated. Please retry the request.');
+            error.code = 'INVALID_AI_RESPONSE';
+            error.statusCode = 502;
+            error.retryable = true;
+            throw error;
+          }
+          jsonObject.summary = summary.trim().slice(0, 1000);
 
           const rawSev = String(jsonObject.severity || 'MODERATE').toUpperCase();
           jsonObject.severity = ['LOW', 'MODERATE', 'HIGH', 'CRITICAL'].includes(rawSev) ? rawSev : 'MODERATE';
@@ -913,7 +919,10 @@ const runDiagnosisPipeline = async (payload) => {
       // 9b. Post-model scope validation. A model answer that contains an
       // out-of-scope disclaimer (the "answer first, disclaim later" failure) or
       // leaks its instructions is replaced entirely with a deterministic refusal.
-      const scopeCheck = enforceResponseScope(finalDiagnosisData, { language, vehicleContext });
+      const scopeCheck = enforceResponseScope(
+        jsonObject.type === 'out_of_scope' || jsonObject.status === 'out_of_scope' ? { type: 'out_of_scope' } : finalDiagnosisData,
+        { language, vehicleContext },
+      );
       const scopeReplaced = scopeCheck.replaced;
       if (scopeReplaced) {
         logger.warn('AI_RESPONSE_SCOPE_REPLACED', requestId, { reason: scopeCheck.reason });
@@ -1317,7 +1326,6 @@ const MEDIA_PLACEHOLDERS = {
 const REFUSING_VERDICTS = new Set([
   RELEVANCE_VERDICT.UNRELATED,
   RELEVANCE_VERDICT.INJECTION,
-  RELEVANCE_VERDICT.UNCERTAIN,
 ]);
 
 // Client-supplied history is untrusted: strip prior user turns that were
@@ -1372,8 +1380,9 @@ export const processDiagnosisRequest = async (payload) => {
     resolvedLanguage: language,
   });
 
-  // Unrelated, manipulative, or unclear requests never reach the model, so an
-  // unrelated question cannot be answered before (or after) being refused.
+  // Unrelated or manipulative requests never reach the model, so an unrelated
+  // question cannot be answered before (or after) being refused. Unclear ones do:
+  // a word list cannot know every symptom, and the model marks real strays out_of_scope.
   // For active maintenance step clarification, only refuse explicit prompt injection.
   const shouldRefuse = isStepClarification
     ? evaluation.verdict === RELEVANCE_VERDICT.INJECTION
