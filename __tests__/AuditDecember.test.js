@@ -8,6 +8,7 @@ import vehicleApi from '../src/api/vehicleApi';
 import {
   describeDue,
   ensureRecommendationGuide,
+  extractMaintenanceTasks,
   extractSmartRecommendations,
   getCategoryFromDiagnosticItem,
   groupRecommendationsByTriSections,
@@ -135,6 +136,20 @@ describe('December 2026 defense audit', () => {
   it('keeps different brake checks apart', () => {
     const keys = ['Inspect brake pads', 'Check brake condition', 'Check brake fluid level'].map(normalizeKey);
     expect(new Set(keys).size).toBe(3);
+  });
+
+  it('makes no task when nothing is wrong or the photo was wrong', () => {
+    const tasks = cause => extractMaintenanceTasks([{ id: 1, problem: 'Checkup', possible_causes: [{ cause }] }], [], moto);
+    expect(tasks('Normal operating condition with no apparent faults')).toEqual([]);
+    expect(tasks('Incorrect image uploaded')).toEqual([]);
+    expect(tasks('Worn brake pads')).toHaveLength(1);
+  });
+
+  it('says when a repeating check was last done', async () => {
+    const { smartRecommendations } = await loadHook({ records: [{ title: 'Check lights', status: 'completed', performed_at: ago(60) }] });
+    const lights = smartRecommendations.find(r => r.title === 'Check lights');
+    expect(lights.isOverdue).toBe(true);
+    expect(lights.why_suggested).toMatch(/^Last done .* monthly by a general maintenance guide/);
   });
 
   it('raises safety alarms only for safety parts', () => {

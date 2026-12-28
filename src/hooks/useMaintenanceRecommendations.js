@@ -545,6 +545,10 @@ export const useMaintenanceRecommendationsInternal = () => {
         ...item,
         lastDoneAt: new Date(lastDoneAt).toISOString(),
         nextDueAt,
+        // The date is what makes "Overdue" believable, so show it.
+        ...(item.source === 'diagnostic' ? {} : {
+          why_suggested: `Last done ${new Date(lastDoneAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}. Suggested ${item.intervalLabel.toLowerCase()} by a general maintenance guide.`,
+        }),
         isOverdue: daysUntil(nextDueAt) < 0,
       };
     },

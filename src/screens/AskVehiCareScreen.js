@@ -1500,7 +1500,14 @@ export default function AskVehiCareScreen({
   // Guest allowance as configured on the server (admin Settings); 5 until usage loads.
   const MAX_GUEST_DIAGNOSES = planLimit(usage, 'guest');
 
+  // Cards and buttons finish drawing after the text, later still on slow phones: keep following the end for a moment.
+  const followEndUntilRef = useRef(0);
+  const handleChatContentSizeChange = () => {
+    if (Date.now() < followEndUntilRef.current) scrollRef.current?.scrollToEnd({ animated: true });
+  };
+
   const scrollToBottom = () => {
+    followEndUntilRef.current = Date.now() + 1500;
     setTimeout(() => {
       scrollRef.current?.scrollToEnd({
         animated: true,
@@ -2836,6 +2843,7 @@ export default function AskVehiCareScreen({
       >
         <ScrollView
           ref={scrollRef}
+          onContentSizeChange={handleChatContentSizeChange}
           style={styles.chat}
           contentContainerStyle={
             styles.chatContent

@@ -47,6 +47,9 @@ class VehicleHealthService
             ->partition(fn ($d) => $d->fixed_at !== null);
 
         return $open
+            // A checkup that found nothing wrong must not cost points.
+            ->reject(fn ($d) => strtoupper((string) $d->severity) === 'LOW'
+                && preg_match('/\bno (apparent |visible |obvious )?(fault|issue|problem|defect|damage)|\bnormal operat/i', (string) $d->summary))
             // Fixing a problem also closes the earlier reports of it.
             ->reject(fn ($d) => $fixed->contains(fn ($f) => $f->fixed_at >= $d->created_at && self::sameProblem($f, $d)))
             ->sortByDesc(fn ($d) => self::SEVERITY_POINTS[strtoupper((string) $d->severity)] ?? 12)

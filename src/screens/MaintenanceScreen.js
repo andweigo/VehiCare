@@ -544,7 +544,7 @@ const MaintenanceScreen = ({ navigation, route }) => {
               onPress={scrollToRecommendations}
             >
               <Text style={[styles.studioStatNum, { color: theme.text }]}>{dueSoonCount || 0}</Text>
-              <Text style={[styles.studioStatLabel, { color: theme.textSecondary }]}>Due soon</Text>
+              <Text style={[styles.studioStatLabel, { color: theme.textSecondary }]}>Due</Text>
             </TouchableOpacity>
 
             <View style={[styles.studioStatDivider, { backgroundColor: theme.border }]} />

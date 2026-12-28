@@ -466,7 +466,7 @@ const SmartRecommendationsScreen = ({ navigation }) => {
     // "Overdue" needs a real date; without service history we only suggest checking it first.
     const dueShort = item.nextDueAt
       ? describeDue(item)
-      : isSafety
+      : isSafety || item.intervalDays
       ? 'Check first'
       : item.timing || item.when_due || (item.source === 'diagnostic' ? 'Soon' : 'Routine');
 

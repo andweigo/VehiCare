@@ -377,6 +377,19 @@ class AuditRegressionTest extends TestCase
         $this->assertStringContainsString('oil leak', $answer);
     }
 
+    public function test_a_checkup_without_faults_keeps_the_score(): void
+    {
+        $user = User::factory()->create();
+        $vehicle = $this->makeVehicle($user);
+        $score = fn () => app(\App\Services\VehicleHealthService::class)->forVehicle($vehicle)['score'];
+        $checkup = $this->makeDiagnostic($user, $vehicle, 'LOW');
+        $checkup->update(['summary' => 'Normal operation with no apparent faults', 'symptoms' => 'is my bike ok']);
+        $this->assertSame(100, $score());
+
+        $checkup->update(['severity' => 'HIGH']);
+        $this->assertLessThan(100, $score(), 'A serious finding always counts');
+    }
+
     public function test_front_and_rear_are_different_problems(): void
     {
         $same = fn ($a, $b) => \App\Services\VehicleHealthService::sameProblem(['summary' => $a], ['summary' => $b]);
