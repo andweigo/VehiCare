@@ -1183,6 +1183,12 @@ export default function AskVehiCareScreen({
     [navigation, vehicleProfile],
   );
 
+  // Kept on the message itself, so a finished card never offers Confirm again after the chat is reopened.
+  const saveActionStatus = (itemId, actionStatus) => {
+    const actionMessage = chatMessages.find(m => m.id === itemId);
+    if (actionMessage) addMessageToSession(currentSessionId, ownerUserId, { ...actionMessage, actionStatus });
+  };
+
   const handleConfirmAIAction = async (itemId, action, parameters) => {
     setIsExecutingAction(true);
     try {
@@ -1218,6 +1224,7 @@ export default function AskVehiCareScreen({
           : null;
 
       setConfirmedActionIds(prev => [...prev, itemId]);
+      saveActionStatus(itemId, 'confirmed');
       setConfirmedActionMeta(prev => ({
         ...prev,
         [itemId]: {
@@ -1312,6 +1319,7 @@ export default function AskVehiCareScreen({
 
   const handleCancelAIAction = itemId => {
     setCancelledActionIds(prev => [...prev, itemId]);
+    saveActionStatus(itemId, 'cancelled');
     const cancelMessage = {
       id: `assistant-cancelled-${Date.now()}`,
       role: 'assistant',
@@ -1816,6 +1824,7 @@ export default function AskVehiCareScreen({
       lastAssistantMsg?.diagnosisData?.type === 'action_proposal' &&
       lastAssistantMsg?.diagnosisData?.action &&
       lastAssistantMsg?.diagnosisData?.requires_confirmation !== false &&
+      !lastAssistantMsg.actionStatus &&
       !confirmedActionIds.includes(lastAssistantMsg.id) &&
       !cancelledActionIds.includes(lastAssistantMsg.id)
         ? lastAssistantMsg
@@ -3064,8 +3073,8 @@ export default function AskVehiCareScreen({
                       {(() => {
                         const diagData = item.diagnosisData || {};
                         if (diagData.type !== 'action_proposal' || !diagData.action) return null;
-                        const isConfirmed = confirmedActionIds.includes(item.id);
-                        const isCancelled = cancelledActionIds.includes(item.id);
+                        const isConfirmed = item.actionStatus === 'confirmed' || confirmedActionIds.includes(item.id);
+                        const isCancelled = item.actionStatus === 'cancelled' || cancelledActionIds.includes(item.id);
 
                         if (isConfirmed) {
                           const meta = confirmedActionMeta[item.id];

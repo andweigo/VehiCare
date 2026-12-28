@@ -774,7 +774,8 @@ export const callGemini = async (params, client = null) => {
       if (isLongMediaRequest) {
         maxAttempts = 1;
       } else if (fallbackUsed) {
-        maxAttempts = remainingOverallMs >= 16000 ? Math.min(2, MAX_RETRIES + 1) : 1;
+        // The last model gets a second try while time is left: Google's "high demand" errors often clear in seconds.
+        maxAttempts = Math.min(2, MAX_RETRIES + 1);
       } else {
         maxAttempts = MAX_RETRIES + 1;
       }

@@ -981,6 +981,20 @@ await test('Operational errors (429, 503, 504, 400) do not emit UNHANDLED_EXCEPT
   }
 });
 
+// 25. Both models busy at first (seen live on 28 December 2026)
+await test('The last model gets a second try with little time left when Google is overloaded', async () => {
+  const primary = config.gemini.model;
+  const fallback = config.gemini.fallbackModel;
+  const busy = () => { throw Object.assign(new Error('high demand'), { status: 503, code: 'UNAVAILABLE' }); };
+  const client = createMockClient({
+    [primary]: busy,
+    [fallback]: (call) => (call === 1 ? busy() : { text: JSON.stringify({ type: 'conversation', response: 'ok' }) }),
+  });
+  const result = await callGemini({ prompt: 'test', requestId: 'req_both_busy', startTime: Date.now(), totalBudgetMs: 14000 }, client);
+  assert.strictEqual(client.callCounts[fallback], 2);
+  assert.strictEqual(result.modelUsed, fallback);
+});
+
 console.log('================================================================');
 console.log(`Gemini Resilience Suite Results: ${passedTests}/${totalTests} tests passed cleanly.`);
 console.log('================================================================');
